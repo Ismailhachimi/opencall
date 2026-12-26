@@ -11,6 +11,7 @@ import { useCall, useCan, useMe } from '@/lib/queries';
 import { silenceOf } from '@/lib/silence';
 import { placeOf } from '@/lib/timeline';
 import { Empty, Failure, Skeleton } from '@/ui/kit';
+import { CallRequest } from '../../inbox/request';
 import { Advice } from './advice';
 import { DisputeHold, OtherCalls, TagList } from './details';
 import { Header } from './header';
@@ -69,6 +70,7 @@ function Page({ call }: { call: CallDetailView }) {
   const history = <History call={call} />;
   const words = silence ? (
     <div className="grid min-h-0 content-start gap-6 px-6 py-4 max-lg:px-4 lg:overflow-y-auto">
+      <CallRequest call={call} open />
       {notes}
       {history}
     </div>

@@ -24,6 +24,7 @@ function describe(event: CallEventView, call: CallDetailView, t: T): string {
     'transfer.accepted': t(`${who} is being consulted`, `${who} est consulté`),
     'transfer.cancelled': t('Transfer cancelled', 'Transfert annulé'),
     transferred: t(`${who} took over the call`, `${who} reprend l’appel transféré`),
+    assistant: t('Talks with the assistant', 'Parle avec l’assistant'),
     voicemail: t('Sent to voicemail', 'Envoyé sur la messagerie'),
     notice: who
       ? t(`${who} said that the call is recorded`, `${who} annonce l’enregistrement`)

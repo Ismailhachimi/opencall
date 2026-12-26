@@ -52,9 +52,9 @@ export function phonePlace(remote: string, language: Language) {
 export const whoName = (who: string, country: string | undefined, t: T) =>
   who === 'anonymous' || /^\+?\d+$/.test(who) ? phoneName(who, country, t) : who;
 
-/** Why a person called. The words of a voicemail are theirs: they are quoted. */
+/** Why a person called. The words of a voicemail or of a request are theirs: they are quoted. */
 export const reasonText = ({ why, whyKind }: Pick<CallView, 'why' | 'whyKind'>, t: T) =>
-  why && whyKind === 'voicemail' ? t(`“${why}”`, `« ${why} »`) : why;
+  why && (whyKind === 'voicemail' || whyKind === 'request') ? t(`“${why}”`, `« ${why} »`) : why;
 /** The most recent reason of several calls: the same as in the list of people to call back. */
 export const lastReason = <C extends Pick<CallView, 'why' | 'whyAt'>>(calls: C[]): C | undefined =>
   calls.reduce<C | undefined>((best, c) => (c.why && c.whyAt! > (best?.whyAt ?? '') ? c : best), undefined);
@@ -123,6 +123,7 @@ export function outcomeLabel(call: CallView, t: T): string {
         return t('Missed, nobody answered', 'Manqué, personne n’a répondu');
       return t('Missed', 'Manqué');
     case 'voicemail':
+      if (call.request) return t('Request noted', 'Demande notée');
       return t('Voicemail', 'Message vocal');
     case 'busy':
       return t('Busy', 'Occupé');

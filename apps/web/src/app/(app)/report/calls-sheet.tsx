@@ -306,6 +306,8 @@ function describe(
       return { title: t('Called back without success', 'Rappelées sans succès'), onePerPerson: true };
     case 'missed.untried':
       return { title: t('Never called back', 'Jamais rappelées'), onePerPerson: true };
+    case 'missed.requests':
+      return { title: t('Requests taken by the assistant', 'Demandes notées par l’assistant') };
     case 'missed.hidden':
       return { title: t('Missed, from withheld numbers', 'Manqués, de numéros masqués') };
     case 'open.answered':

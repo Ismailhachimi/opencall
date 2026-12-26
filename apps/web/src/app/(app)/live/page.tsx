@@ -13,7 +13,9 @@ import { usePhone } from '@/phone/store';
 import { Button, Empty, Failure, PageHeader, PresenceDot, SectionTitle, Skeleton } from '@/ui/kit';
 import { answer, closedUntil } from './answer';
 
-const isWaiting = (call: CallView) => call.direction === 'inbound' && call.status === 'ringing';
+/** Those who talk with the assistant do not wait for one of us. */
+const isWaiting = (call: CallView) =>
+  call.direction === 'inbound' && call.status === 'ringing' && !call.request;
 const start = (call: CallView) => call.answeredAt ?? call.startedAt;
 const oldestFirst = (a: CallView, b: CallView) => start(a).localeCompare(start(b));
 
@@ -50,8 +52,9 @@ export default function LivePage() {
   }
   const waiting = calls.data.filter(isWaiting).sort(oldestFirst);
   const others = calls.data.filter((c) => !isWaiting(c)).sort(oldestFirst);
-  const messages = others.filter((c) => c.status === 'voicemail');
-  const talking = others.filter((c) => c.status !== 'voicemail');
+  const alone = (c: CallView) => c.status === 'voicemail' || (c.status === 'ringing' && !!c.request);
+  const messages = others.filter(alone);
+  const talking = others.filter((c) => !alone(c));
   const available = members.data.filter((m) => m.presence === 'available').length;
   return (
     <Page>
@@ -227,14 +230,18 @@ function Talking({ call }: { call: CallView }) {
   const Icon = inbound ? ArrowDownLeft : ArrowUpRight;
   const canListen = supervisor && call.status === 'in_progress' && call.agent?.id !== me?.member?.id;
   const state =
-    call.status === 'ringing'
+    call.status === 'ringing' && !call.request
       ? t('calling', 'appel en cours')
       : call.onHold
         ? t('on hold', 'en attente')
         : null;
   const who =
     call.agent?.name ??
-    (call.status === 'voicemail' ? t('Voicemail', 'Messagerie') : t('In transfer', 'En transfert'));
+    (call.status === 'voicemail'
+      ? t('Voicemail', 'Messagerie')
+      : call.request
+        ? t('Assistant', 'Assistant')
+        : t('In transfer', 'En transfert'));
   return (
     <li className={ROW} data-testid="live-call">
       <Icon

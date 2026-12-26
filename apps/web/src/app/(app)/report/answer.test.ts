@@ -28,7 +28,7 @@ function report({
   reached?: number;
   running?: boolean;
 }): WeeklyReport {
-  const l = { sameDay: 0, later: 0, tried: 0, untried: 0, hidden: 0, ...lost };
+  const l = { sameDay: 0, later: 0, tried: 0, untried: 0, hidden: 0, requests: 0, ...lost };
   return {
     week: '2026-W51',
     from: '',

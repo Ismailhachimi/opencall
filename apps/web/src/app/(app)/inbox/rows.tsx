@@ -208,6 +208,19 @@ export function CurrentRow({
   );
 }
 
+/** The request in their words, then what helps to call back. Until somebody wrote or learned something newer. */
+function requestText({ request, whyKind }: CallbacksView['people'][number], t: T): ReactNode {
+  const note = request?.note;
+  if (!note || whyKind !== 'request') return null;
+  const { want, when: wish, name } = note;
+  return (
+    <>
+      {[t(`“${want}”`, `« ${want} »`), wish, name].filter(Boolean).join(', ')}
+      {name && <span className="text-wait"> {t('(name to check)', '(nom à vérifier)')}</span>}
+    </>
+  );
+}
+
 /** One line per person, however many times they called. */
 export function PersonRow({
   person,
@@ -276,7 +289,10 @@ export function PersonRow({
         </span>
       }
       tone={person.waitingSec > TOO_LONG ? 'text-stop' : ''}
-      sign={{ direction: 'inbound', outcome: person.whyKind === 'voicemail' ? 'voicemail' : 'missed' }}
+      sign={{
+        direction: 'inbound',
+        outcome: person.request || person.whyKind === 'voicemail' ? 'voicemail' : 'missed',
+      }}
       reason={
         <>
           {person.doNotCall && (
@@ -284,7 +300,10 @@ export function PersonRow({
               {t('Asked not to be called. ', 'Ne souhaite pas être appelé. ')}
             </span>
           )}
-          {reasonText(person, t) ?? facts.join(', ')}
+          {person.request?.danger && (
+            <span className="font-semibold text-stop">{t('Danger possible. ', 'Danger possible. ')}</span>
+          )}
+          {requestText(person, t) ?? reasonText(person, t) ?? facts.join(', ')}
         </>
       }
       selected={selected}

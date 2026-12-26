@@ -55,7 +55,7 @@ const Figure = ({ value, label, onOpen }: { value: ReactNode; label: string; onO
 
 export function Lost({ data, open, team }: Props & { team?: string }) {
   const t = useT();
-  const { people, sameDay, later, tried, untried, hidden, oldest } = data.lost;
+  const { people, sameDay, later, tried, untried, hidden, requests, oldest } = data.lost;
   const title = t('Did we lose anybody?', 'A-t-on perdu quelqu’un ?');
   const before = data.running
     ? t(
@@ -77,6 +77,19 @@ export function Lost({ data, open, team }: Props & { team?: string }) {
       )}
     </p>
   );
+  const noted = requests > 0 && (
+    <p className="mt-2 text-sm text-soft">
+      <button type="button" className="link" onClick={() => open({ set: 'missed.requests' })}>
+        {requests === 1 ? t('1 request', '1 demande') : t(`${requests} requests`, `${requests} demandes`)}
+      </button>{' '}
+      {t(
+        'taken by the assistant in these missed calls. They still count as missed.',
+        requests === 1
+          ? 'notée par l’assistant dans ces appels manqués. L’appel compte comme manqué.'
+          : 'notées par l’assistant dans ces appels manqués. Ils comptent comme manqués.',
+      )}
+    </p>
+  );
   // A call that nobody took belongs to no member: without this, the figure looks too high for the team.
   const whose = team && (
     <p className="mt-2 text-sm text-soft">
@@ -92,6 +105,7 @@ export function Lost({ data, open, team }: Props & { team?: string }) {
       <section>
         <SectionTitle note={before}>{title}</SectionTitle>
         {withheld || <p className="pt-3 text-soft">{t('No missed call.', 'Aucun appel manqué.')}</p>}
+        {noted}
         {whose}
       </section>
     );
@@ -137,6 +151,7 @@ export function Lost({ data, open, team }: Props & { team?: string }) {
         ]}
         onOpen={(key) => open({ set: `missed.${key}` as Opening['set'] })}
       />
+      {noted}
       {withheld}
       {whose}
       {oldest.length > 0 && (

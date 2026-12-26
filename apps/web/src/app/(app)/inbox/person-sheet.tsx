@@ -30,6 +30,7 @@ import { Guide } from './guide';
 import { KnowledgeSearch } from './knowledge-search';
 import { Notes } from './notes';
 import { Players } from './player';
+import { CallRequest } from './request';
 import { Tags } from './tags';
 import { WhereItStands } from './where-it-stands';
 
@@ -89,6 +90,7 @@ function Sheet({
     <>
       <Header call={call} asks={asks} heading={heading} {...queue} />
       {asks && <EndOfCall call={call} {...queue} />}
+      <CallRequest call={call} />
       <WhereItStands call={call} others={others} />
       {/* Not during the call: each hold ends a recording, and the notes would move under the fingers. */}
       {call.endedAt && <Players call={call} />}
