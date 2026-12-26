@@ -15,7 +15,7 @@ stateDiagram-v2
   ended --> [*]
 ```
 
-Hold and transfer are not states: they are `calls.on_hold` and an open row in `call_transfers`.
+Hold and transfer are not states: they are `calls.on_hold` and an open row in `call_transfers`. Recording is not one either: see [privacy.md](privacy.md).
 
 ## How a change happens
 
@@ -32,20 +32,22 @@ So two agents who press Answer together are served one after the other. The firs
 ## An incoming call
 
 1. LiveKit SIP puts the caller in a room and sends `participant_joined`. The caller hears ringing, and is not billed, until someone publishes audio.
-2. Welcome message or menu if there is one, then opening hours, then the queue.
+2. Opening hours first. Then, if this call may be recorded, the welcome message and the [notice](privacy.md), to the end: nobody rings before. Then the menu if there is one, then the queue.
 3. The queue rings everyone, or the person idle for longest (15 seconds each, then the next).
 4. Everyone busy: the caller waits with music. When someone becomes free, `offerWaitingCalls` rings them.
 5. Nobody online, or time is up: voicemail if enabled, otherwise the call ends as missed.
 
 ## When things break
 
-| Event                       | What happens                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------- |
-| Agent reloads the page      | 12 seconds to come back. The page rejoins by itself                                               |
-| Agent's browser dies        | LiveKit notices after about 15 seconds, we check 3 seconds later. The call ends if nobody is left |
-| API restarts                | Timers are in Redis. `reconcile` compares open calls with real rooms every 20 seconds             |
-| Media worker dies           | Its lock expires within 15 seconds and another worker takes the room                              |
-| Recording refused or failed | The call goes on. The recording is marked failed                                                  |
+| Event                              | What happens                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Agent reloads the page             | 12 seconds to come back. The page rejoins by itself                                               |
+| Agent's browser dies               | LiveKit notices after about 15 seconds, we check 3 seconds later. The call ends if nobody is left |
+| API restarts                       | Timers are in Redis. `reconcile` compares open calls with real rooms every 20 seconds             |
+| Media worker dies                  | Its lock expires within 15 seconds and another worker takes the room                              |
+| The recorder is full or down       | The call goes on. The recording is marked failed                                                  |
+| The notice cannot be played        | The call goes on, 15 seconds late at most, and is not recorded                                    |
+| An order to stop recording is lost | `reconcile` gives it again within 20 seconds                                                      |
 
 ## Adding a behaviour
 

@@ -8,7 +8,9 @@ export type Timer =
   | { type: 'ring'; callId: string }
   /** The agent should be in the room by now. */
   | { type: 'agent-check'; callId: string; memberId: string }
-  | { type: 'voicemail-limit'; callId: string };
+  | { type: 'voicemail-limit'; callId: string }
+  /** The notice should be over: the media worker may be down. */
+  | { type: 'notice-limit'; callId: string };
 
 /** Delayed work that survives a restart of the API. A timer only says "look again": the engine decides. */
 @Injectable()

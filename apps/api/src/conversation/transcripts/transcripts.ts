@@ -113,7 +113,12 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
       .select({
         recording: recordings,
         transcript: { status: transcripts.status, createdAt: transcripts.createdAt },
-        call: { id: calls.id, workspaceId: calls.workspaceId, status: calls.status },
+        call: {
+          id: calls.id,
+          workspaceId: calls.workspaceId,
+          status: calls.status,
+          capture: calls.capture,
+        },
         numberOn: numbers.analyseCalls,
         workspaceOn: privacySettings.transcription,
       })
@@ -126,6 +131,8 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     // Erased since.
     if (!job) return;
     const { recording, transcript, call } = job;
+    // Refused: about to be deleted, and not to be sent anywhere.
+    if (recording.kind === 'call' && call.capture === 'refused') return;
     if (transcript.status === 'done') return this.complete(call.id);
     if (transcript.status !== 'pending' && transcript.status !== 'running') return;
     // Comes back when the call is over.

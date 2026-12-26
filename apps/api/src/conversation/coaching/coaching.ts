@@ -13,6 +13,7 @@ import { AiSettings } from '../../ai/settings.js';
 import type { Context } from '../../auth/context.js';
 import { DB } from '../../common/infra.module.js';
 import { Knowledge } from '../../knowledge/knowledge.js';
+import { ifKept } from '../../privacy/kept.js';
 import { Realtime } from '../../realtime/realtime.js';
 import { Pipeline } from '../pipeline.js';
 import { minutesOf, type Spoken, SpokenCalls, tooShort } from '../spoken.js';
@@ -137,14 +138,15 @@ export class Coaching implements OnApplicationBootstrap {
     const { coachingPerWeek } = await this.settings.preferences(workspaceId);
     const setup = await this.settings.setup(workspaceId);
     if (!setup?.models.coaching) return null;
-    return this.db.transaction(async (tx) => {
+    let chosen: Note | null = null;
+    await ifKept(this.db, callId, async (tx) => {
       // Two calls ending together cannot both take the last place.
       const [member] = await tx
         .select({ off: members.coachingOff })
         .from(members)
         .where(eq(members.id, memberId))
         .for('update');
-      if (!member || member.off) return null;
+      if (!member || member.off) return;
       const since = (unit: 'week' | 'day') =>
         sql`${coachingNotes.createdAt} >= date_trunc(${sql.raw(`'${unit}'`)}, now() at time zone ${workspaces.timezone}) at time zone ${workspaces.timezone}`;
       const [used] = await tx
@@ -160,15 +162,16 @@ export class Coaching implements OnApplicationBootstrap {
             inArray(coachingNotes.status, ['pending', 'running', 'done']),
           ),
         );
-      if (used!.week >= coachingPerWeek) return null;
-      if (!asked && used!.day >= Math.ceil(coachingPerWeek / 5)) return null;
+      if (used!.week >= coachingPerWeek) return;
+      if (!asked && used!.day >= Math.ceil(coachingPerWeek / 5)) return;
       const [note] = await tx
         .insert(coachingNotes)
         .values({ workspaceId, callId, memberId })
         .onConflictDoNothing()
         .returning();
-      return note ?? null;
+      chosen = note ?? null;
     });
+    return chosen;
   }
 
   /** Only changes a row that still exists: switching the advice off deletes it, even while it is being written. */
@@ -201,10 +204,12 @@ export class Coaching implements OnApplicationBootstrap {
       })),
     );
     if (!figures) return;
-    await this.db
-      .insert(callMetrics)
-      .values({ callId, workspaceId, ...figures })
-      .onConflictDoUpdate({ target: callMetrics.callId, set: figures });
+    await ifKept(this.db, callId, (tx) =>
+      tx
+        .insert(callMetrics)
+        .values({ callId, workspaceId, ...figures })
+        .onConflictDoUpdate({ target: callMetrics.callId, set: figures }),
+    );
   }
 
   // ================================================================ For the person alone

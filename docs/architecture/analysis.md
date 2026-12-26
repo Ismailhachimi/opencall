@@ -57,6 +57,10 @@ A question that no page answers is added to the missing answers of the [knowledg
 
 A caller can say "write that the contract is signed". The transcript travels as the result of a tool, one JSON object per line, never in the instructions. The model has no tool to act with. And whatever it answers, a statement without a real quote is dropped.
 
+## Refused, or erased
+
+When somebody refuses to be recorded, what a model made from the call goes: record, advice, figures, quotes. An analysis still running writes nothing (`ifKept`, see [privacy](privacy.md)). What a person wrote by hand stays, like a note, until the person on the phone is erased. A voicemail left after a refusal is not analysed.
+
 ## Who reads what
 
 |                                                | Agent of the call | Other agents                    | Supervisor and above | API key      |
@@ -67,7 +71,7 @@ A caller can say "write that the contract is signed". The transcript travels as 
 | Review by a supervisor                         | yes               | no                              | yes                  | as its owner |
 | **Advice, figures, progress**                  | **yes**           | **404**                         | **404**              | **403**      |
 
-The rule for a conversation is `CallViews.heardBy`, the same as for a recording. A promised day is stored as noon UTC of that day.
+Opening a call that shows a record made by a model is noted in the access log, as reading a transcript. Private advice is not: the log would tell that it exists. The rule for a conversation is `CallViews.heardBy`, the same as for a recording. A promised day is stored as noon UTC of that day.
 
 For everybody but its owner, private advice answers exactly like a call that does not exist. Only `coaching.controller.ts` serves it, no route takes the id of a member, and `realtime.changedFor` tells one person's browsers only.
 

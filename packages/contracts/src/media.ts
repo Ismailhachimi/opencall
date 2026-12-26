@@ -19,7 +19,8 @@ export interface MediaScript {
 export type MediaEvent = { callId: string; version: string } & (
   | { type: 'done' }
   | { type: 'digit'; digit: string }
-  | { type: 'no_input' }
+  /** `heard`: the file was played to its end. False: it could not be read. */
+  | { type: 'no_input'; heard: boolean }
 );
 
 export const MEDIA_SCRIPT_KEY = (room: string) => `media:script:${room}`;

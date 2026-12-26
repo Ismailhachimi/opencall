@@ -29,8 +29,8 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 | Voicemail, and conversations before separate sides | everything              | the same      |
 
 - The rules (`apps/api/src/calls/recorder.ts`) follow kinds of participants, not people: after a transfer, the second agent is on the right too.
-- Hold music is not recorded. The microphones are, even on hold and while two agents talk before a transfer.
-- Recording starts 0.7 to 0.9 seconds after the answer. The very first word may be missing. `started_at` places the events of the call on the file.
+- Nothing is recorded on hold, nor while two agents talk before a transfer: the file ends, and another one starts afterwards. A pause does the same, so a call can have several recordings. When and whether: [privacy.md](privacy.md).
+- Recording starts 0.7 to 0.9 seconds after the answer, a resume or the end of a hold. The very first word may be missing. `started_at` places the events of the call on the file.
 - Voicemail is recorded from the greeting on, then the greeting is cut out.
 - `peaks` is the loudness of both sides, four values a second, in decibels: 0 is silence, 100 the loudest possible.
 - One recording uses about 0.06 core and 25 MB. Egress believes it needs a full core and refuses calls beyond that, so `compose.yaml` tells it 0.1. Without this setting, 6 of 20 simultaneous recordings were refused on an 18-core machine.
@@ -45,7 +45,7 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 4. Card numbers are removed, first from the recording, then from the text. Only then is the text saved.
 5. When every recording of the call is done, the next step is called: [analysis](analysis.md).
 
-What is said on hold, or between two agents before a transfer, is **never sent nor written**: the other person was not meant to hear it.
+What was said on hold, or between two agents before a transfer, is **never sent nor written**. New recordings hold none of it, except the second it takes to stop.
 
 The rows are the truth, the queue in Redis only makes it quick. Every minute, and when the API starts, forgotten rows are found again. When the service does not answer, the next try comes after 1 minute, then 2, 4... up to 1 hour, for a day.
 

@@ -74,6 +74,7 @@ for (const language of ['fr', 'en'] as const) {
       await world.open();
       await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
       await transcribeCalls(world);
+      await world.say('notice', 'This call may be recorded and transcribed.');
       const sentence = speak(caller, VOICES[language], 1, 8000, 'raw');
       inside('carrier-sim', ['tee', `/recordings/say-${world.caller.slice(1)}.sln`], sentence);
       const page = await world.sit(world.owner);

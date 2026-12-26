@@ -5,6 +5,7 @@ import {
   heardByPhone,
   loudness,
   national,
+  ok,
   registeredTrunk,
   ringAccount,
   sql,
@@ -13,7 +14,7 @@ import {
   transcribeCalls,
   transcriptsOf,
 } from './helpers';
-import { voicemail } from './voicemail';
+import { inStorage, voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -56,6 +57,36 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
+test('what is past its age is deleted, except a call kept for a dispute', async ({ world }) => {
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  const record = async () => {
+    const id = await world.call();
+    await world.recorder(id, 'start');
+    await wait(2000);
+    await ok(world.owner.api.post(`/api/calls/${id}/hangup`));
+    await world.lastCall((c) => c.id === id && c.recordings[0]?.status === 'ready');
+    return { id, file: sql(`select file from recordings where call_id = '${id}'`) };
+  };
+  const [old, kept, recent] = [await record(), await record(), await record()];
+  const read = (id: string) => ok(world.owner.api.get(`/api/calls/${id}`));
+  expect(new Date((await read(recent.id)).recordings[0].expiresAt).getTime()).toBeGreaterThan(
+    Date.now() + 29 * 86_400_000,
+  );
+  const until = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  await ok(
+    world.owner.api.post(`/api/calls/${kept.id}/hold-for-dispute`, { data: { until, reason: 'Claim' } }),
+  );
+  sql(
+    `update recordings set created_at = now() - interval '31 days' where call_id in ('${old.id}', '${kept.id}')`,
+  );
+  docker('restart', '-t', '5', 'opencall-e2e-api-1');
+  await expect.poll(() => inStorage(old.file), { timeout: 30_000 }).toBe(false);
+  expect([inStorage(kept.file), inStorage(recent.file)]).toEqual([true, true]);
+  await expect.poll(async () => (await world.owner.api.get('/api/health')).status()).toBe(200);
+  expect(await read(old.id)).toMatchObject({ recordings: [], hasRecording: false, outcome: 'answered' });
+  expect((await read(kept.id)).recordings).toHaveLength(1);
+});
+
 test('the speech service is down and the queue is lost: messages are written down later', async ({
   world,
 }) => {
@@ -79,6 +110,34 @@ test('the speech service is down and the queue is lost: messages are written dow
   const [transcript] = await transcriptsOf(world, callId);
   expect(transcript).toMatchObject({ status: 'done', reason: null });
   expect(transcript!.segments[0]!.text).toContain('bonjour');
+});
+
+test('a refusal while the call is being written down leaves nothing', async ({ world }) => {
+  test.setTimeout(120_000);
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  await transcribeCalls(world);
+  const id = await world.call();
+  await world.recorder(id, 'start');
+  await wait(4000);
+  const file = sql(`select file from recordings where call_id = '${id}'`);
+  const left = (table: string) => sql(`select count(*) from ${table} where call_id = '${id}'`);
+  // Frozen: it takes the sound, and answers only after the refusal.
+  docker('pause', 'opencall-e2e-speech-1');
+  try {
+    await ok(world.owner.api.post(`/api/calls/${id}/hangup`));
+    const status = () => sql(`select status from transcripts where call_id = '${id}'`);
+    await expect.poll(status, { timeout: 30_000 }).toBe('running');
+    await wait(2000);
+    await world.recorder(id, 'refuse');
+    expect([left('recordings'), left('transcripts'), inStorage(file)]).toEqual(['0', '0', false]);
+  } finally {
+    docker('unpause', 'opencall-e2e-speech-1');
+  }
+  await wait(8000);
+  for (const table of ['recordings', 'transcripts', 'call_metrics', 'call_insights']) {
+    expect(left(table), table).toBe('0');
+  }
+  expect(inStorage(file)).toBe(false);
 });
 
 test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({

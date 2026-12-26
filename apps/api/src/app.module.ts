@@ -50,6 +50,14 @@ import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
 import { Pages } from './knowledge/pages.js';
 import { AccessLog } from './privacy/access-log.js';
+import { Eraser } from './privacy/eraser.js';
+import { Erasure } from './privacy/erasure.js';
+import { ErasureJournal } from './privacy/erasure-journal.js';
+import { Notices } from './privacy/notices.js';
+import { PrivacyController } from './privacy/privacy.controller.js';
+import { Retention } from './privacy/retention.js';
+import { PhoneRules } from './privacy/rules.js';
+import { PrivacySettings } from './privacy/settings.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Callbacks } from './reports/callbacks.js';
@@ -141,6 +149,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     InsightsController,
     CoachingController,
     ReviewsController,
+    PrivacyController,
     KnowledgeController,
   ],
   providers: [
@@ -182,6 +191,14 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Gaps,
     Imports,
     CallEngine,
+    PrivacySettings,
+    PhoneRules,
+    AccessLog,
+    Notices,
+    Eraser,
+    ErasureJournal,
+    Erasure,
+    Retention,
     Housekeeping,
   ],
 })

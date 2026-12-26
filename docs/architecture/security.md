@@ -2,12 +2,12 @@
 
 ## Who can do what
 
-| Role       | Can                                                                                |
-| ---------- | ---------------------------------------------------------------------------------- |
-| Agent      | Calls, inbox, contacts, voicemails, recordings of their own conversations          |
-| Supervisor | Also every recording, analytics, silent listening                                  |
-| Admin      | Also numbers (buying included), people, teams, integrations, organization settings |
-| Owner      | Also carriers, other owners, deleting the organization                             |
+| Role       | Can                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent      | Calls, inbox, contacts, voicemails, recordings of their own conversations                                                                 |
+| Supervisor | Also every recording, analytics, silent listening, withdrawing "do not call"                                                              |
+| Admin      | Also numbers (buying included), people, teams, integrations, organization settings, privacy: who listened, export and erasure of a person |
+| Owner      | Also carriers, other owners, recording every call, deleting the organization                                                              |
 
 - One person can belong to several organizations. The current one is a cookie, only a preference: membership is checked on every request.
 - Nobody changes their own role. An admin cannot touch an owner. One owner always remains.
@@ -48,4 +48,4 @@ Whoever can place calls can cost you money.
 
 ## Recording and the law
 
-Most countries require telling callers they are recorded, and a limit on how long you keep it. OpenCall warns admins when recording is on without a welcome message. It does **not** delete old recordings by itself yet.
+Recording is off by default, never starts before the other person has been told, and expires. See [privacy.md](privacy.md).

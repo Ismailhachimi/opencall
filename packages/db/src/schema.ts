@@ -338,7 +338,7 @@ export const calls = pgTable(
     managed: boolean().notNull().default(false),
     /** Version of the media script in force. Events carrying another version are stale. */
     mediaVersion: text(),
-    mediaPhase: text().$type<'menu' | 'closed' | 'voicemail'>(),
+    mediaPhase: text().$type<'notice' | 'menu' | 'closed' | 'voicemail'>(),
     /** While waiting for an agent: who is asked (null = everyone on the number) and until when. */
     queueTeamId: uuid().references(() => teams.id, { onDelete: 'set null' }),
     queueDeadline: at(),
