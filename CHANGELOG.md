@@ -12,6 +12,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 - **Numbers that recorded calls stop recording** until they have a notice that callers hear, and a written reason if every call is recorded. Set it number by number.
 - The page and the route of analytics are gone: `GET /api/reports/weekly` replaces `GET /api/analytics`.
 - Webhooks: the new event `contact.erased` is added to those you have. It carries `numbers` and no `call`.
+- With one key for every organization of the server, all of them together stop at 100 dollars a month: `AI_SERVER_MONTHLY_LIMIT_USD`. Raise it if one organization alone may spend more.
 - `.env` has new, optional lines. Compare yours with `.env.example`.
 
 ### New
