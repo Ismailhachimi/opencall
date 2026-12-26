@@ -7,7 +7,7 @@ import { CONFIG, type Config } from '../common/config.js';
 import { DB } from '../common/infra.module.js';
 import { Directory } from './directory.js';
 
-const { workspaces, members, numbers, numberAssignees } = schema;
+const { workspaces, members, numbers, numberAssignees, teamMembers } = schema;
 type Joining = Pick<typeof members.$inferInsert, 'workspaceId' | 'userId' | 'role'>;
 
 /** Which organizations a person belongs to, and which one is open in their browser. */
@@ -62,6 +62,30 @@ export class Memberships {
       await tx
         .insert(numberAssignees)
         .values(ringEverybody.map((n) => ({ numberId: n.id, memberId: member!.id })));
+  }
+
+  /** Their name stays on past calls, and nothing rings them any more. */
+  async remove(tx: Tx, memberId: string): Promise<void> {
+    await tx.delete(teamMembers).where(eq(teamMembers.memberId, memberId));
+    await tx.delete(numberAssignees).where(eq(numberAssignees.memberId, memberId));
+    await tx.update(members).set({ removedAt: new Date() }).where(eq(members.id, memberId));
+  }
+
+  /** The person goes by themselves. The organization is locked: two last owners cannot leave together. */
+  async leave({ workspaceId, memberId }: Pick<Context, 'workspaceId' | 'memberId'>): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.select().from(workspaces).where(eq(workspaces.id, workspaceId)).for('update');
+      const owners = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(
+          and(eq(members.workspaceId, workspaceId), eq(members.role, 'owner'), isNull(members.removedAt)),
+        );
+      if (owners.length === 1 && owners[0]!.id === memberId) {
+        throw new ConflictException('You are the only owner. Make somebody else an owner first');
+      }
+      await this.remove(tx, memberId);
+    });
   }
 
   remember(res: Response, workspaceId: string) {

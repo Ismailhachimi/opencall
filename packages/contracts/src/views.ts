@@ -157,6 +157,10 @@ export interface TagView {
   name: string;
   color: string;
 }
+export interface TagUseView extends TagView {
+  /** How many calls carry it. */
+  calls: number;
+}
 export interface PersonRef {
   id: string;
   name: string;

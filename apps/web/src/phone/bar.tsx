@@ -347,7 +347,7 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   };
   const digits: KeyView = {
     name: 'keys',
-    label: t('Keys', 'Clavier'),
+    label: t('Keypad', 'Clavier'),
     shortcut: 'K',
     icon: Grid3x3,
     off: !here,
@@ -412,7 +412,7 @@ function OpenPanel({ name, onClose }: { name: PanelName; onClose: () => void }) 
   const { current } = useCallState();
   if (!current) return null;
   const label = {
-    keys: t('Keys', 'Clavier'),
+    keys: t('Keypad', 'Clavier'),
     transfer: t('Transfer', 'Transférer'),
     recording: t('Recording', 'Enregistrement'),
   }[name];

@@ -8,9 +8,22 @@ interface Preferences {
   volume: number;
   /** Where it rings. Empty: the usual output of the computer. */
   output: string;
+  /** What the other person hears us with. Empty: the usual microphone of the computer. */
+  microphone: string;
+  /** Where we hear the other person. Empty: the usual output of the computer. */
+  speaker: string;
+  /** This browser has heard a voice at least once, so the microphone works. */
+  micHeard: boolean;
 }
 const KEY = 'opencall:phone';
-const DEFAULTS: Preferences = { letters: true, volume: 0.8, output: '' };
+const DEFAULTS: Preferences = {
+  letters: true,
+  volume: 0.8,
+  output: '',
+  microphone: '',
+  speaker: '',
+  micHeard: false,
+};
 
 function read(): Preferences {
   try {

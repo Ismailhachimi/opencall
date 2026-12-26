@@ -10,6 +10,7 @@
 | Owner      | Also carriers, other owners, recording every call, deleting the organization                                                              |
 
 - One person can belong to several organizations. The current one is a cookie, only a preference: membership is checked on every request.
+- Anybody can leave by themselves, except the last owner.
 - Nobody changes their own role. An admin cannot touch an owner. One owner always remains.
 - Being put in charge of a call does not open its recording.
 - The first account is free. After it, an invitation is needed, unless `OPEN_SIGNUP=true`.
@@ -17,7 +18,9 @@
 - A removed member loses access at once: their open pages stop ringing and every request is refused.
 - An API key acts as the admin who created it. Only its hash is stored.
 - Private advice on a call is for the person who took it, whatever the role of the others, and never for an API key. See [analysis](analysis.md).
-- A password reset closes every open session of that person.
+- A password reset closes every open session of that person. Changing the password asks for the current one and closes every other session. A page still open there can do nothing more, but it sees who calls until it asks again who is signed in (when somebody comes back to it, or when a setting changes).
+- When the mail server does not answer, "forgotten password" says so before it looks for the account: the answer never tells who has one.
+- An email address cannot be changed: the confirmation we have goes to the new address only, without the password and without telling the old one.
 
 ## Secrets
 

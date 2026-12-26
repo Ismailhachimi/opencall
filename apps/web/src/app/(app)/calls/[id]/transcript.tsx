@@ -356,12 +356,12 @@ function undoneText({ status, reason }: TranscriptView, t: T): string {
     );
   if (status === 'pending' || status === 'running')
     return t(
-      'The conversation is being written down. The words will appear here by themselves.',
+      'The conversation is being transcribed. The words will appear here by themselves.',
       'La conversation est en cours de transcription. Les mots apparaîtront ici tout seuls.',
     );
   if (status === 'failed')
     return t(
-      'The conversation could not be written down. The recording can still be heard.',
+      'The conversation could not be transcribed. The recording can still be heard.',
       'La transcription n’a pas abouti. L’enregistrement reste écoutable.',
     );
   if (reason === 'number_off')

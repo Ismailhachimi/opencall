@@ -86,6 +86,19 @@ const ZONES: Record<string, string> = {
   'America/Mexico_City': 'MX',
 };
 
+/** The clocks of a country, among those that this browser knows. */
+export const zonesOf = (country: string, known: readonly string[] = Intl.supportedValuesOf('timeZone')) =>
+  Object.keys(ZONES).filter((zone) => ZONES[zone] === country && known.includes(zone));
+
+/**
+ * The clocks to propose when the one in use does not fit the country. `changed`: the person has just chosen this
+ * country. Without it, a clock that is not in our list may well be right.
+ */
+export function betterZones(country: string, zone: string, changed: boolean): string[] {
+  if (ZONES[zone] === country || (!ZONES[zone] && !changed)) return [];
+  return zonesOf(country);
+}
+
 /** A first guess, that the person can change. */
 export function likelyCountry(zone: string, languages: readonly string[]): string {
   const spoken = languages

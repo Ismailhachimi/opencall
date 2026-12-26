@@ -17,6 +17,7 @@ test('from sign-up to the first call, using only the screens', async ({ page }) 
   await page.getByRole('button', { name: 'Create my account' }).click();
   await page.getByLabel('Company').fill('Nina & Co');
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('link', { name: /Choose a phone number/ }).click();
   await page.getByRole('button', { name: 'Connect a carrier' }).click();
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Front desk');

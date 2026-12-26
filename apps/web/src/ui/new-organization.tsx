@@ -2,7 +2,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, post } from '@/lib/api';
-import { COUNTRIES, likelyCountry } from '@/lib/countries';
+import { betterZones, COUNTRIES, likelyCountry } from '@/lib/countries';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { AuthPage } from './auth-page';
@@ -25,10 +25,12 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
     if (me?.member && !another) window.location.replace('/inbox');
     if (error instanceof ApiError && error.status === 401) window.location.replace('/login');
   }, [me, error, another]);
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = betterZones(country, here, true)[0] ?? here;
   const create = useMutation({
-    mutationFn: () =>
-      post('/workspace', { name, country, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-    onSuccess: () => openOrganization('/settings/numbers'),
+    mutationFn: () => post('/workspace', { name, country, timezone }),
+    // The first steps are there.
+    onSuccess: () => openOrganization(),
     meta: { shown: true },
   });
   if (!me || (me.member && !another)) return null;
@@ -70,7 +72,13 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
         </Field>
         <Field
           label={t('Country', 'Pays')}
-          hint={t('Used to read local phone numbers.', 'Sert à lire les numéros écrits au format local.')}
+          hint={
+            t('Used to read local phone numbers.', 'Sert à lire les numéros écrits au format local.') +
+            t(
+              ` Your clock: ${timezone.replaceAll('_', ' ')}. Both can be changed later.`,
+              ` Votre heure : ${timezone.replaceAll('_', ' ')}. Les deux se changent plus tard.`,
+            )
+          }
         >
           {(id) => (
             <Select id={id} value={country} onChange={(e) => setCountry(e.target.value)}>

@@ -7,9 +7,7 @@ import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useTags } from '@/lib/queries';
 import { Button, IconButton, Input } from '@/ui/kit';
-import { Tag } from '@/ui/tag';
-
-const TAG_COLORS = ['#b3261a', '#a86400', '#0b7440', '#1f5fa8', '#7a3fb0', '#5a645f'];
+import { TAG_COLORS, Tag } from '@/ui/tag';
 
 /** The words of the team on this call. */
 export function Tags({ call, onChange }: { call: CallDetailView; onChange: (ids: string[]) => void }) {

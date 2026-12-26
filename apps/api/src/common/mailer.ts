@@ -22,12 +22,27 @@ export class Mailer {
 
   constructor(@Inject(CONFIG) private readonly config: Config) {
     if (config.SMTP_URL) {
-      this.transport = createTransport(config.SMTP_URL, { connectionTimeout: 10_000 } as object);
+      this.transport = createTransport(config.SMTP_URL, {
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+      } as object);
     }
   }
 
   get enabled() {
     return !!this.transport;
+  }
+
+  /** Whether the mail server answers and lets us in, without sending anything. Never throws. */
+  async ready(): Promise<boolean> {
+    if (!this.transport) return false;
+    try {
+      await this.transport.verify();
+      return true;
+    } catch (error) {
+      this.log.warn(`The mail server does not answer: ${(error as Error).message}`);
+      return false;
+    }
   }
 
   /** Tells whether the email left. Never throws: no feature should fail because of an email. */

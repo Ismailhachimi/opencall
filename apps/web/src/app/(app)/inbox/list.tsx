@@ -20,6 +20,7 @@ import {
   Tabs,
 } from '@/ui/kit';
 import { isWaiting, useMarkAllDone } from './actions';
+import { FirstSteps } from './first-steps';
 import { CallRow, CurrentRow, PersonRow, PromiseRow } from './rows';
 
 type View = 'todo' | 'missed' | 'voicemail' | 'all' | 'archived';
@@ -285,6 +286,7 @@ export function CallList({
             <CurrentRow call={current} {...row(current.id)} />
           </ul>
         )}
+        {view === 'todo' && !searching && <FirstSteps />}
         {body}
       </div>
     </section>

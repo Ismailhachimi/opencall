@@ -50,8 +50,8 @@ function ForAdmins() {
             recorded === 1 ? '1 numéro enregistre des appels' : `${recorded} numéros enregistrent des appels`,
           )}${t(`, kept for ${privacy.recordingDays} days. `, `, gardés ${privacy.recordingDays} jours. `)}${
             privacy.transcription
-              ? t('They may be written down.', 'Ils peuvent être mis par écrit.')
-              : t('Nothing is written down.', 'Rien n’est mis par écrit.')
+              ? t('They may be transcribed.', 'Ils peuvent être transcrits.')
+              : t('Nothing is transcribed.', 'Rien n’est transcrit.')
           }`;
   return (
     <Page title={t('Recording and privacy', 'Enregistrement et vie privée')} intro={state}>

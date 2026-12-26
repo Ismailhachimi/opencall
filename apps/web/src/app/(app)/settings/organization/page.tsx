@@ -3,14 +3,15 @@ import type { WorkspaceView } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { COUNTRIES } from '@/lib/countries';
-import { useT } from '@/lib/i18n';
+import { betterZones, COUNTRIES } from '@/lib/countries';
+import { countryName } from '@/lib/format';
+import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
 import { CountryOptions } from '@/ui/country-options';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
 import { openOrganization } from '@/ui/organizations';
 import { toast } from '@/ui/toast';
-import { Page, Refusal, Section } from '../parts';
+import { Notice, Page, Refusal, Section } from '../parts';
 
 export default function OrganizationPage() {
   const t = useT();
@@ -31,8 +32,11 @@ export default function OrganizationPage() {
   );
 }
 
+const zoneName = (zone: string) => zone.replaceAll('_', ' ');
+
 function Details({ workspace }: { workspace: WorkspaceView }) {
   const t = useT();
+  const { language } = useLanguage();
   const queries = useQueryClient();
   const [form, setForm] = useState({
     name: workspace.name,
@@ -41,6 +45,7 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
     conversationSec: workspace.conversationSec,
   });
   const zones = Intl.supportedValuesOf('timeZone');
+  const better = betterZones(form.country, form.timezone, form.country !== workspace.country);
   const save = useMutation({
     mutationFn: () => api('/workspace', { method: 'PATCH', body: form }),
     onSuccess: async () => {
@@ -95,13 +100,35 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
               >
                 {[...new Set([form.timezone, ...zones])].map((z) => (
                   <option key={z} value={z}>
-                    {z.replaceAll('_', ' ')}
+                    {zoneName(z)}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
         </div>
+        {better.length > 0 && (
+          <Notice role="status">
+            <p>
+              {t(
+                `The time zone is still ${zoneName(form.timezone)}. Opening hours and the report follow it. Take the one of this country (${countryName(form.country, language)})?`,
+                `Le fuseau horaire est encore ${zoneName(form.timezone)}. Les horaires et le rapport le suivent. Prendre celui de ce pays (${countryName(form.country, language)}) ?`,
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {better.map((timezone) => (
+                <Button
+                  key={timezone}
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setForm({ ...form, timezone })}
+                >
+                  {t(`Use ${zoneName(timezone)}`, `Prendre ${zoneName(timezone)}`)}
+                </Button>
+              ))}
+            </div>
+          </Notice>
+        )}
       </Section>
       <Section
         title={t('Conversations', 'Conversations')}

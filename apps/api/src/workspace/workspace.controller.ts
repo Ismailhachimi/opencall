@@ -186,10 +186,21 @@ export class WorkspaceController {
     @Body(valid(updateWorkspaceInput)) input: z.infer<typeof updateWorkspaceInput>,
   ) {
     if (Object.keys(input).length) {
-      await this.db.update(workspaces).set(input).where(eq(workspaces.id, ctx.workspaceId));
+      const here = ctx.workspaceId;
+      await this.db.transaction(async (tx) => {
+        const [before] = await tx.select().from(workspaces).where(eq(workspaces.id, here)).for('update');
+        await tx.update(workspaces).set(input).where(eq(workspaces.id, here));
+        // Opening hours are read on the clock of the number. Those that had ours keep it.
+        if (input.timezone && input.timezone !== before!.timezone) {
+          await tx
+            .update(numbers)
+            .set({ timezone: input.timezone })
+            .where(and(eq(numbers.workspaceId, here), eq(numbers.timezone, before!.timezone)));
+        }
+      });
     }
     // Callers hear this name.
     if (input.name) await this.notices.refresh(ctx.workspaceId);
-    this.realtime.changed(ctx.workspaceId, 'settings');
+    this.realtime.changed(ctx.workspaceId, 'settings', ...(input.timezone ? (['numbers'] as const) : []));
   }
 }

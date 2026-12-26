@@ -227,7 +227,8 @@ export function Switch({
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
-  hint?: string;
+  /** When it is disabled, the reason comes first. */
+  hint?: ReactNode;
   disabled?: boolean;
 }) {
   const id = useId();

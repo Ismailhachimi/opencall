@@ -1,13 +1,14 @@
 import { type Db, schema } from '@opencall/db';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { and, eq, gt } from 'drizzle-orm';
 import type { Config } from '../common/config.js';
 import type { Mailer } from '../common/mailer.js';
 
 export const AUTH = Symbol('AUTH');
 export type Auth = ReturnType<typeof createAuth>;
+const NOT_SENT = 'The email did not leave: the mail server of OpenCall does not answer. Try again later';
 
 export function createAuth(config: Config, db: Db, mailer: Mailer) {
   return betterAuth({
@@ -17,6 +18,18 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
     secret: config.APP_SECRET,
     trustedOrigins: [config.APP_URL],
     database: drizzleAdapter(db, { provider: 'pg', schema }),
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // Said before looking for the account: the answer is the same whether it exists or not.
+        if (ctx.path === '/request-password-reset' && !(await mailer.ready())) {
+          throw new APIError('SERVICE_UNAVAILABLE', { message: NOT_SENT });
+        }
+        // Its answer tells whether an email left, so only the person themselves may ask.
+        if (ctx.path === '/send-verification-email' && !(await getSessionFromCtx(ctx))) {
+          throw new APIError('UNAUTHORIZED', { message: 'Sign in first' });
+        }
+      }),
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,
@@ -46,7 +59,7 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
     emailVerification: {
       sendOnSignUp: mailer.enabled,
       sendVerificationEmail: async ({ user, url }, request) => {
-        void mailer.send(
+        const sent = mailer.send(
           prefersFrench(request)
             ? {
                 to: user.email,
@@ -63,6 +76,9 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
                 footer: 'This link works for 1 hour.',
               },
         );
+        // Signing up does not wait for it. Somebody who asked for the email is told when it did not leave.
+        const asked = request && new URL(request.url).pathname.endsWith('/send-verification-email');
+        if (asked && !(await sent)) throw new APIError('SERVICE_UNAVAILABLE', { message: NOT_SENT });
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },

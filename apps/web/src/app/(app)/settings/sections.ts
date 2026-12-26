@@ -36,6 +36,12 @@ export function useSections() {
       needs: 'supervisor',
     },
     {
+      href: '/settings/tags',
+      label: t('Tags', 'Étiquettes'),
+      about: t('The words your team puts on calls', 'Les mots que l’équipe met sur les appels'),
+      needs: 'supervisor',
+    },
+    {
       href: '/settings/integrations',
       label: t('Integrations', 'Intégrations'),
       about: t('Webhooks and API keys', 'Webhooks et clés d’API'),

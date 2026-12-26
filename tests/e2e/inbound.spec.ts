@@ -19,3 +19,16 @@ test('a customer calls, an agent answers, both hear each other', async ({ world 
   expect(call.recordings[0]!.durationMs).toBeGreaterThan(1000);
   expect(toneShare(heardByPhone(world.caller).slice(-12_000), 8000, 1000)).toBeGreaterThan(0.8);
 });
+
+test('when the customer hangs up, nothing of the call stays in the page', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  const sounds = page.locator('body > audio');
+  await world.ring();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect.poll(async () => (await heardByAgent(page)).caller).toBe(true);
+  await expect(sounds).not.toHaveCount(0);
+  world.hangUpPhone();
+  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(sounds).toHaveCount(0);
+});

@@ -17,7 +17,7 @@ const texts = (call: CallDetailView, t: T): Record<Silence, [string, string]> =>
   live: [
     t('This call is in progress.', 'Cet appel est en cours.'),
     t(
-      'What is recorded and written down will appear here after it.',
+      'What is recorded and transcribed will appear here after it.',
       'Ce qui est enregistré et transcrit apparaîtra ici une fois l’appel terminé.',
     ),
   ],
@@ -42,7 +42,7 @@ const texts = (call: CallDetailView, t: T): Record<Silence, [string, string]> =>
   refused: [
     t('Recording was refused.', 'L’enregistrement a été refusé.'),
     t(
-      'What had been recorded was deleted, and nothing was written down.',
+      'What had been recorded was deleted, and nothing was transcribed.',
       'Ce qui était enregistré a été supprimé, et rien n’a été transcrit.',
     ),
   ],

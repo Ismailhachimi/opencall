@@ -35,7 +35,7 @@ function Message({ call, recordingId }: { call: CallDetailView; recordingId: str
   if (transcript?.status !== 'pending' && transcript?.status !== 'running') return null;
   return (
     <p className="mt-2 text-soft">
-      {t('Its words are being written down…', 'Ses mots sont en cours de transcription…')}
+      {t('Its words are being transcribed…', 'Ses mots sont en cours de transcription…')}
     </p>
   );
 }

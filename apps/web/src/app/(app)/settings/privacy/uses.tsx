@@ -20,9 +20,9 @@ export function Uses({ privacy }: { privacy: PrivacyView }) {
   const uses: { key: Use; label: string; hint: string }[] = [
     {
       key: 'transcription',
-      label: t('Write down calls', 'Mettre les appels par écrit'),
+      label: t('Transcription', 'Transcription'),
       hint: t(
-        'Recorded calls and voicemails become text that you can search. Callers are told by themselves.',
+        'Recorded calls and voicemails become text that you can search. The notice then tells callers.',
         'Les appels enregistrés et les messages deviennent un texte où l’on peut chercher. L’annonce le dit alors aux appelants.',
       ),
     },
@@ -53,7 +53,7 @@ export function Uses({ privacy }: { privacy: PrivacyView }) {
   ];
   const change = (key: Use, on: boolean) => {
     save.reset();
-    // Writing down and advice change the most for the staff: say it again, with today's date.
+    // Transcription and advice change the most for the staff: say it again, with today's date.
     if (on && (key === 'transcription' || key === 'coaching' || !privacy.staffInformedAt)) setStarting(key);
     else save.mutate({ [key]: on });
   };
@@ -65,16 +65,29 @@ export function Uses({ privacy }: { privacy: PrivacyView }) {
         'Tout est coupé jusqu’à ce que vous décidiez. OpenCall fonctionne entièrement sans.',
       )}
     >
-      {uses.map(({ key, label, hint }) => (
-        <Switch
-          key={key}
-          label={label}
-          hint={hint}
-          checked={privacy[key]}
-          disabled={save.isPending || (key !== 'transcription' && !privacy.transcription)}
-          onChange={(on) => change(key, on)}
-        />
-      ))}
+      {uses.map(({ key, label, hint }) => {
+        // They all start from the words.
+        const waiting = key !== 'transcription' && !privacy.transcription;
+        return (
+          <Switch
+            key={key}
+            label={label}
+            hint={
+              <>
+                {waiting && (
+                  <b className="block font-semibold text-wait">
+                    {t('Switch transcription on first.', 'Activez d’abord la transcription.')}
+                  </b>
+                )}
+                {hint}
+              </>
+            }
+            checked={privacy[key]}
+            disabled={save.isPending || waiting}
+            onChange={(on) => change(key, on)}
+          />
+        );
+      })}
       {!starting && <Refusal error={save.error} />}
       <p className="text-sm text-soft">
         {privacy.staffInformedAt
@@ -86,8 +99,6 @@ export function Uses({ privacy }: { privacy: PrivacyView }) {
               'Your team must be told in writing before the first switch.',
               'Votre équipe doit être prévenue par écrit avant la première activation.',
             )}
-        {!privacy.transcription &&
-          ` ${t('The last three need the first one.', 'Les trois derniers ont besoin du premier.')}`}
       </p>
       <Dialog
         open={!!starting}

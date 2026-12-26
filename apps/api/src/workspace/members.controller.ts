@@ -10,34 +10,42 @@ import {
   ParseUUIDPipe,
   Patch,
   Put,
+  Req,
 } from '@nestjs/common';
 import {
   atLeast,
   availabilityInput,
   type MemberView,
+  personNameInput,
   type Role,
   updateMemberInput,
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
+import { fromNodeHeaders } from 'better-auth/node';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import type { Request } from 'express';
 import type { z } from 'zod';
-import { AdminOnly, type Context, Ctx } from '../auth/context.js';
+import { AUTH, type Auth } from '../auth/auth.js';
+import { AdminOnly, type Context, Ctx, SessionOnly } from '../auth/context.js';
 import { CallEngine } from '../calls/engine.js';
 import { DB } from '../common/infra.module.js';
 import { valid } from '../common/zod.pipe.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from './directory.js';
+import { Memberships } from './memberships.js';
 
-const { workspaces, members, teamMembers, numberAssignees } = schema;
+const { workspaces, members } = schema;
 
 /** People of the organization, their role and their availability. */
 @Controller('api')
 export class MembersController {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(AUTH) private readonly auth: Auth,
     private readonly directory: Directory,
     private readonly realtime: Realtime,
     private readonly engine: CallEngine,
+    private readonly memberships: Memberships,
   ) {}
 
   @Get('members')
@@ -53,6 +61,30 @@ export class MembersController {
     await this.db.update(members).set(input).where(eq(members.id, ctx.memberId));
     this.realtime.changed(ctx.workspaceId, 'members');
     if (input.availability === 'available') await this.engine.offerWaitingCalls(ctx.workspaceId);
+  }
+
+  /** The same name in every organization of the person. */
+  @Put('me/name')
+  @SessionOnly()
+  async rename(
+    @Ctx() ctx: Context,
+    @Body(valid(personNameInput)) body: z.infer<typeof personNameInput>,
+    @Req() request: Request,
+  ) {
+    await this.auth.api.updateUser({ body, headers: fromNodeHeaders(request.headers) });
+    for (const { id } of await this.memberships.of(ctx.user.id)) {
+      this.realtime.changed(id, 'members', 'settings', 'calls');
+    }
+  }
+
+  /** The person leaves by themselves, whatever their role. */
+  @Delete('me/membership')
+  @SessionOnly()
+  async leave(@Ctx() ctx: Context) {
+    await this.memberships.assertNotOnCall(ctx);
+    await this.memberships.leave(ctx);
+    this.realtime.disconnect(ctx.memberId);
+    this.realtime.changed(ctx.workspaceId, 'members', 'numbers');
   }
 
   @Patch('members/:id')
@@ -82,9 +114,7 @@ export class MembersController {
   async removeMember(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string) {
     await this.db.transaction(async (tx) => {
       await this.assertMayChange(tx, ctx, id);
-      await tx.delete(teamMembers).where(eq(teamMembers.memberId, id));
-      await tx.delete(numberAssignees).where(eq(numberAssignees.memberId, id));
-      await tx.update(members).set({ removedAt: new Date() }).where(eq(members.id, id));
+      await this.memberships.remove(tx, id);
     });
     this.realtime.disconnect(id);
     this.realtime.changed(ctx.workspaceId, 'members');
