@@ -19,7 +19,7 @@ import { Retention } from './retention.js';
 import { PhoneRules } from './rules.js';
 import { PrivacySettings } from './settings.js';
 
-// Needs a database that has the migrations: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
+// Needs an empty database: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
 const url = process.env.TEST_DATABASE_URL;
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
