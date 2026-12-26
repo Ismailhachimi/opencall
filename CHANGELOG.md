@@ -30,6 +30,9 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Privacy: ages, erasure and copy of a person, do not call, hold for a dispute, log of who listened, public page for customers
 - Carriers that ask for a registration, such as flat-rate French trunks
 - Recordings on any S3 storage, or on the included Garage
+- A new organization starts with a short list of first steps. A pretend number tries everything in one click, without a carrier
+- Everyone chooses and tries their microphone and headset, changes their name and password, and can leave an organization
+- Settings: a page for the tags. The country gives the language of the messages and of the summaries, and proposes the time zone
 - `make demo`: an invented company to look around
 
 ## First version, 2026-12-26

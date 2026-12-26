@@ -64,6 +64,8 @@ test('another microphone and another speaker are used at once, also during a cal
 
   await page.getByRole('button', { name: 'Account and phone' }).click();
   const microphone = page.getByLabel('Microphone', { exact: true });
+  // The browser names the microphones a moment later.
+  await expect.poll(() => microphone.locator('option').count()).toBeGreaterThan(2);
   const [, , second] = await microphone
     .locator('option')
     .evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
