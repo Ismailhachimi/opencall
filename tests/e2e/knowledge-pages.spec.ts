@@ -93,6 +93,7 @@ test('two people correct the same page, and nothing is lost', async ({ world }) 
   await page.getByRole('button', { name: /first text/ }).click();
   await page.getByRole('button', { name: 'Bring this text back' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Bring back' }).click();
+  await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible();
   await expect(page.getByText('Ten percent.')).toBeVisible();
   expect(await read(owner, start.id)).toMatchObject({ say: 'Ten percent.', version: 4 });
 });

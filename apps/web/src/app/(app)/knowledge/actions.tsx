@@ -88,7 +88,7 @@ function Rename({ asked }: { asked: Asked }) {
           <Input
             id={id}
             required
-            autoFocus
+            data-first
             maxLength={page ? 160 : 100}
             value={name}
             onChange={(e) => setName(e.target.value)}

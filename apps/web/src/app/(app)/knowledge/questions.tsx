@@ -160,7 +160,10 @@ function Question({
           {gap.calls.slice(0, all ? undefined : QUOTES).map((call) => (
             <li key={call.callId} className="flex items-baseline justify-between gap-4">
               <span className="min-w-0 break-words">{t(`“${call.quote}”`, `« ${call.quote} »`)}</span>
-              <Link href={`/calls/${call.callId}?at=${call.atMs}`} className="num link shrink-0 text-sm">
+              <Link
+                href={`/calls/${call.callId}?at=${call.atMs}`}
+                className="num link shrink-0 text-sm max-lg:py-3"
+              >
                 {t(
                   `${dayName(call.at, language, t)}, at ${clock(call.atMs / 1000)}`,
                   `${dayName(call.at, language, t)}, à ${clock(call.atMs / 1000)}`,
@@ -170,7 +173,7 @@ function Question({
           ))}
           {count > QUOTES && !all && (
             <li>
-              <button type="button" className="link text-sm" onClick={() => setAll(true)}>
+              <button type="button" className="link text-sm max-lg:min-h-11" onClick={() => setAll(true)}>
                 {t(`The ${count - QUOTES} others`, `Les ${count - QUOTES} autres`)}
               </button>
             </li>
