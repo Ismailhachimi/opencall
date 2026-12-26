@@ -116,7 +116,7 @@ services:
 
   postgres:
     <<: *restart
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment: { POSTGRES_USER: opencall, POSTGRES_DB: opencall, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
     volumes: [postgres:/var/lib/postgresql]
     healthcheck:
