@@ -133,7 +133,7 @@ export const updateCallInput = z
   .partial();
 export const noteInput = z.object({
   body: z.string().trim().min(1).max(4000),
-  /** Moment of the recording it is about. */
+  /** What the timer of the call showed. For a voicemail, the moment in the message. */
   atMs: z.number().int().min(0).nullable().default(null),
 });
 export const tagInput = z.object({ name, color: z.string().regex(/^#[0-9a-f]{6}$/i) });
