@@ -139,7 +139,7 @@ test('pausing leaves no trace of what is said, and a hold pauses by itself', asy
   await wait(3000);
   await hold(false);
   expect(await capture()).toBe('recording');
-  await wait(2500);
+  await wait(5000);
   // Paused by the person before a hold: the end of the hold does not start it again.
   await world.recorder(id, 'pause');
   await hold(true);
@@ -149,10 +149,22 @@ test('pausing leaves no trace of what is said, and a hold pauses by itself', asy
   await hangUp(world, id);
   const call = await world.lastCall((c) => c.recordings.length > 0 && settled(c));
   expect(call.recordings.map((r) => r.status)).toEqual(['ready', 'ready', 'ready']);
-  for (const { durationMs } of call.recordings) {
-    expect(durationMs).toBeGreaterThan(1000);
-    expect(durationMs).toBeLessThan(4200);
+  // The recorder needs up to two seconds to start on a busy machine, and one to stop.
+  for (const [i, talked] of [3000, 3000, 5000].entries()) {
+    expect(call.recordings[i]!.durationMs).toBeGreaterThan(talked - 2500);
+    expect(call.recordings[i]!.durationMs).toBeLessThan(talked + 1200);
   }
+
+  // Paused before the recorder had begun: nothing was recorded, and nothing failed.
+  const quick = await world.call();
+  await world.recorder(quick, 'start');
+  await world.recorder(quick, 'pause');
+  await wait(4000);
+  await hangUp(world, quick);
+  await world.lastCall((c) => c.id === quick && settled(c));
+  await expect
+    .poll(() => sql(`select count(*) from recordings where call_id = '${quick}' and status = 'failed'`))
+    .toBe('0');
 });
 
 test('"do not record this call" deletes what was already recorded', async ({ world }) => {

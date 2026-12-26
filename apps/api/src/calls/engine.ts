@@ -1076,6 +1076,7 @@ export class CallEngine implements OnApplicationBootstrap {
     if (!call) return;
     // Refused while this file was being written.
     if (kind === 'call' && call.capture === 'refused') return this.syncRecorder(callId);
+    if (kind === 'call' && !ready) await this.recorder.forgetEmpty(callId);
     if (kind === 'voicemail') {
       if (ready) this.webhooks.emit('voicemail.received', callId);
       else if (call.outcome === 'voicemail') {
