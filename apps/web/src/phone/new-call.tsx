@@ -1,6 +1,6 @@
 'use client';
 import { formatPhone, isLikelyPhone, nationalPhone, readPhone, typePhone } from '@opencall/contracts';
-import { ChevronDown, Delete, Phone, X } from 'lucide-react';
+import { ChevronDown, Delete, Phone, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useDeferredValue, useId, useRef, useState } from 'react';
 import { phonePlace } from '@/lib/format';
@@ -37,6 +37,22 @@ export function useDialing() {
 export function NewCall({ className }: { className: string }) {
   const t = useT();
   const open = useDialer((s) => s.open);
+  const admin = useCan('admin');
+  const { numbers, line } = useDialing();
+  // Nothing to call with: a green button would promise a call. The first number comes instead.
+  if (numbers && !line) {
+    return admin ? (
+      <Link
+        href="/settings/numbers"
+        className={`flex items-center justify-center bg-ink text-center font-semibold text-paper [--focus:var(--paper)] ${className}`}
+      >
+        <Plus size={20} />
+        {t('Add a number', 'Ajouter un numéro')}
+      </Link>
+    ) : (
+      <span />
+    );
+  }
   return (
     <Tooltip label={t('New call', 'Nouvel appel')} shortcut="/">
       <button

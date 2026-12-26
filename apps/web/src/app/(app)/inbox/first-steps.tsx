@@ -1,5 +1,5 @@
 'use client';
-import { type ConnectionView, formatPhone, type InvitationView } from '@opencall/contracts';
+import { type ConnectionView, formatPhone, type InvitationView, type NumberView } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Circle, CircleCheck, X } from 'lucide-react';
 import Link from 'next/link';
@@ -63,7 +63,9 @@ function Steps({ onHide }: { onHide: () => void }) {
 
   const number = numbers[0];
   const talked = calls.some((c) => c.agent && c.answeredAt);
-  const simulated = connections.some((c) => c.id === number?.connectionId && c.kind === 'simulator');
+  const pretend = (n?: NumberView) =>
+    connections.some((c) => c.id === n?.connectionId && c.kind === 'simulator');
+  const simulated = pretend(number);
   /** The page of the number, when there is one. */
   const ofNumber = (about: string) =>
     number
@@ -72,8 +74,13 @@ function Steps({ onHide }: { onHide: () => void }) {
   const steps: Step[] = [
     {
       title: t('Choose a phone number', 'Choisir un numéro de téléphone'),
-      about: t('The one your customers dial.', 'Celui que vos clients composent.'),
-      done: !!number,
+      about: number
+        ? t(
+            'Yours is a pretend one: customers cannot dial it.',
+            'Le vôtre est un numéro d’essai : un client ne peut pas le composer.',
+          )
+        : t('The one your customers dial.', 'Celui que vos clients composent.'),
+      done: numbers.some((n) => !pretend(n)),
       go: '/settings/numbers',
     },
     {

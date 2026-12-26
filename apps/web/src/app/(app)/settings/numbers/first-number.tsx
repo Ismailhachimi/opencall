@@ -1,15 +1,11 @@
 'use client';
 import type { ConnectionView } from '@opencall/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { post } from '@/lib/api';
 import { countryName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe, usePlan } from '@/lib/queries';
 import { Button, Skeleton } from '@/ui/kit';
-import { toast } from '@/ui/toast';
-import { Refusal } from '../parts';
 import { listOf } from './plan';
-import { pretendNumber } from './pretend';
+import { PretendCall, useCanPretend } from './pretend-call';
 
 /** Nothing here yet: the way to a real number, and a way to see it work before that. */
 export function FirstNumber({
@@ -26,28 +22,10 @@ export function FirstNumber({
   const { data: me } = useMe();
   const { data: plan, isPending } = usePlan();
   const owner = useCan('owner');
-  const queries = useQueryClient();
+  const canPretend = useCanPretend();
   const home = me?.workspace?.country ?? 'FR';
   const real = carriers.some((c) => c.kind !== 'simulator');
   const simulator = carriers.find((c) => c.kind === 'simulator');
-  const pretend = useMutation({
-    mutationFn: async () => {
-      const connectionId =
-        simulator?.id ?? (await post<{ id: string }>('/connections', { kind: 'simulator' })).id;
-      const label = t('Pretend line', 'Ligne d’essai');
-      await post('/numbers', { connectionId, e164: pretendNumber(home), label });
-    },
-    onSuccess: () =>
-      toast(
-        t(
-          'Your pretend number is ready: press “Test call”.',
-          'Votre numéro d’essai est prêt : appuyez sur « Appel test ».',
-        ),
-      ),
-    onSettled: () => queries.invalidateQueries({ queryKey: ['numbers'] }),
-    meta: { shown: true },
-  });
-
   if (isPending) return <Skeleton rows={3} className="py-5" />;
   const covered = plan?.countries.includes(home);
   const places =
@@ -110,21 +88,9 @@ export function FirstNumber({
           {!addFirst && plan && add}
         </div>
       </div>
-      {me?.features.simulator && (owner || simulator) && (
-        <div className="grid justify-items-start gap-3 border-t border-rule pt-5">
-          <div>
-            <p className="font-semibold">{t('Just want to see it work?', 'Juste envie de voir ?')}</p>
-            <p className="mt-0.5 max-w-xl text-soft">
-              {t(
-                'We add a pretend number, and a made-up customer calls you in this page. No account, nothing to pay.',
-                'Nous ajoutons un numéro d’essai, et un client inventé vous appelle dans cette page. Sans compte, rien à payer.',
-              )}
-            </p>
-          </div>
-          <Refusal error={pretend.error} />
-          <Button variant="secondary" busy={pretend.isPending} onClick={() => pretend.mutate()}>
-            {t('Try it with a pretend call', 'Essayer avec un faux appel')}
-          </Button>
+      {canPretend && (
+        <div className="border-t border-rule pt-5">
+          <PretendCall />
         </div>
       )}
     </div>

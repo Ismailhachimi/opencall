@@ -12,13 +12,12 @@ import {
   PhoneForwarded,
   Play,
 } from 'lucide-react';
-import Link from 'next/link';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clock, phoneName } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useDesk } from '@/lib/media';
 import { secondsSince, useNow } from '@/lib/now';
-import { useCan, useMe, useMembers } from '@/lib/queries';
+import { useMe, useMembers } from '@/lib/queries';
 import { Panel, Tooltip } from '@/ui/kit';
 import { Logo } from '@/ui/logo';
 import { ContextRow, ringText } from './context-row';
@@ -476,7 +475,6 @@ function Why({ call }: { call: NonNullable<ReturnType<typeof useCallState>['ring
 /** Which line we call from, and who is there to take a call. */
 function Idle() {
   const t = useT();
-  const admin = useCan('admin');
   const known = phone.usePhone((s) => s.known);
   const { line, numbers } = useDialing();
   // Until the server has told us our state, nothing rings here.
@@ -486,11 +484,9 @@ function Idle() {
     return (
       <p className="min-w-0">
         <span className="block font-semibold">{t('No number yet', 'Pas encore de numéro')}</span>
-        {admin && (
-          <Link href="/settings/numbers" className="link text-sm">
-            {t('Add one', 'En ajouter un')}
-          </Link>
-        )}
+        <span className="block truncate text-sm text-soft">
+          {t('Without one, no call leaves or arrives.', 'Sans numéro, aucun appel ne part ni n’arrive.')}
+        </span>
       </p>
     );
   }
