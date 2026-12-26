@@ -1,0 +1,106 @@
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const RATE = 16_000;
+/** Loudness is measured four times a second. */
+export const STEP_MS = 250;
+const STEP = (RATE * STEP_MS) / 1000;
+
+/** From and to, in milliseconds. */
+export type Moment = [number, number];
+/** What one channel holds. Both figures go from 0 to 1. */
+export interface Side {
+  /** Loud parts of the voice: 99.5 % of the samples are below. */
+  loud: number;
+  /** Mean loudness of each quarter of a second. */
+  steps: number[];
+}
+
+/** Filters work on frames of up to 24 ms: starts one frame early, so that nothing is left at the beginning. */
+const during = (moments: Moment[]) =>
+  moments.map(([a, b]) => `between(t,${(a / 1000 - 0.03).toFixed(3)},${(b / 1000).toFixed(3)})`).join('+');
+const silence = (moments: Moment[]) => (moments.length ? [`volume=0:enable='${during(moments)}'`] : []);
+
+/** Reads a whole file, whatever its length, without keeping it in memory. */
+export async function listen(path: string, silent: Moment[] = []): Promise<[Side, Side]> {
+  const filters = ['aformat=channel_layouts=stereo', ...silence(silent)].join(',');
+  const ffmpeg = spawn(
+    'ffmpeg',
+    ['-v', 'error', '-i', path, '-af', filters, '-ar', String(RATE), '-ac', '2', '-f', 's16le', '-'],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let complaint = '';
+  ffmpeg.stderr.on('data', (chunk) => {
+    complaint = (complaint + chunk).slice(-500);
+  });
+  const closed = new Promise<number | null>((resolve, reject) => {
+    ffmpeg.on('error', reject).on('close', resolve);
+  });
+  closed.catch(() => undefined);
+
+  const sides = [0, 1].map(() => ({ counts: new Uint32Array(32_769), steps: [] as number[], energy: 0 }));
+  let frames = 0;
+  let rest: Buffer = Buffer.alloc(0);
+  const endStep = (length: number) => {
+    for (const side of sides) {
+      side.steps.push(Math.sqrt(side.energy / length) / 32_768);
+      side.energy = 0;
+    }
+  };
+  for await (const chunk of ffmpeg.stdout) {
+    const bytes: Buffer = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+    const whole = bytes.length - (bytes.length % 4);
+    for (let i = 0; i < whole; i += 4) {
+      for (let c = 0; c < 2; c++) {
+        const value = bytes.readInt16LE(i + 2 * c);
+        sides[c]!.counts[Math.abs(value)]!++;
+        sides[c]!.energy += value * value;
+      }
+      if (++frames % STEP === 0) endStep(STEP);
+    }
+    rest = bytes.subarray(whole);
+  }
+  if ((await closed) !== 0) throw new Error(`ffmpeg could not read the sound: ${complaint.trim()}`);
+  if (frames % STEP) endStep(frames % STEP);
+  return sides.map(({ counts, steps }) => {
+    let [value, above] = [32_768, counts[32_768]!];
+    while (value > 0 && above <= frames * 0.005) above += counts[--value]!;
+    return { loud: value / 32_768, steps };
+  }) as [Side, Side];
+}
+
+/** For the eye: 0 is silence, 100 as loud as it can be. In decibels, because this is how people hear. */
+export const toPeaks = (side: Side): number[] =>
+  side.steps.map((v) => Math.round(Math.min(1, Math.max(0, 1 + (20 * Math.log10(v || 1e-9)) / 60)) * 100));
+
+export interface Piece {
+  /** 0 or 1: one side alone. `both`: mixed. */
+  channel: 0 | 1 | 'both';
+  fromMs: number;
+  toMs: number;
+  gain: number;
+  file: string;
+}
+/** Writes pieces of a recording as 16 kHz mono FLAC. The recording is read once for all of them. */
+export async function cutPieces(path: string, pieces: Piece[], silent: Moment[]): Promise<void> {
+  const outputs = pieces.flatMap(({ channel, fromMs, toMs, gain, file }) => {
+    const filters = [
+      'aformat=sample_fmts=fltp:channel_layouts=stereo',
+      ...silence(silent),
+      channel === 'both' ? 'pan=mono|c0=0.5*c0+0.5*c1' : `pan=mono|c0=c${channel}`,
+      `atrim=start=${fromMs / 1000}:end=${toMs / 1000}`,
+      'asetpts=PTS-STARTPTS',
+      `volume=${gain.toFixed(3)}`,
+    ];
+    return ['-map', '0:a:0', '-af', filters.join(','), '-ar', String(RATE), '-sample_fmt', 's16', file];
+  });
+  if (outputs.length)
+    await run('ffmpeg', ['-y', '-v', 'error', '-i', path, ...outputs], { timeout: 600_000 });
+}
+
+/** Writes an MP3 again without some moments. They become silence: the times of the rest do not move. */
+export async function silenceMoments(from: string, to: string, moments: Moment[]): Promise<void> {
+  const output = ['-af', silence(moments).join(','), '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', to];
+  await run('ffmpeg', ['-y', '-v', 'error', '-i', from, ...output], { timeout: 600_000 });
+}

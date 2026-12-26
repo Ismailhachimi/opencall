@@ -8,6 +8,8 @@ export default defineConfig({
   workers: process.env.CI ? 3 : 8,
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // Needs the real speech service: docs/runbooks/development.md
+  grepInvert: process.env.SPEECH ? undefined : /@speech/,
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never' }]],
   // Breaks services on purpose, so it runs alone, after everything else.

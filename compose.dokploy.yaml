@@ -67,6 +67,9 @@ services:
       - SIMULATOR=false
       - SIP_PUBLIC_HOST=${PUBLIC_IP}:5060
       - SMTP_URL=${SMTP_URL:-}
+      - SPEECH_KEY=${SPEECH_KEY:-}
+      - SPEECH_MODEL=${SPEECH_MODEL:-parakeet-ultra}
+      - SPEECH_URL=${SPEECH_URL:-}
       - STORAGE_DIR=/storage
       - TRUSTED_PROXIES=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
       - TWILIO_API_URL=${TWILIO_API_URL:-}
@@ -381,6 +384,34 @@ services:
         target: /storage
         type: volume
         volume: {}
+  stt:
+    build:
+      context: infra/stt
+    cpu_shares: 128
+    cpus: ${STT_THREADS:-2}
+    environment:
+      STT_THREADS: ${STT_THREADS:-2}
+    healthcheck:
+      interval: 10s
+      start_period: 60s
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')
+    image: opencall/stt
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 2g
+    profiles:
+      - speech
+    read_only: true
+    restart: unless-stopped
+    tmpfs:
+      - /tmp
   tts:
     build:
       context: infra/tts
