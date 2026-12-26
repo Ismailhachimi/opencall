@@ -246,21 +246,6 @@ export interface JoinView {
   url: string;
   token: string;
 }
-export interface AnalyticsView {
-  days: { date: string; inbound: number; outbound: number; missed: number }[];
-  totals: {
-    inbound: number;
-    outbound: number;
-    missed: number;
-    voicemails: number;
-    answerRate: number | null;
-    avgWaitSec: number | null;
-    avgTalkSec: number | null;
-  };
-  previous: { inbound: number; outbound: number; missed: number; answerRate: number | null };
-  agents: { id: string; name: string; inbound: number; outbound: number; talkSec: number }[];
-  hours: { weekday: number; hour: number; inbound: number }[];
-}
 export interface WebhookView {
   id: string;
   url: string;

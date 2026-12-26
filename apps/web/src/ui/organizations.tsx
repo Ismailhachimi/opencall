@@ -49,10 +49,10 @@ export function OrganizationSwitcher({ className = '' }: { className?: string })
         className={`flex min-w-0 max-w-full items-center gap-1 rounded-md text-left text-sm ${className}`}
       >
         <span className="truncate">{me.workspace?.name}</span>
-        <ChevronsUpDown size={14} className="shrink-0" />
+        <ChevronsUpDown size={16} className="shrink-0" />
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={t('Your organizations', 'Vos organisations')}>
-        <ul className="border-t border-rule">
+        <ul>
           {me.workspaces.map((w) => {
             const current = w.id === me.workspace?.id;
             return (
@@ -65,7 +65,7 @@ export function OrganizationSwitcher({ className = '' }: { className?: string })
                 >
                   <span className="min-w-0 flex-1 truncate font-semibold">{w.name}</span>
                   <span className="text-sm text-soft">{roles[w.role]}</span>
-                  <Check size={17} className={current ? '' : 'invisible'} aria-hidden />
+                  <Check size={16} className={current ? '' : 'invisible'} aria-hidden />
                 </button>
               </li>
             );
@@ -76,7 +76,7 @@ export function OrganizationSwitcher({ className = '' }: { className?: string })
             href="/setup/new"
             className="mt-4 flex h-10 items-center gap-2 font-semibold underline-offset-4 hover:underline"
           >
-            <Plus size={17} /> {t('New organization', 'Nouvelle organisation')}
+            <Plus size={16} /> {t('New organization', 'Nouvelle organisation')}
           </Link>
         )}
       </Dialog>

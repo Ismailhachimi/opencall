@@ -31,13 +31,13 @@ export default function TeamPage() {
   return (
     <div className="grid grid-cols-1 gap-12">
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg">{t('People', 'Personnes')}</h2>
+        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
+          <h2 className="text-md">{t('People', 'Personnes')}</h2>
           <Button onClick={() => setInviting(true)}>
-            <Plus size={17} /> {t('Invite', 'Inviter')}
+            <Plus size={16} /> {t('Invite', 'Inviter')}
           </Button>
         </div>
-        <ul className="border-t border-rule">
+        <ul>
           {members.map((m) => {
             const fixed = (m.role === 'owner' && !owner) || m.id === me?.member?.id;
             return (
@@ -102,14 +102,14 @@ export default function TeamPage() {
         </ul>
       </section>
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg">{t('Teams', 'Équipes')}</h2>
+        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
+          <h2 className="text-md">{t('Teams', 'Équipes')}</h2>
           <Button variant="secondary" onClick={() => setTeam('new')}>
-            <Plus size={17} /> {t('New team', 'Nouvelle équipe')}
+            <Plus size={16} /> {t('New team', 'Nouvelle équipe')}
           </Button>
         </div>
         {teams.length ? (
-          <ul className="border-t border-rule">
+          <ul>
             {teams.map((x) => (
               <li key={x.id} className="flex min-h-14 items-center gap-1 border-b border-rule">
                 <span className="min-w-0 flex-1">
@@ -137,7 +137,7 @@ export default function TeamPage() {
             ))}
           </ul>
         ) : (
-          <p className="border-t border-rule py-4 text-soft">
+          <p className="py-4 text-soft">
             {t(
               'Teams let you ring several people at once, or offer a choice in a phone menu.',
               'Une équipe sert à faire sonner plusieurs personnes, ou à proposer un choix dans un menu.',
@@ -189,8 +189,8 @@ function Invite() {
       'Gère aussi les numéros, l’équipe et les intégrations.',
     ),
     supervisor: t(
-      'Also analytics, listening in and every recording.',
-      'Accède aussi aux statistiques, à l’écoute en direct et à tous les enregistrements.',
+      'Also the weekly report, listening in and every recording.',
+      'Accède aussi au rapport de la semaine, à l’écoute en direct et à tous les enregistrements.',
     ),
     agent: t('Calls, inbox and contacts.', 'Appels, boîte de réception et contacts.'),
   };

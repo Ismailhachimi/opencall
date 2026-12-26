@@ -10,7 +10,7 @@ import { Button, Field, Input, Select } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 
 const Notice = ({ children }: { children: ReactNode }) => (
-  <div className="grid justify-items-start gap-2 rounded-md bg-wait-tint px-4 py-3 text-sm">{children}</div>
+  <div className="grid justify-items-start gap-2 bg-wait-tint px-3 py-2">{children}</div>
 );
 
 /** Chooses and buys a number. Without `connectionId`, it comes with the plan of this server. */
@@ -147,7 +147,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
             {offers.map((o) => (
               <li key={o.e164} className="border-b border-rule last:border-0">
                 <label
-                  className={`flex min-h-11 items-baseline gap-2 px-2 py-2.5 ${o.e164 === e164 ? 'bg-cover/25' : 'hover:bg-sheet'}`}
+                  className={`flex min-h-10 items-baseline gap-2.5 px-2 py-2 ${o.e164 === e164 ? 'bg-select' : 'hover:bg-well'}`}
                 >
                   <input
                     type="radio"
@@ -155,11 +155,10 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
                     required
                     checked={o.e164 === e164}
                     onChange={() => setE164(o.e164)}
-                    className="size-4 self-center accent-ink"
+                    className="size-4 self-center"
                   />
-                  <span className="truncate text-soft">{o.place || names.of(country!)}</span>
-                  <span aria-hidden className="leader" />
-                  <span className="num text-lg font-medium">{formatPhone(o.e164, home)}</span>
+                  <span className="min-w-0 flex-1 truncate text-soft">{o.place || names.of(country!)}</span>
+                  <span className="num">{formatPhone(o.e164, home)}</span>
                 </label>
               </li>
             ))}
@@ -197,12 +196,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
                   )}
           </p>
           {documents === 'none' && !managed && (
-            <a
-              href="https://console.twilio.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold underline underline-offset-4"
-            >
+            <a href="https://console.twilio.com/" target="_blank" rel="noreferrer" className="link">
               {t('Open the Twilio console', 'Ouvrir la console Twilio')}
             </a>
           )}

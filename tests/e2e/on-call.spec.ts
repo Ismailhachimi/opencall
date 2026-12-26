@@ -116,7 +116,8 @@ test('the browser dies: the caller is not left alone for ever', async ({ world }
   const page = await world.sit(world.owner);
   await talking(world, page);
   await page.context().close();
-  await expect.poll(async () => (await world.active()).length, { timeout: 30_000 }).toBe(0);
+  // LiveKit needs 15 seconds to notice, then the agent has 12 to come back.
+  await expect.poll(async () => (await world.active()).length, { timeout: 45_000 }).toBe(0);
   const call = await world.lastCall();
   expect(call.outcome).toBe('answered');
   expect(call.events.map((e) => e.type)).toContain('agent.lost');

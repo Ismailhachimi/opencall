@@ -1,56 +1,108 @@
 @import "tailwindcss";
 
+/* Paper is white, whatever the screen. */
+@custom-variant dark (@media screen and (prefers-color-scheme: dark));
+
 /*
- * Art direction: the phone directory. Yellow cover, ink on white paper, columns, dot leaders.
- * One typeface, Archivo: wide for titles, condensed for numbers. See docs/features/design-system.md
+ * Art direction: a precision instrument. Dense, quiet, and every control has one place.
+ * Yellow means "now", and nothing else. See docs/features/design-system.md before adding a colour.
  */
 :root {
   color-scheme: light;
-  --cover: #ffd500;
-  --cover-deep: #f2c500;
-  --on-cover: #14130f;
-  --paper: #ffffff;
-  --sheet: #f6f6f3;
-  --ink: #14130f;
-  --soft: #65645c;
-  --rule: #e0dfd8;
-  --field: #8b8a81;
-  --live: #0a7540;
-  --live-tint: #e3f3ea;
-  --stop: #c22f1c;
-  --stop-tint: #fbe9e6;
-  --wait: #8a5a00;
-  --wait-tint: #fdf1cf;
+  --signal: #ffd500;
+  --on-signal: #17160d;
+  --on-signal-soft: #4b4312;
+  --signal-line: #c9a200;
+  --go: #0b7440;
+  --end: #c2321f;
+  --white: #ffffff;
+  --sheet: #ecefec;
+  --paper: #fbfcfb;
+  --well: #e1e6e2;
+  --select: #d0d9d4;
+  --ink: #141a18;
+  --soft: #46504c;
+  --faint: #56605b;
+  --rule: #cfd6d1;
+  --field: #737e78;
+  --live: #0b7440;
+  --live-tint: #dcece2;
+  --stop: #a92616;
+  --stop-tint: #f6e2de;
+  --wait: #7d5300;
+  --wait-tint: #f6ebcd;
+  --them: #0b8293;
+  --us: #3b4541;
+  --chart-base: #7f8a85;
+  --chart-soft: #b9c2bd;
+  --chart-miss: #b3261a;
+  --heat-0: #ecefec;
+  --heat-1: #f3ddd8;
+  --heat-2: #e3aea4;
+  --heat-3: #b9493a;
+  --heat-4: #8c1d10;
+  --bar: #141a18;
+  --bar-key: #252d2a;
+  --bar-line: #36403c;
+  --on-bar: #f0f4f1;
+  --on-bar-soft: #aab5af;
+  --bar-live: #6fd39f;
+  --bar-them: #4fbccc;
+  --bar-us: #d3dbd7;
+  --bar-rec: #ff8a77;
+  --on-miss: #ffffff;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --paper: #1b1a17;
-    --sheet: #131210;
-    --ink: #f4f2ea;
-    --soft: #a8a69b;
-    --rule: #35332d;
-    --field: #7a786e;
-    --live: #4cc587;
-    --live-tint: #17301f;
-    --stop: #ff8671;
-    --stop-tint: #3a1b15;
-    --wait: #f0bd4b;
-    --wait-tint: #35290f;
+    --sheet: #131816;
+    --paper: #1b2220;
+    --well: #252d2a;
+    --select: #31403a;
+    --ink: #e8edea;
+    --soft: #b0bab5;
+    --faint: #9aa5a0;
+    --rule: #2f3835;
+    --field: #74807b;
+    --live: #62c48e;
+    --live-tint: #18332a;
+    --stop: #f28b79;
+    --stop-tint: #3b211d;
+    --wait: #e2b654;
+    --wait-tint: #352b14;
+    --them: #35a5b6;
+    --us: #cfd8d3;
+    --chart-base: #7c8782;
+    --chart-soft: #4a5551;
+    --chart-miss: #e2553f;
+    --heat-0: #232b28;
+    --heat-1: #45261f;
+    --heat-2: #6d332a;
+    --heat-3: #b24534;
+    --heat-4: #f29a8a;
+    --bar: #2b3532;
+    --bar-key: #37433f;
+    --bar-line: #4a5853;
+    --on-bar: #f0f4f1;
+    --on-bar-soft: #b9c3be;
+    --bar-live: #6fd39f;
+    --bar-them: #4fbccc;
+    --bar-us: #d9e0dc;
+    --bar-rec: #ff9a88;
+    --on-miss: #17160d;
   }
 }
-
 @theme inline {
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-cover: var(--cover);
-  --color-cover-deep: var(--cover-deep);
-  --color-on-cover: var(--on-cover);
-  --color-paper: var(--paper);
   --color-sheet: var(--sheet);
+  --color-paper: var(--paper);
+  --color-well: var(--well);
+  --color-select: var(--select);
   --color-ink: var(--ink);
   --color-soft: var(--soft);
+  --color-faint: var(--faint);
   --color-rule: var(--rule);
   --color-field: var(--field);
   --color-live: var(--live);
@@ -59,34 +111,76 @@
   --color-stop-tint: var(--stop-tint);
   --color-wait: var(--wait);
   --color-wait-tint: var(--wait-tint);
-  /* The handset is black in both themes. */
-  --color-set: #14130f;
-  --color-set-2: #26241e;
-  --color-set-3: #3a372e;
-  --color-on-set: #f7f5ec;
-  --color-on-set-soft: #aeab9e;
-  --color-go: #12a15a;
-  --color-end: #dc3a25;
-  --color-white: #ffffff;
-  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-lg: 8px;
+  --color-them: var(--them);
+  --color-us: var(--us);
+  --color-chart-base: var(--chart-base);
+  --color-chart-soft: var(--chart-soft);
+  --color-chart-miss: var(--chart-miss);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+  --color-bar: var(--bar);
+  --color-bar-key: var(--bar-key);
+  --color-bar-line: var(--bar-line);
+  --color-on-bar: var(--on-bar);
+  --color-on-bar-soft: var(--on-bar-soft);
+  --color-bar-live: var(--bar-live);
+  --color-bar-them: var(--bar-them);
+  --color-bar-us: var(--bar-us);
+  --color-bar-rec: var(--bar-rec);
+  --color-on-miss: var(--on-miss);
+  --color-signal: var(--signal);
+  --color-on-signal: var(--on-signal);
+  --color-on-signal-soft: var(--on-signal-soft);
+  --color-signal-line: var(--signal-line);
+  --color-go: var(--go);
+  --color-end: var(--end);
+  --color-white: var(--white);
+
+  --font-sans: "Source Sans 3 Variable", "Segoe UI", system-ui, sans-serif;
+  --font-timer: "B612", Verdana, sans-serif;
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-md: 15px;
+  --text-md--line-height: 22px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
+  --text-timer: 22px;
+  --text-timer--line-height: 28px;
+
+  --radius-*: initial;
+  --radius-sm: 2px; /* marks, checkboxes, switch thumb */
+  --radius-md: 3px; /* every control and dialog */
+  --shadow-*: initial;
 }
 
 @layer base {
   html {
-    background: var(--sheet);
+    background: var(--paper);
     color: var(--ink);
-    font-size: 15px;
-    line-height: 1.45;
+    font-size: 100%;
+    scrollbar-color: var(--field) transparent;
     -webkit-font-smoothing: antialiased;
   }
+  body {
+    font-size: 14px;
+    line-height: 20px;
+  }
   h1,
-  h2 {
-    font-stretch: 118%;
-    font-weight: 700;
-    letter-spacing: -0.015em;
+  h2,
+  h3 {
+    font-weight: 600;
     text-wrap: balance;
   }
   button,
@@ -96,65 +190,74 @@
   label:has(input[type="checkbox"], input[type="radio"]) {
     cursor: pointer;
   }
-  :focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+  :disabled {
+    cursor: not-allowed;
   }
-  .handset :focus-visible {
-    outline-color: var(--cover);
+  a,
+  button,
+  input,
+  select,
+  summary,
+  tr {
+    transition: background-color 80ms;
+  }
+  /* A surface with its own colours sets these two, for everything inside it. */
+  :focus-visible {
+    outline: 2px solid var(--focus, var(--ink));
+    outline-offset: var(--focus-offset, 2px);
   }
   ::selection {
-    background: var(--cover);
-    color: var(--on-cover);
+    background: var(--select);
+    color: var(--ink);
+  }
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--ink);
+  }
+  svg.lucide {
+    stroke-width: 1.75;
+    flex-shrink: 0;
   }
   dialog {
     margin: auto;
   }
   dialog::backdrop {
-    background: rgb(20 19 15 / 0.55);
+    background: rgb(20 26 24 / 0.5);
   }
 }
 
-/* Phone numbers and figures: narrow, aligned in columns, like a directory listing. */
+/* Columns, times and phone numbers: every digit has the same width. */
 @utility num {
-  font-stretch: 82%;
   font-variant-numeric: tabular-nums;
 }
-@utility wide {
-  font-stretch: 118%;
+/* An action or a link inside text or a row. */
+@utility link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
 }
-/* Dupont Marie ........ 06 12 34 56 78 */
-@utility leader {
-  flex: 1;
-  min-width: 1.5rem;
-  height: 0.9em;
-  align-self: baseline;
-  background: radial-gradient(circle, var(--field) 0.7px, transparent 1px) left bottom / 6px 3px repeat-x;
-  opacity: 0.7;
+/* The timer of the call and the position of the player. Digits only: letters look like a typewriter. */
+@utility timer {
+  font-family: var(--font-timer);
+  font-weight: 700;
+}
+/* Controls that touch each other show their focus inside themselves. */
+@utility focus-inset {
+  --focus-offset: -4px;
 }
 
-@keyframes ringing {
-  0%,
-  45%,
-  100% {
-    transform: rotate(0);
-  }
-  5%,
-  15%,
-  25%,
-  35% {
-    transform: rotate(-11deg);
-  }
-  10%,
-  20%,
-  30%,
-  40% {
-    transform: rotate(11deg);
-  }
+@page {
+  size: A4;
+  margin: 12mm;
 }
-@utility animate-ring {
-  animation: ringing 1.8s ease-in-out infinite;
-}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

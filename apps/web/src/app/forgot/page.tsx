@@ -49,7 +49,7 @@ export default function Forgot() {
           {t('Send me a link', 'Envoyez-moi un lien')}
         </Button>
       </form>
-      <Link href="/login" className="mt-6 inline-block font-semibold underline underline-offset-4">
+      <Link href="/login" className="mt-6 inline-block link">
         {t('Back to sign in', 'Retour à la connexion')}
       </Link>
     </AuthPage>

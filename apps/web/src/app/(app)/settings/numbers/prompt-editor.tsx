@@ -42,7 +42,7 @@ export function PromptEditor({
   });
   const dirty = text.trim() !== (prompt?.text ?? '') && text.trim().length > 1;
   return (
-    <div className="grid gap-2.5 rounded-md border border-rule bg-paper p-4" data-testid={`prompt-${kind}`}>
+    <div className="grid gap-2 border-b border-rule pb-5 last:border-0" data-testid={`prompt-${kind}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold">{title}</h3>
@@ -80,7 +80,7 @@ export function PromptEditor({
           </Button>
         )}
         <Button size="sm" variant="secondary" busy={save.isPending} onClick={() => file.current?.click()}>
-          <Upload size={15} /> {t('Upload audio', 'Importer un audio')}
+          <Upload size={16} /> {t('Upload audio', 'Importer un audio')}
         </Button>
         <input
           ref={file}

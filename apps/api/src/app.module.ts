@@ -15,7 +15,6 @@ import { AiController } from './ai/ai.controller.js';
 import { Ai } from './ai/ai.js';
 import { Budget } from './ai/budget.js';
 import { AiSettings } from './ai/settings.js';
-import { AnalyticsController } from './analytics/analytics.controller.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
 import { CallsController } from './calls/calls.controller.js';
@@ -141,7 +140,6 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     TranscriptsController,
     LiveKitController,
     ContactsController,
-    AnalyticsController,
     ReportsController,
     CallbacksController,
     IntegrationsController,

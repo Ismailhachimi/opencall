@@ -1,39 +1,58 @@
 'use client';
+import { usePreferences } from './preferences';
 
 let context: AudioContext | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
+type Speaker = AudioContext & { setSinkId?: (id: string) => Promise<void> };
+/** Not every browser lets a page choose where it plays. */
+export const canChooseOutput = () =>
+  typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
+
 /** Browsers keep pages silent until the first click. */
 export function unlockSound() {
-  context ??= new AudioContext();
+  if (!context) {
+    context = new AudioContext();
+    applyOutput();
+  }
   if (context.state === 'suspended') void context.resume();
 }
-
-function burst() {
-  if (context?.state !== 'running') return;
-  const now = context.currentTime;
-  const volume = context.createGain();
-  volume.connect(context.destination);
-  // Two quick double knocks, warm rather than shrill.
-  for (const at of [0, 0.16, 0.5, 0.66]) {
-    for (const [frequency, level] of [
-      [587.33, 0.16],
-      [880, 0.08],
-    ] as const) {
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, now + at);
-      gain.gain.linearRampToValueAtTime(level, now + at + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.32);
-      osc.connect(gain).connect(volume);
-      osc.start(now + at);
-      osc.stop(now + at + 0.34);
-    }
-  }
+/** The ring can come out of the speakers while the conversation stays in the headset. */
+export function applyOutput() {
+  const { output } = usePreferences.getState();
+  // A headset that was unplugged: ring on the usual output rather than nowhere.
+  void (context as Speaker | null)?.setSinkId?.(output).catch(() => undefined);
 }
 
+function note(
+  frequency: number,
+  at: number,
+  level: number,
+  length: number,
+  type: OscillatorType = 'triangle',
+) {
+  if (context?.state !== 'running') return;
+  const start = context.currentTime + at;
+  const osc = context.createOscillator();
+  const gain = context.createGain();
+  osc.type = type;
+  osc.frequency.value = frequency;
+  const peak = Math.max(0.0002, level * usePreferences.getState().volume * 1.25);
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(peak, start + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  osc.connect(gain).connect(context.destination);
+  osc.start(start);
+  osc.stop(start + length + 0.02);
+}
+
+/** Two quick double knocks, warm rather than shrill. */
+export function burst() {
+  for (const at of [0, 0.16, 0.5, 0.66]) {
+    note(587.33, at, 0.16, 0.32);
+    note(880, at, 0.08, 0.32);
+  }
+}
 export function startRinging() {
   if (timer) return;
   unlockSound();
@@ -44,36 +63,14 @@ export function stopRinging() {
   if (timer) clearInterval(timer);
   timer = null;
 }
-
-const KEYS: Record<string, [number, number]> = {
-  '1': [697, 1209],
-  '2': [697, 1336],
-  '3': [697, 1477],
-  '4': [770, 1209],
-  '5': [770, 1336],
-  '6': [770, 1477],
-  '7': [852, 1209],
-  '8': [852, 1336],
-  '9': [852, 1477],
-  '*': [941, 1209],
-  '0': [941, 1336],
-  '#': [941, 1477],
-};
-/** The sound of a telephone key. */
-export function keyTone(key: string) {
-  const pair = KEYS[key];
-  if (!pair) return;
+/** Somebody else calls during a conversation: one soft knock, once. */
+export function knock() {
   unlockSound();
-  const ctx = context!;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.05, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
-  gain.connect(ctx.destination);
-  for (const frequency of pair) {
-    const osc = ctx.createOscillator();
-    osc.frequency.value = frequency;
-    osc.connect(gain);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.15);
-  }
+  note(587.33, 0, 0.05, 0.2);
+}
+/** Down when the microphone goes off, up when it comes back: the state that people get wrong. */
+export function tick(muted: boolean) {
+  unlockSound();
+  note(muted ? 520 : 390, 0, 0.05, 0.06, 'sine');
+  note(muted ? 390 : 520, 0.07, 0.05, 0.06, 'sine');
 }

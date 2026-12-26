@@ -152,6 +152,7 @@ describe.skipIf(!url)('reports', () => {
     await same(r.lost.later, { set: 'missed.later' });
     await same(r.lost.tried, { set: 'missed.tried' });
     await same(r.lost.untried, { set: 'missed.untried' });
+    await same(r.lost.hidden, { set: 'missed.hidden' });
     expect(r.lost.sameDay + r.lost.later + r.lost.tried + r.lost.untried).toBe(r.lost.people.value);
     for (const w of r.answered.weeks) {
       await same(w.answered, { set: 'open.answered', week: w.week });
@@ -167,6 +168,14 @@ describe.skipIf(!url)('reports', () => {
     for (const w of r.reach.weeks) {
       await same(w.reached, { set: 'reach.reached', week: w.week });
       await same(w.dialled - w.reached, { set: 'reach.never', week: w.week });
+    }
+    const before = r.reach.weeks.slice(-5, -1).filter((w) => w.dialled);
+    expect(!!r.reach.usual).toBe(before.length > 0);
+    if (r.reach.usual) {
+      const { dialled } = r.reach.usual;
+      const under = before.filter((w) => w.dialled < dialled).length;
+      const over = before.filter((w) => w.dialled > dialled).length;
+      expect(Math.max(under, over), 'as many weeks on each side').toBeLessThanOrEqual(before.length / 2);
     }
     for (const p of r.people) await same(p.conversations, { set: 'conversations', memberId: p.id });
     if (r.topics) {

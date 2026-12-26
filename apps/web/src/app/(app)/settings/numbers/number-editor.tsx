@@ -14,9 +14,9 @@ import { PromptEditor } from './prompt-editor';
 import { RemoveNumber } from './remove-number';
 
 const Section = ({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) => (
-  <section className="grid gap-x-10 gap-y-4 border-t border-rule py-7 md:grid-cols-[13rem_minmax(0,1fr)]">
+  <section className="grid gap-x-10 gap-y-4 border-t border-ink pb-8 pt-2.5 md:grid-cols-[13rem_minmax(0,1fr)]">
     <div>
-      <h2 className="text-lg">{title}</h2>
+      <h2 className="text-md">{title}</h2>
       {intro && <p className="mt-1 text-sm text-soft">{intro}</p>}
     </div>
     <div className="grid gap-5">{children}</div>
@@ -64,12 +64,12 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
       }}
     >
       <button type="button" onClick={onClose} className="mb-4 flex items-center gap-2 font-semibold">
-        <ArrowLeft size={17} /> {t('All numbers', 'Tous les numéros')}
+        <ArrowLeft size={16} /> {t('All numbers', 'Tous les numéros')}
       </button>
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-7">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
         <div>
-          <h2 className="text-3xl">{number.label}</h2>
-          <p className="num mt-1 text-lg text-soft">{formatPhone(number.e164, country)}</p>
+          <h2 className="text-xl">{number.label}</h2>
+          <p className="num mt-1 text-soft">{formatPhone(number.e164, country)}</p>
         </div>
         <Button type="submit" busy={save.isPending}>
           {t('Save changes', 'Enregistrer')}
@@ -228,7 +228,7 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
           onChange={(on) => set({ recordMode: on ? 'all' : 'off' })}
         />
         {form.recordMode !== 'off' && !prompt('welcome') && (
-          <p className="rounded-md bg-wait-tint px-4 py-3 text-wait">
+          <p className="bg-wait-tint px-3 py-2 text-wait">
             {t(
               'No welcome message yet: callers are not told they are recorded.',
               'Pas encore de message d’accueil : l’appelant n’est pas prévenu de l’enregistrement.',
@@ -237,7 +237,7 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
         )}
       </Section>
 
-      <div className="flex justify-between border-t border-rule py-7">
+      <div className="flex justify-between border-t border-ink py-4">
         <Button variant="danger" onClick={() => setRemoving(true)}>
           {t('Remove this number', 'Retirer ce numéro')}
         </Button>

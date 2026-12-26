@@ -72,14 +72,14 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
         {choices.map(([value, title, detail]) => (
           <label
             key={value}
-            className={`flex items-center gap-3 rounded-md border px-4 py-3 ${kind === value ? 'border-ink bg-cover/25' : 'border-rule hover:bg-sheet'}`}
+            className={`flex items-center gap-3 rounded-md border px-4 py-3 ${kind === value ? 'border-ink bg-select' : 'border-rule hover:bg-well'}`}
           >
             <input
               type="radio"
               name="kind"
               checked={kind === value}
               onChange={() => setKind(value)}
-              className="size-4 accent-ink"
+              className="size-4"
             />
             <span>
               <span className="block font-semibold">{title}</span>

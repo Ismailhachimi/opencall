@@ -29,14 +29,14 @@ export default function IntegrationsPage() {
   return (
     <div className="grid grid-cols-1 gap-12">
       <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg">Webhooks</h2>
+        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
+          <h2 className="text-md">Webhooks</h2>
           <Button onClick={() => setDialog('webhook')}>
-            <Plus size={17} /> {t('Add a webhook', 'Ajouter un webhook')}
+            <Plus size={16} /> {t('Add a webhook', 'Ajouter un webhook')}
           </Button>
         </div>
         {webhooks.length ? (
-          <ul className="border-t border-rule">
+          <ul>
             {webhooks.map((w) => (
               <li key={w.id} className="flex items-center gap-3 border-b border-rule py-3">
                 <span className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ export default function IntegrationsPage() {
             ))}
           </ul>
         ) : (
-          <p className="border-t border-rule py-4 text-soft">
+          <p className="py-4 text-soft">
             {t(
               'Tell your CRM, Slack or Zapier about every call as it happens.',
               'Prévenez votre CRM, Slack ou Zapier à chaque appel, en direct.',
@@ -67,14 +67,14 @@ export default function IntegrationsPage() {
         )}
       </section>
       <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg">{t('API keys', 'Clés d’API')}</h2>
+        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
+          <h2 className="text-md">{t('API keys', 'Clés d’API')}</h2>
           <Button variant="secondary" onClick={() => setDialog('key')}>
-            <Plus size={17} /> {t('New key', 'Nouvelle clé')}
+            <Plus size={16} /> {t('New key', 'Nouvelle clé')}
           </Button>
         </div>
         {keys.length ? (
-          <ul className="border-t border-rule">
+          <ul>
             {keys.map((k) => (
               <li key={k.id} className="flex items-center gap-3 border-b border-rule py-2.5">
                 <span className="font-semibold">{k.name}</span>
@@ -94,7 +94,7 @@ export default function IntegrationsPage() {
             ))}
           </ul>
         ) : (
-          <p className="border-t border-rule py-4 text-soft">
+          <p className="py-4 text-soft">
             {t(
               'A key can do everything you can do in this app. Keep it on a server.',
               'Une clé peut faire tout ce que vous pouvez faire ici. Gardez-la sur un serveur.',

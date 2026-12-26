@@ -34,7 +34,6 @@ test('each role opens exactly its own doors', async ({ world }) => {
     'supervisor',
     'bob',
   ]);
-  expect(await reach('get', '/api/analytics')).toEqual(['owner', 'admin', 'supervisor']);
   for (const path of ['weekly', 'calls?set=conversations', 'calls.csv?set=conversations'])
     expect(await reach('get', `/api/reports/${path}`), path).toEqual(['owner', 'admin', 'supervisor']);
   expect(await reach('post', `/api/calls/${call.id}/listen`)).toEqual(['owner', 'admin', 'supervisor']);
@@ -56,10 +55,10 @@ test('each role opens exactly its own doors', async ({ world }) => {
 
   const page = await world.sit(eve, '/settings/numbers');
   await expect(page.getByText('Admins only')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Analytics' })).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Report' })).toBeHidden();
   // Promoted while the page is open: the doors open at once.
   await ok(ada.api.patch(`/api/members/${eve.memberId}`, { data: { role: 'admin' } }));
-  await expect(page.getByRole('link', { name: 'Analytics' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Report' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Phone numbers' })).toBeVisible();
 });
 

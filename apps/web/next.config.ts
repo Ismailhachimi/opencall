@@ -8,4 +8,5 @@ export default {
   outputFileTracingRoot: root,
   turbopack: { root },
   poweredByHeader: false,
+  redirects: async () => [{ source: '/analytics', destination: '/report', permanent: true }],
 } satisfies NextConfig;

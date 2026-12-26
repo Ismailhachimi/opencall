@@ -34,7 +34,7 @@ export function OpeningHours({
             const ranges = value[d] ?? [];
             return (
               <li key={d} className="flex min-h-10 flex-wrap items-center gap-2">
-                <span className="w-24 font-medium first-letter:uppercase">{dayName(d)}</span>
+                <span className="w-24 first-letter:uppercase">{dayName(d)}</span>
                 {!ranges.length && <span className="text-soft">{t('Closed', 'Fermé')}</span>}
                 {ranges.map(([from, to], i) => (
                   <span key={i} className="flex items-center gap-1">
@@ -65,7 +65,7 @@ export function OpeningHours({
                         )
                       }
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </IconButton>
                   </span>
                 ))}
