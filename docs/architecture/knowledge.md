@@ -32,7 +32,7 @@ Everybody reads, asks and reports a missing answer. Supervisors write, import an
 
 An import only gives drafts. A person confirms, then they are saved together.
 
-Files are not trusted: 10 MB each, 20 MB of text once unzipped (counted while it opens, not as the zip claims), nothing written to the disk, and conversions run one at a time in a thread stopped after 30 seconds. A web address must be public, at each redirection too, and the connection goes to the address that was checked. `WEBHOOKS_ALLOW_PRIVATE=true` lifts this.
+Files are not trusted: 10 MB each, 20 MB of text once unzipped, 50 MB for a Word file (counted while it opens, not as the zip claims), nothing written to the disk. Conversions run one at a time in a thread, stopped after 30 seconds or when the API has grown by 500 MB. It can briefly take twice that before it stops. A web address must be public, at each redirection too, and the connection goes to the address that was checked. `WEBHOOKS_ALLOW_PRIVATE=true` lifts this.
 
 ## Tests
 
