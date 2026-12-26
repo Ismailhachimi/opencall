@@ -305,7 +305,7 @@ test('advice comes on a few calls a week, or when the person asks', async ({ wor
   transcribe(lost);
   await wake(world.owner);
   await analysed(world.owner, lost);
-  sql(`insert into coaching_notes (workspace_id, call_id, member_id, created_at)
+  sql(`insert into coaching_notes (workspace_id, call_id, member_id, updated_at)
     values ('${workspaceId}', '${lost}', '${agent.memberId}', now() - interval '20 minutes')`);
   await advised(agent, lost);
 
