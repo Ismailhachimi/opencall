@@ -122,7 +122,7 @@ export function Menu() {
       <div className="mt-auto">
         {supervisor && <MenuLink entry={entry.settings} current={isCurrent(path, entry.settings)} />}
         <AvailabilityToggle className="h-[58px] w-full flex-col justify-center gap-1 text-xs hover:bg-well" />
-        <OrganizationSwitcher className="h-9 w-full justify-center px-1 text-xs text-soft hover:bg-well" />
+        <OrganizationSwitcher className="min-h-13 w-full flex-col justify-center px-1 py-1.5 text-center text-xs! leading-tight text-soft hover:bg-well" />
         <Tooltip label={t(`${me?.user.name}, account and phone`, `${me?.user.name}, compte et téléphone`)}>
           <button
             type="button"
@@ -192,7 +192,7 @@ export function PocketMenu() {
           })}
         </ul>
         <AvailabilityToggle className="min-h-11 flex-row-reverse justify-between font-semibold" />
-        <OrganizationSwitcher className="h-11 w-full justify-between" />
+        <OrganizationSwitcher className="min-h-11 w-full justify-between py-1.5 text-left" />
       </AccountDialog>
     </nav>
   );

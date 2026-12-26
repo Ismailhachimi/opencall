@@ -1,5 +1,5 @@
 'use client';
-import { type InvitationView, ROLES, type Role, type TeamView } from '@opencall/contracts';
+import { type InvitationView, type MemberView, ROLES, type Role, type TeamView } from '@opencall/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -8,8 +8,10 @@ import { api, post } from '@/lib/api';
 import { dayName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe, useMembers, useNumbers, useRoleNames, useTeams } from '@/lib/queries';
+import { Confirm as Ask } from '@/ui/confirm';
 import { Button, Dialog, Failure, Field, IconButton, Input, PresenceDot, Select, Skeleton } from '@/ui/kit';
 import { Secret } from '@/ui/secret';
+import { toast } from '@/ui/toast';
 import { Confirm, ListHead, Page, Picker, Refusal } from '../parts';
 
 export default function TeamPage() {
@@ -41,6 +43,24 @@ export default function TeamPage() {
     },
     meta: { shown: true },
   });
+  const saved = () => toast(t('Saved', 'C’est enregistré'));
+  /** Somebody about to become an owner. */
+  const [promoted, setPromoted] = useState<MemberView | null>(null);
+  const setRole = (member: MemberView, role: Role) => {
+    if (role === 'owner' && !promoted) {
+      change.reset();
+      return setPromoted(member);
+    }
+    change.mutate(
+      { path: `/members/${member.id}`, method: 'PATCH', body: { role } },
+      {
+        onSuccess: () => {
+          setPromoted(null);
+          saved();
+        },
+      },
+    );
+  };
   const ask = (question: NonNullable<typeof leaving>) => {
     change.reset();
     setLeaving(question);
@@ -91,7 +111,7 @@ export default function TeamPage() {
               <Plus size={16} /> {t('Invite', 'Inviter')}
             </Button>
           </ListHead>
-          {((!leaving && change.error) || renew.error) && (
+          {((!leaving && !promoted && change.error) || renew.error) && (
             <div className="py-2">
               <Refusal error={change.error ?? renew.error} />
             </div>
@@ -129,13 +149,7 @@ export default function TeamPage() {
                         className="w-40!"
                         aria-label={t(`Role of ${m.name}`, `Rôle de ${m.name}`)}
                         value={m.role}
-                        onChange={(e) =>
-                          change.mutate({
-                            path: `/members/${m.id}`,
-                            method: 'PATCH',
-                            body: { role: e.target.value },
-                          })
-                        }
+                        onChange={(e) => setRole(m, e.target.value as Role)}
                       >
                         <RoleOptions />
                       </Select>
@@ -269,6 +283,22 @@ export default function TeamPage() {
         <p>{leaving?.text}</p>
         <Refusal error={change.error} />
       </Confirm>
+      <Ask
+        open={!!promoted}
+        onClose={() => setPromoted(null)}
+        title={t(`Make ${promoted?.name} an owner?`, `Donner le rôle de propriétaire à ${promoted?.name} ?`)}
+        action={t('Make owner', 'Nommer propriétaire')}
+        busy={change.isPending}
+        onConfirm={() => promoted && setRole(promoted, 'owner')}
+      >
+        <p>
+          {t(
+            'An owner can do everything you can: carriers and their cost, recording every call, deleting the organization, and removing you.',
+            'Un propriétaire peut tout faire comme vous : les opérateurs et leur coût, enregistrer tous les appels, supprimer l’organisation, et vous retirer.',
+          )}
+        </p>
+        <Refusal error={change.error} />
+      </Ask>
       <Dialog
         open={!!team}
         onClose={() => setTeam(null)}
@@ -316,15 +346,19 @@ function InvitationLink({
   replaces?: boolean;
 }) {
   const t = useT();
+  const mails = useMe().data?.features.email;
+  const byHand = t(
+    `Send this link to ${email}. It works for 7 days and is shown only once.`,
+    `Envoyez ce lien à ${email}. Il est valable 7 jours et ne s’affiche qu’une fois.`,
+  );
   const note = emailed
     ? t(
         `The invitation is on its way to ${email}. You can also send this link yourself. It works for 7 days.`,
         `L’invitation est partie à ${email}. Vous pouvez aussi envoyer ce lien vous-même. Il est valable 7 jours.`,
       )
-    : t(
-        `Send this link to ${email}. It works for 7 days and is shown only once.`,
-        `Envoyez ce lien à ${email}. Il est valable 7 jours et ne s’affiche qu’une fois.`,
-      );
+    : mails
+      ? `${t('The email did not leave.', 'L’e-mail n’est pas parti.')} ${byHand}`
+      : byHand;
   return (
     <Secret
       value={url}
@@ -397,6 +431,7 @@ function TeamForm({ team, onDone }: { team?: TeamView; onDone: () => void }) {
         : post('/teams', { name, memberIds }),
     onSuccess: async () => {
       await queries.invalidateQueries({ queryKey: ['members'] });
+      toast(t('Saved', 'C’est enregistré'));
       onDone();
     },
     meta: { shown: true },

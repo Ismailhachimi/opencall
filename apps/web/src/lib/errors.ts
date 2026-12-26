@@ -9,6 +9,7 @@ const FRENCH: Record<string, string> = {
 
   // Signing in
   'Invalid email or password': 'E-mail ou mot de passe incorrect.',
+  'Invalid password': 'Ce n’est pas votre mot de passe actuel.',
   'Invalid email': 'Cette adresse e-mail n’est pas valide.',
   'Invalid token': 'Ce lien a expiré. Demandez-en un nouveau.',
   'Password too short': 'Ce mot de passe est trop court.',
@@ -17,6 +18,8 @@ const FRENCH: Record<string, string> = {
   'User already exists. Use another email.': 'Un compte existe déjà avec cette adresse.',
   'Too many requests. Please try again later.': 'Trop d’essais. Attendez une minute.',
   'You need an invitation to join this server': 'Il faut une invitation pour entrer sur ce serveur.',
+  'The email did not leave: the mail server of OpenCall does not answer. Try again later':
+    'L’e-mail n’est pas parti : le serveur d’e-mails d’OpenCall ne répond pas. Réessayez plus tard.',
   'Sign in first': 'Connectez-vous d’abord.',
   'Confirm your email address first: open the link we sent you':
     'Confirmez d’abord votre adresse : ouvrez le lien que nous vous avons envoyé.',
@@ -37,6 +40,10 @@ const FRENCH: Record<string, string> = {
   'Type the exact name of the organization': 'Écrivez le nom exact de l’organisation.',
   'Remove its phone numbers first': 'Retirez d’abord ses numéros de téléphone.',
   'A call is in progress': 'Un appel est en cours.',
+  'Finish your current call first': 'Terminez d’abord votre appel en cours.',
+  'You are the only owner. Make somebody else an owner first':
+    'Vous êtes le seul propriétaire. Donnez d’abord ce rôle à quelqu’un d’autre.',
+  'This tag already exists': 'Cette étiquette existe déjà.',
 
   // Numbers and carriers
   'This is not a valid phone number': 'Ce numéro de téléphone n’est pas valide.',

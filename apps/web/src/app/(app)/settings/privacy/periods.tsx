@@ -16,7 +16,7 @@ export function Periods({ privacy }: { privacy: PrivacyView }) {
   const kinds: { key: Key; label: string }[] = [
     { key: 'recordingDays', label: t('Recordings and their text', 'Enregistrements et leur texte') },
     { key: 'voicemailDays', label: t('Voicemails', 'Messages vocaux') },
-    { key: 'insightDays', label: t('Summaries and reviews', 'Résumés et évaluations') },
+    { key: 'insightDays', label: t('Summaries and reviews', 'Résumés et avis') },
     { key: 'coachingDays', label: t('Private advice', 'Conseils personnels') },
     { key: 'callDays', label: t('List of calls and notes', 'Liste des appels et notes') },
   ];

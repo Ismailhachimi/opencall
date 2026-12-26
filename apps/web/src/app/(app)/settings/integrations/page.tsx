@@ -10,6 +10,18 @@ import { Button, Check, Dialog, Failure, Field, IconButton, Input, Skeleton } fr
 import { Secret } from '@/ui/secret';
 import { Confirm, ListHead, Page, Refusal } from '../parts';
 
+/** What happens, in the words of a person. The code name is for whoever writes the other program. */
+function useEventNames(): Record<WebhookEvent, string> {
+  const t = useT();
+  return {
+    'call.started': t('A call starts', 'Un appel commence'),
+    'call.answered': t('A call is answered', 'Un appel est décroché'),
+    'call.ended': t('A call ends', 'Un appel se termine'),
+    'voicemail.received': t('A voicemail arrives', 'Un message vocal arrive'),
+    'contact.erased': t('Somebody asked to be erased', 'Quelqu’un a demandé à être effacé'),
+  };
+}
+
 export default function IntegrationsPage() {
   const t = useT();
   const { language } = useLanguage();
@@ -38,6 +50,7 @@ export default function IntegrationsPage() {
   };
   const webhooks = hooks.data;
   const keys = apiKeys.data;
+  const names = useEventNames();
   const failing = webhooks?.filter((w) => w.lastError).length;
   return (
     <Page
@@ -79,7 +92,9 @@ export default function IntegrationsPage() {
                   >
                     <span className="min-w-0 flex-1 max-sm:basis-full">
                       <span className="block truncate font-semibold">{w.url}</span>
-                      <span className="block truncate text-sm text-soft">{w.events.join(', ')}</span>
+                      <span className="block truncate text-sm text-soft">
+                        {w.events.map((event) => names[event]).join(', ')}
+                      </span>
                     </span>
                     {w.lastAt && (
                       <span
@@ -194,6 +209,7 @@ function WebhookForm() {
   const t = useT();
   const queries = useQueryClient();
   const [url, setUrl] = useState('');
+  const names = useEventNames();
   const [events, setEvents] = useState<WebhookEvent[]>([...WEBHOOK_EVENTS]);
   const add = useMutation({
     mutationFn: () => post<{ secret: string }>('/webhooks', { url, events }),
@@ -232,18 +248,26 @@ function WebhookForm() {
         )}
       </Field>
       <fieldset>
-        <legend className="mb-1 font-semibold">{t('Events', 'Événements')}</legend>
+        <legend className="mb-1 font-semibold">
+          {t('Tell this address when', 'Prévenir cette adresse quand')}
+        </legend>
         {WEBHOOK_EVENTS.map((event) => (
           <Check
             key={event}
             checked={events.includes(event)}
             onChange={(on) => setEvents(on ? [...events, event] : events.filter((x) => x !== event))}
           >
-            {event}
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+              {names[event]}
+              <code className="font-sans text-xs text-soft">{event}</code>
+            </span>
           </Check>
         ))}
       </fieldset>
       <Refusal error={add.error} />
+      {!events.length && (
+        <p className="text-stop">{t('Choose at least one.', 'Choisissez-en au moins un.')}</p>
+      )}
       <Button type="submit" busy={add.isPending} disabled={!events.length}>
         {t('Add webhook', 'Ajouter le webhook')}
       </Button>

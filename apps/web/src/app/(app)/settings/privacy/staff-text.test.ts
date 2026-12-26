@@ -16,7 +16,7 @@ const sales = { label: 'Ventes', recordMode: 'sample' as const, recordPercent: 1
 it('tells the staff what is switched on, and nothing else', () => {
   const text = staffText('fr', { ...off, transcription: true, summaries: true }, [sales]);
   expect(text).toContain('Ventes : 10 % des appels, tirés au hasard');
-  expect(text).toContain('met par écrit');
+  expect(text).toContain('transcrit les appels');
   expect(text).toContain('résumés 180 jours');
   expect(text).not.toContain('conseils');
   expect(text).not.toContain('satisfait');

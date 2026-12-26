@@ -16,6 +16,7 @@ import {
   type PrivacyView,
   type Role,
   type ServerView,
+  type TagUseView,
   type TagView,
   type TeamView,
   type TopicView,
@@ -77,6 +78,9 @@ export const useTopics = () =>
   useQuery({ queryKey: ['settings', 'topics'], queryFn: () => api<TopicView[]>('/topics') });
 export const useTags = () =>
   useQuery({ queryKey: ['settings', 'tags'], queryFn: () => api<TagView[]>('/tags') });
+/** The same, with the number of calls that carry each one. Supervisors only. */
+export const useTagsUsed = () =>
+  useQuery({ queryKey: ['settings', 'tags', 'used'], queryFn: () => api<TagUseView[]>('/tags/used') });
 export const useContacts = (search: string) =>
   useQuery({
     queryKey: ['contacts', search],
