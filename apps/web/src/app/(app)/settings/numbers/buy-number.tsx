@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
 import { useSay } from '@/lib/errors';
+import { countryName } from '@/lib/format';
 import { useLanguage, useMoney, useT } from '@/lib/i18n';
 import { useMe, usePlan } from '@/lib/queries';
 import { Button, Field, Input, Select } from '@/ui/kit';
@@ -29,7 +30,6 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
   const [contains, setContains] = useState('');
   const [e164, setE164] = useState('');
   const [label, setLabel] = useState('');
-  const names = new Intl.DisplayNames([language], { type: 'region' });
   const typeNames = {
     local: t('Local', 'Fixe'),
     mobile: t('Mobile', 'Mobile'),
@@ -89,7 +89,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
             <Select id={id} value={country} onChange={(e) => setPicked(e.target.value)}>
               {countries.map((c) => (
                 <option key={c} value={c}>
-                  {names.of(c)}
+                  {countryName(c, language)}
                 </option>
               ))}
             </Select>
@@ -157,7 +157,9 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
                     onChange={() => setE164(o.e164)}
                     className="size-4 self-center"
                   />
-                  <span className="min-w-0 flex-1 truncate text-soft">{o.place || names.of(country!)}</span>
+                  <span className="min-w-0 flex-1 truncate text-soft">
+                    {o.place || countryName(country!, language)}
+                  </span>
                   <span className="num">{formatPhone(o.e164, home)}</span>
                 </label>
               </li>

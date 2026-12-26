@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
-import { Button, Field, Input } from '@/ui/kit';
+import { Button, Field } from '@/ui/kit';
+import { PhoneInput } from '@/ui/phone-input';
 import { toast } from '@/ui/toast';
 import { Confirm, ListHead, Refusal } from '../parts';
 
@@ -78,15 +79,12 @@ export function Person() {
         <div className="min-w-0 flex-1 basis-48 sm:max-w-xs">
           <Field label={t('Number of this person', 'Numéro de cette personne')}>
             {(id) => (
-              <Input
+              <PhoneInput
                 id={id}
-                type="tel"
                 required
-                maxLength={40}
-                autoComplete="off"
                 value={e164}
-                onChange={(e) => {
-                  setE164(e.target.value);
+                onChange={(number) => {
+                  setE164(number);
                   // What is on screen must be about the number in the field.
                   look.reset();
                 }}

@@ -1,4 +1,4 @@
-import { type CallView, formatPhone } from '@opencall/contracts';
+import { type CallView, formatPhone, phoneCountry } from '@opencall/contracts';
 import { type Language, localeOf, type T } from './i18n';
 
 /** 65 -> "1:05" */
@@ -39,6 +39,14 @@ export const phoneName = (remote: string, country: string | undefined, t: T) =>
     : remote.startsWith('+')
       ? formatPhone(remote, country)
       : remote;
+
+export const countryName = (code: string, language: Language) =>
+  new Intl.DisplayNames([language], { type: 'region' }).of(code) ?? code;
+/** Where a number is from, when the number says it. */
+export function phonePlace(remote: string, language: Language) {
+  const code = isWithheld(remote) ? null : phoneCountry(remote);
+  return code && countryName(code, language);
+}
 
 /** The reports send one text for a person: their name, or the number when we have none. */
 export const whoName = (who: string, country: string | undefined, t: T) =>

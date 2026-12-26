@@ -97,6 +97,22 @@ export const useCalls = (query: string) =>
     queryFn: () => api<CallView[]>(`/calls?${query}`),
     placeholderData: (previous) => previous,
   });
+/** The last people we were on the phone with, one call for each, most recent first. */
+export const useLastPeople = (wanted: boolean) =>
+  useQuery({
+    queryKey: ['calls', 'list', 'view=all&limit=40'],
+    queryFn: () => api<CallView[]>('/calls?view=all&limit=40'),
+    enabled: wanted,
+    select: (calls) =>
+      [
+        ...new Map(
+          calls
+            .filter((c) => /^\+\d/.test(c.remote))
+            .map((c) => [c.remote, c] as const)
+            .reverse(),
+        ).values(),
+      ].reverse(),
+  });
 /** The last calls with the same person, most recent first, without this one. */
 export function useOtherCalls(call: Pick<CallView, 'id' | 'remote' | 'contact'> | undefined) {
   const query = !call

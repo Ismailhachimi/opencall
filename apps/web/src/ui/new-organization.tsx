@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, post } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
+import { countryName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { AuthPage } from './auth-page';
@@ -27,7 +28,6 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
     onSuccess: () => openOrganization('/settings/numbers'),
     meta: { shown: true },
   });
-  const names = new Intl.DisplayNames([language], { type: 'region' });
   if (!me || (me.member && !another)) return null;
   if (!me.canCreateWorkspace) {
     return (
@@ -73,7 +73,7 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
             <Select id={id} value={country} onChange={(e) => setCountry(e.target.value)}>
               {COUNTRIES.map((c) => (
                 <option key={c} value={c}>
-                  {names.of(c)}
+                  {countryName(c, language)}
                 </option>
               ))}
             </Select>

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
-import { clock, dayName, needsAttention, outcomeLabel, reasonText, when } from '@/lib/format';
+import { clock, dayName, needsAttention, outcomeLabel, phonePlace, reasonText, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useSideBySide } from '@/lib/media';
 import { useCan, useMe } from '@/lib/queries';
@@ -202,6 +202,7 @@ function NumberRow({ phone, rule, known }: { phone: string; rule?: PhoneRuleView
       >
         {number}
       </button>
+      <span className="ml-3 text-soft">{phonePlace(phone, language)}</span>
       <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1">
         {choices.map(([key, label]) => {
           const on = set.isPending && set.variables[key] !== undefined ? set.variables[key] : !!rule?.[key];

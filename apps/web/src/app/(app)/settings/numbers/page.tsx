@@ -5,6 +5,7 @@ import { Plus, Settings2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { api, post } from '@/lib/api';
+import { countryName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe, useNumbers, usePlan } from '@/lib/queries';
 import { run } from '@/phone/run';
@@ -50,9 +51,7 @@ function Numbers() {
 
   const carriers = connections.filter((c) => !c.managed);
   const canAdd = !!plan || carriers.length > 0;
-  const places = plan?.countries
-    .map((c) => new Intl.DisplayNames([language], { type: 'region' }).of(c))
-    .join(', ');
+  const places = plan?.countries.map((c) => countryName(c, language)).join(', ');
   const openNow = numbers?.filter((n) => n.openNow).length ?? 0;
 
   return (

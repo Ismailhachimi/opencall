@@ -1,4 +1,10 @@
-import { type CountryCode, parsePhoneNumberFromString } from 'libphonenumber-js';
+import {
+  type CountryCode,
+  getCountries,
+  getCountryCallingCode,
+  isSupportedCountry,
+  parsePhoneNumberFromString,
+} from 'libphonenumber-js';
 
 /** Returns the E.164 form, or null when the input cannot be a phone number. */
 export function toE164(input: string, country = 'FR'): string | null {
@@ -15,3 +21,26 @@ export function formatPhone(e164: string, homeCountry = 'FR'): string {
 export function phoneCountry(e164: string): string | null {
   return parsePhoneNumberFromString(e164)?.country ?? null;
 }
+
+/** "+33", or nothing for a country we do not know. */
+export const callingCode = (country: string) =>
+  isSupportedCountry(country) ? `+${getCountryCallingCode(country)}` : '';
+
+export const phoneCountries = (): string[] => getCountries();
+
+/**
+ * What a person is typing, in the country they chose. A number that starts with + or 00 carries its own country,
+ * and wins. Several countries share +1 or +44: the chosen one stays when it is one of them.
+ */
+export function readPhone(typed: string, chosen: string): { country: string; e164: string | null } {
+  const text = typed.trim().replace(/^00/, '+');
+  const e164 = toE164(text, chosen);
+  if (!text.startsWith('+')) return { country: chosen, e164 };
+  const code = callingCode(chosen);
+  const own = parsePhoneNumberFromString(text);
+  const country = own?.country ?? (code && own && `+${own.countryCallingCode}` === code ? chosen : null);
+  return { country: country ?? chosen, e164 };
+}
+
+/** The number as it is written inside its own country: what goes next to a country that is already chosen. */
+export const nationalPhone = (e164: string) => parsePhoneNumberFromString(e164)?.formatNational() ?? e164;

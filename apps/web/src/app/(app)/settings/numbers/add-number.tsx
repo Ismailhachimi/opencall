@@ -6,6 +6,7 @@ import { api, post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe, usePlan } from '@/lib/queries';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
+import { PhoneInput } from '@/ui/phone-input';
 import { Refusal } from '../parts';
 import { BuyNumber } from './buy-number';
 
@@ -159,7 +160,7 @@ function ExistingNumber({
               ))}
             </Select>
           ) : (
-            <Input id={id} required type="tel" value={e164} onChange={(e) => setE164(e.target.value)} />
+            <PhoneInput id={id} required value={e164} onChange={setE164} />
           )
         }
       </Field>

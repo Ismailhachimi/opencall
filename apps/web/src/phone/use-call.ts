@@ -1,5 +1,14 @@
-import type { LiveState } from '@opencall/contracts';
-import { clock, dayName, isWithheld, lastReason, outcomeLabel, phoneName, reasonText } from '@/lib/format';
+import { type LiveState, phoneCountry } from '@opencall/contracts';
+import {
+  clock,
+  dayName,
+  isWithheld,
+  lastReason,
+  outcomeLabel,
+  phoneName,
+  phonePlace,
+  reasonText,
+} from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
 import { useMe, useOtherCalls } from '@/lib/queries';
@@ -36,15 +45,20 @@ export function useCallState() {
 /** Name, then company and number. Of a withheld number there is nothing more to say. */
 export function useWho(call: Pick<NonNullable<LiveState['current']>, 'contact' | 'remote'>) {
   const t = useT();
-  const number = phoneName(call.remote, useMe().data?.workspace?.country, t);
+  const { language } = useLanguage();
+  const home = useMe().data?.workspace?.country;
+  const number = phoneName(call.remote, home, t);
+  // Our own country goes without saying while the phone rings.
+  const place = phoneCountry(call.remote) !== home && phonePlace(call.remote, language);
+  const facts = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ');
   if (!call.contact) {
     return {
       name: number,
-      detail: isWithheld(call.remote) ? '' : t('Not in your contacts', 'Pas dans vos contacts'),
+      detail: isWithheld(call.remote) ? '' : facts(place, t('Not in your contacts', 'Pas dans vos contacts')),
     };
   }
   const { name, company } = call.contact;
-  return { name, detail: company && company !== name ? `${company} · ${number}` : number };
+  return { name, detail: facts(company !== name && company, number, place) };
 }
 
 /** The last thing we know about this person, to read while it rings. */

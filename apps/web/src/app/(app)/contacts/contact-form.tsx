@@ -7,9 +7,10 @@ import { ApiError, api } from '@/lib/api';
 import { type T, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, Field, IconButton, Input, Textarea } from '@/ui/kit';
+import { PhoneInput } from '@/ui/phone-input';
 
 /** What the server refuses, in both languages. */
-export function refusal(error: Error, t: T): string {
+export function refusal(error: Error, t: T, country?: string): string {
   if (error instanceof ApiError && error.status === 0)
     return t(
       'The server cannot be reached. Nothing was saved.',
@@ -19,12 +20,12 @@ export function refusal(error: Error, t: T): string {
     return t('This contact no longer exists.', 'Ce contact n’existe plus.');
   const invalid = / is not a valid phone number$/.exec(error.message);
   if (invalid) {
-    const number = error.message.slice(0, invalid.index);
+    const number = formatPhone(error.message.slice(0, invalid.index), country);
     return t(`“${number}” is not a valid number.`, `« ${number} » n’est pas un numéro valide.`);
   }
   const taken = / already belongs to another contact$/.exec(error.message);
   if (taken) {
-    const number = formatPhone(error.message.slice(0, taken.index));
+    const number = formatPhone(error.message.slice(0, taken.index), country);
     return t(`${number} is already on another contact.`, `${number} est déjà sur un autre contact.`);
   }
   return error.message;
@@ -49,7 +50,7 @@ export function ContactForm({
     company: contact?.company ?? '',
     email: contact?.email ?? '',
     notes: contact?.notes ?? '',
-    phones: contact?.phones.map((p) => formatPhone(p, country)) ?? [phone ?? ''],
+    phones: contact?.phones ?? [phone ?? ''],
   });
   const set = (patch: Partial<ContactInput>) => setForm((f) => ({ ...f, ...patch }));
   const save = useMutation({
@@ -64,13 +65,18 @@ export function ContactForm({
       onDone(created);
     },
   });
+  /** Save was asked for without a name: said then, not before. */
+  const [asked, setAsked] = useState(false);
   const nameless = ![form.firstName, form.lastName, form.company].some((v) => v.trim());
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        if (nameless) {
+          setAsked(true);
+          e.currentTarget.querySelector<HTMLInputElement>('[data-first]')?.focus();
+        } else save.mutate();
       }}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -110,12 +116,11 @@ export function ContactForm({
         <legend className="mb-1.5 font-semibold">{t('Phone numbers', 'Numéros')}</legend>
         {form.phones.map((value, i) => (
           <div key={i} className="flex gap-2">
-            <Input
-              type="tel"
+            <PhoneInput
               required={i === 0}
               aria-label={`${t('Phone number', 'Numéro')} ${i + 1}`}
               value={value}
-              onChange={(e) => set({ phones: form.phones.map((p, j) => (j === i ? e.target.value : p)) })}
+              onChange={(e164) => set({ phones: form.phones.map((p, j) => (j === i ? e164 : p)) })}
             />
             {form.phones.length > 1 && (
               <IconButton
@@ -152,16 +157,21 @@ export function ContactForm({
           />
         )}
       </Field>
+      {asked && nameless && (
+        <p role="alert" className="text-stop">
+          {t('Write at least a name or a company.', 'Écrivez au moins un nom ou une entreprise.')}
+        </p>
+      )}
       {save.isError && (
         <p role="alert" className="font-semibold text-stop">
-          {refusal(save.error, t)}
+          {refusal(save.error, t, country)}
         </p>
       )}
       <div className="mt-2 flex justify-end gap-2">
         <Button variant="ghost" onClick={() => onDone()}>
           {t('Cancel', 'Annuler')}
         </Button>
-        <Button type="submit" busy={save.isPending} disabled={nameless}>
+        <Button type="submit" busy={save.isPending}>
           {t('Save contact', 'Enregistrer')}
         </Button>
       </div>

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
+import { countryName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
@@ -40,7 +41,6 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
     timezone: workspace.timezone,
     conversationSec: workspace.conversationSec,
   });
-  const names = new Intl.DisplayNames([language], { type: 'region' });
   const zones = Intl.supportedValuesOf('timeZone');
   const save = useMutation({
     mutationFn: () => api('/workspace', { method: 'PATCH', body: form }),
@@ -85,7 +85,7 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
               >
                 {[...new Set([form.country, ...COUNTRIES])].map((c) => (
                   <option key={c} value={c}>
-                    {names.of(c)}
+                    {countryName(c, language)}
                   </option>
                 ))}
               </Select>

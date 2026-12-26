@@ -7,7 +7,8 @@ import { api } from '@/lib/api';
 import { dayAndTime } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
-import { Button, Failure, Field, IconButton, Input, SearchField, Select, Skeleton } from '@/ui/kit';
+import { Button, Failure, Field, IconButton, SearchField, Select, Skeleton } from '@/ui/kit';
+import { PhoneInput } from '@/ui/phone-input';
 import { Confirm, ListHead, Refusal } from '../parts';
 
 type Wish = 'doNotCall' | 'neverRecord';
@@ -71,17 +72,7 @@ export function Requests() {
       >
         <div className="min-w-0 flex-1 basis-48">
           <Field label={t('Phone number', 'Numéro de téléphone')}>
-            {(id) => (
-              <Input
-                id={id}
-                type="tel"
-                required
-                maxLength={40}
-                autoComplete="off"
-                value={e164}
-                onChange={(e) => setE164(e.target.value)}
-              />
-            )}
+            {(id) => <PhoneInput id={id} required value={e164} onChange={setE164} />}
           </Field>
         </div>
         <div className="min-w-0 flex-1 basis-48">

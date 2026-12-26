@@ -43,9 +43,6 @@ const SURFACE: Record<Mode, string> = {
   talking: 'bg-bar text-on-bar [--focus:var(--on-bar)]',
   held: 'bg-bar text-on-bar [--focus:var(--on-bar)]',
 };
-/** The same columns in every state: a control has one place, whatever happens. */
-const COLUMNS =
-  'grid-cols-[72px_240px_120px_minmax(0,1fr)_repeat(5,60px)_112px] xl:grid-cols-[72px_316px_120px_minmax(0,1fr)_repeat(5,72px)_128px]';
 
 /** The phone, on top of every screen. It draws what the server says, and computes nothing. */
 export function PhoneBar() {
@@ -101,7 +98,8 @@ export function PhoneBar() {
             run(() => phone.answer(ringing.id));
           }
         }}
-        className={`focus-inset relative ${SURFACE[mode]}`}
+        // The bar takes the focus by itself. Only while it rings does that mean something: Enter answers.
+        className={`focus-inset relative ${mode === 'ringing' ? '' : 'outline-none'} ${SURFACE[mode]}`}
       >
         {desk ? <Desk keys={keys} /> : <Pocket keys={keys} />}
         {panel && <OpenPanel name={panel} onClose={() => setPanel(null)} />}
@@ -125,33 +123,38 @@ function Announcer() {
   );
 }
 
+/** Only what can be used now. What stays from one state to the next keeps its place. */
 function Desk({ keys }: { keys: KeyView[] }) {
   const { mode, ringing, current } = useCallState();
   const call = current ?? ringing;
   return (
-    <div className={`grid h-16 ${COLUMNS}`}>
-      <span className="grid place-items-center">
+    <div className="flex h-16">
+      <span className="grid w-18 shrink-0 place-items-center">
         <Logo plain={mode === 'ringing'} />
       </span>
-      <div className="flex min-w-0 items-center px-4 xl:pr-6">
+      <div className="flex w-60 shrink-0 items-center px-4 xl:w-79 xl:pr-6">
         {call ? <Who call={call} dark={!!current} /> : <DialField className="w-full" />}
       </div>
-      <GreenSlot />
-      <div className="@container flex min-w-0 items-center gap-6 px-5">
+      <div className="w-30 shrink-0">
+        <GreenSlot />
+      </div>
+      <div className="@container flex min-w-0 flex-1 items-center gap-6 px-5">
         <Middle />
       </div>
-      {keys.map((key) => (
-        <Key key={key.name} {...key} mode={mode} />
-      ))}
-      <RedSlot />
+      {current && keys.map((key) => <Key key={key.name} {...key} />)}
+      {call && (
+        <div className="w-28 shrink-0 xl:w-32">
+          <RedSlot />
+        </div>
+      )}
     </div>
   );
 }
 
 /** Below 1024 px. Ringing fills the screen, a call keeps the top of it. */
 function Pocket({ keys }: { keys: KeyView[] }) {
-  const { mode, ringing, current } = useCallState();
-  if (mode === 'ringing') return <FullRinging call={ringing!} />;
+  const { ringing, current } = useCallState();
+  if (ringing) return <FullRinging call={ringing} />;
   if (!current) {
     return (
       <div className="flex gap-2 px-4 py-2">
@@ -171,9 +174,9 @@ function Pocket({ keys }: { keys: KeyView[] }) {
         </div>
         <Status className="pr-4 text-right" />
       </div>
-      <div className="grid h-14 grid-cols-5 border-t border-bar-line">
+      <div className="flex h-14 border-t border-bar-line">
         {keys.map((key) => (
-          <Key key={key.name} {...key} mode={mode} />
+          <Key key={key.name} {...key} />
         ))}
       </div>
     </>
@@ -194,24 +197,23 @@ function Who({ call, dark }: { call: Parameters<typeof useWho>[0]; dark: boolean
   );
 }
 
-// ---------------------------------------------------------------- The two slots that never move
+// ---------------------------------------------------------------- The two slots
 
 const SLOT =
-  'flex w-full items-center justify-center text-md font-semibold text-white disabled:text-faint max-lg:min-h-11 max-lg:rounded-md lg:h-full';
+  'flex w-full items-center justify-center text-md font-semibold text-white max-lg:min-h-11 max-lg:rounded-md lg:h-full';
 
 /** Call, then Answer, then the timer: a second click on Answer cannot hang up. */
 function GreenSlot() {
   const t = useT();
   const { mode, ringing, busy } = useCallState();
-  const { ready } = useDialing();
   if (mode === 'idle') {
     return (
       <button
         key="call"
         type="submit"
         form={DIAL_FORM}
-        disabled={!ready}
-        className={`${SLOT} ${ready ? 'bg-go' : 'bg-well'}`}
+        disabled={busy}
+        className={`${SLOT} bg-go [--focus:var(--white)]`}
       >
         {t('Call', 'Appeler')}
       </button>
@@ -241,7 +243,7 @@ function Status({ className = '' }: { className?: string }) {
   const status = useStatus();
   if (!status) return null;
   return (
-    <span className={`flex min-w-0 flex-col justify-center ${className}`}>
+    <span className={`flex h-full min-w-0 flex-col justify-center ${className}`}>
       <span
         data-testid="call-timer"
         className={`timer text-timer max-lg:text-lg ${status.counting ? '' : 'text-on-bar-soft'}`}
@@ -263,23 +265,20 @@ function Status({ className = '' }: { className?: string }) {
 /** Hang up and Decline are the same place, always. */
 function RedSlot() {
   const t = useT();
-  const { mode, ringing, busy } = useCallState();
-  const off = mode === 'idle';
+  const { ringing, busy } = useCallState();
   const label = ringing ? t('Decline', 'Refuser') : t('Hang up', 'Raccrocher');
   return (
-    <Tooltip label={label} shortcut={off ? undefined : t('Shift X', 'Maj X')}>
+    <Tooltip label={label} shortcut={t('Shift X', 'Maj X')}>
       <button
         type="button"
-        disabled={off || busy}
+        disabled={busy}
         aria-keyshortcuts="Shift+X"
         // The second click of a double click was meant for what was here before.
         onClick={(e) => {
           if (e.detail > 1) return;
           run(() => (ringing ? phone.decline(ringing.id) : phone.hangup()));
         }}
-        className={`flex h-full w-full items-center justify-center text-md font-semibold ${
-          off ? 'border-l border-rule text-faint' : 'bg-end text-white [--focus:var(--white)]'
-        }`}
+        className="flex h-full w-full items-center justify-center bg-end text-md font-semibold text-white [--focus:var(--white)]"
       >
         {label}
       </button>
@@ -287,7 +286,7 @@ function RedSlot() {
   );
 }
 
-// ---------------------------------------------------------------- The five keys
+// ---------------------------------------------------------------- The keys of a call
 
 interface KeyView {
   name: string;
@@ -314,87 +313,68 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   const talking = mode === 'talking' || mode === 'held';
   const held = mode === 'held' && !current?.transfer;
   const toggle = (which: PanelName) => () => setPanel(panel === which ? null : which);
-  const keys: KeyView[] = [
-    {
-      name: 'mute',
-      label: muted ? t('Muted', 'Coupé') : t('Mute', 'Muet'),
-      shortcut: 'M',
-      icon: muted ? MicOff : Mic,
-      off: !here,
-      pressed: muted,
-      act: () => run(phone.toggleMute),
-    },
-    {
-      name: 'hold',
-      label: held ? t('Resume', 'Reprendre') : t('Hold', 'Attente'),
-      shortcut: 'H',
-      icon: held ? Play : Pause,
-      off: !here || !talking || !!current?.transfer,
-      pressed: held,
-      act: () => run(() => phone.hold(!current?.onHold)),
-    },
-    {
-      name: 'keys',
-      label: t('Keys', 'Clavier'),
-      shortcut: 'K',
-      icon: Grid3x3,
-      off: !here,
-      open: panel === 'keys',
-      act: toggle('keys'),
-    },
-    {
-      name: 'transfer',
-      label: t('Transfer', 'Transférer'),
-      shortcut: 'T',
-      icon: PhoneForwarded,
-      off: !here || !talking || !!current?.transfer,
-      open: panel === 'transfer',
-      act: toggle('transfer'),
-    },
-    {
-      name: 'recording',
-      label: name.short ?? name.full,
-      full: name.full,
-      shortcut: 'R',
-      icon: capture === 'recording' ? CircleDot : capture === 'paused' ? CirclePause : Circle,
-      tone: capture === 'recording' ? 'text-bar-rec' : capture === 'paused' ? 'text-signal' : undefined,
-      off: !here || !talking || capture === 'none' || capture === 'refused',
-      open: panel === 'recording',
-      act: toggle('recording'),
-    },
-  ];
-  const act = (at: number) => () => keys[at]!.act();
+  const recorded: KeyView = {
+    name: 'recording',
+    label: name.short ?? name.full,
+    full: name.full,
+    shortcut: 'R',
+    icon: capture === 'recording' ? CircleDot : capture === 'paused' ? CirclePause : Circle,
+    tone: capture === 'recording' ? 'text-bar-rec' : capture === 'paused' ? 'text-signal' : undefined,
+    off: !here || !talking || capture === 'none' || capture === 'refused',
+    open: panel === 'recording',
+    act: toggle('recording'),
+  };
+  const mute: KeyView = {
+    name: 'mute',
+    label: muted ? t('Muted', 'Coupé') : t('Mute', 'Muet'),
+    shortcut: 'M',
+    icon: muted ? MicOff : Mic,
+    off: !here,
+    pressed: muted,
+    act: () => run(phone.toggleMute),
+  };
+  const hold: KeyView = {
+    name: 'hold',
+    label: held ? t('Resume', 'Reprendre') : t('Hold', 'Attente'),
+    shortcut: 'H',
+    icon: held ? Play : Pause,
+    off: !here || !talking || !!current?.transfer,
+    pressed: held,
+    act: () => run(() => phone.hold(!current?.onHold)),
+  };
+  const digits: KeyView = {
+    name: 'keys',
+    label: t('Keys', 'Clavier'),
+    shortcut: 'K',
+    icon: Grid3x3,
+    off: !here,
+    open: panel === 'keys',
+    act: toggle('keys'),
+  };
+  const transfer: KeyView = {
+    name: 'transfer',
+    label: t('Transfer', 'Transférer'),
+    shortcut: 'T',
+    icon: PhoneForwarded,
+    off: !here || !talking || !!current?.transfer,
+    open: panel === 'transfer',
+    act: toggle('transfer'),
+  };
   const busy = phone.usePhone((s) => s.busy);
-  const on = (at: number) => !keys[at]!.off && !busy;
-  useShortcut('M', act(0), on(0));
-  useShortcut('H', act(1), on(1));
-  useShortcut('K', act(2), on(2));
-  useShortcut('T', act(3), on(3));
-  useShortcut('R', act(4), on(4));
-  return keys;
+  const on = (key: KeyView) => !key.off && !busy;
+  useShortcut('M', mute.act, on(mute));
+  useShortcut('H', hold.act, on(hold));
+  useShortcut('K', digits.act, on(digits));
+  useShortcut('T', transfer.act, on(transfer));
+  useShortcut('R', recorded.act, on(recorded));
+  // A call that is not to be recorded has nothing to say about it. First in the row: the others keep their place.
+  return [...(capture === 'none' ? [] : [recorded]), mute, hold, digits, transfer];
 }
 
-function Key({
-  label,
-  full,
-  shortcut,
-  icon: Icon,
-  tone,
-  off,
-  pressed,
-  open,
-  act,
-  mode,
-}: KeyView & { mode: Mode }) {
+function Key({ label, full, shortcut, icon: Icon, tone, off, pressed, open, act }: KeyView) {
   const busy = phone.usePhone((s) => s.busy);
-  const line =
-    mode === 'idle' ? 'border-rule' : mode === 'ringing' ? 'border-signal-line' : 'border-bar-line';
   const look = off
-    ? mode === 'idle'
-      ? 'text-faint'
-      : mode === 'ringing'
-        ? 'text-on-signal-soft'
-        : 'text-on-bar-soft'
+    ? 'text-on-bar-soft'
     : pressed || open
       ? 'bg-on-bar text-on-signal [--focus:var(--on-signal)]'
       : 'bg-bar-key hover:bg-bar-line';
@@ -408,7 +388,7 @@ function Key({
         aria-expanded={open}
         disabled={off || busy}
         onClick={act}
-        className={`flex min-w-0 flex-col items-center justify-center gap-1 border-l text-sm max-xl:text-xs max-lg:first:border-l-0 ${line} ${look}`}
+        className={`flex min-w-0 flex-col items-center justify-center gap-1 border-l border-bar-line text-sm max-xl:text-xs max-lg:flex-1 max-lg:first:border-l-0 lg:w-15 lg:shrink-0 xl:w-18 ${look}`}
       >
         <Icon size={20} className={!off && !open ? tone : undefined} />
         <span className="whitespace-nowrap">{label}</span>
@@ -419,9 +399,9 @@ function Key({
 
 /** Under the key that opened it. On a phone, under the whole bar. */
 const PLACE: Record<PanelName, string> = {
-  keys: 'lg:right-[232px] xl:right-[272px]',
-  transfer: 'lg:right-[172px] xl:right-[200px]',
-  recording: 'lg:right-[112px] xl:right-[128px]',
+  keys: 'lg:right-[172px] xl:right-[200px]',
+  transfer: 'lg:right-[112px] xl:right-[128px]',
+  recording: 'lg:right-[352px] xl:right-[416px]',
 };
 function OpenPanel({ name, onClose }: { name: PanelName; onClose: () => void }) {
   const t = useT();
@@ -497,7 +477,7 @@ function Idle() {
   const t = useT();
   const admin = useCan('admin');
   const known = phone.usePhone((s) => s.known);
-  const { line, numbers, country } = useDialing();
+  const { line, numbers, home } = useDialing();
   const { data: members = [] } = useMembers();
   const count = (presence: MemberPresence) => members.filter((m) => m.presence === presence).length;
   useEffect(() => useDialer.setState({ from: localStorage.getItem('opencall:number') ?? '' }), []);
@@ -530,7 +510,7 @@ function Idle() {
         >
           {numbers.map((n) => (
             <option key={n.id} value={n.id}>
-              {n.label} · {formatPhone(n.e164, country)}
+              {n.label} · {formatPhone(n.e164, home)}
             </option>
           ))}
         </select>

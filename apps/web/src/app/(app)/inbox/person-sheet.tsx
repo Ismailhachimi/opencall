@@ -11,6 +11,7 @@ import {
   isWithheld,
   outcomeLabel,
   phoneName,
+  phonePlace,
   reasonText,
   when,
 } from '@/lib/format';
@@ -152,14 +153,17 @@ function Header({
         <h2 ref={heading} tabIndex={-1} className="num break-words text-xl outline-none">
           {name}
         </h2>
-        <p className="num text-soft">
-          {call.contact ? (
-            [call.contact.company !== call.contact.name && call.contact.company, number]
-              .filter(Boolean)
-              .join(', ')
-          ) : withheld ? (
-            t('This number cannot be called back.', 'Ce numéro ne peut pas être rappelé.')
-          ) : (
+        <p className="num flex flex-wrap items-center gap-x-4 text-soft">
+          {withheld
+            ? t('This number cannot be called back.', 'Ce numéro ne peut pas être rappelé.')
+            : [
+                call.contact && call.contact.company !== name && call.contact.company,
+                call.contact && number,
+                phonePlace(call.remote, language),
+              ]
+                .filter(Boolean)
+                .join(', ')}
+          {!call.contact && !withheld && (
             <button
               type="button"
               onClick={() => setAdding(true)}

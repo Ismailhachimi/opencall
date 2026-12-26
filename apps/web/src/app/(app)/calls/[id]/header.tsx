@@ -4,7 +4,7 @@ import { ArrowLeft, Check, Phone, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/conversation';
-import { duration, fullDate, isWithheld, outcomeLabel, phoneName } from '@/lib/format';
+import { duration, fullDate, isWithheld, outcomeLabel, phoneName, phonePlace } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe, useMembers } from '@/lib/queries';
 import { fillDialer } from '@/phone/dialer';
@@ -24,6 +24,7 @@ export function Header({ call }: { call: CallDetailView }) {
   const { company, name = number } = call.contact ?? {};
   const facts = [
     call.contact && number,
+    phonePlace(call.remote, language),
     outcomeLabel(call, t),
     fullDate(call.startedAt, language),
     !call.endedAt
