@@ -133,27 +133,27 @@ test('a late answer from the server does not erase a call that has just started 
   await world.addNumber({ ringTimeoutSec: 60 });
   const page = await world.sit(world.owner);
   await world.ring();
+  const settled = page.waitForResponse('**/api/calls/live');
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await settled;
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
-  const second = '+33700000000'.slice(0, 5) + world.caller.slice(5);
-  await ok(
-    world.owner.api.post('/api/simulator/call', { data: { numberId: world.number.id, from: second } }),
-  );
-  await expect.poll(async () => (await world.active()).length).toBe(2);
 
-  // After hanging up, the browser asks for its state. That answer was written before the second call rang, and
-  // arrives after the WebSocket announced it.
-  let late = 0;
+  // After hanging up, the browser asks for its state. The next customer calls during that request: the answer,
+  // written before, arrives after the WebSocket announced the call.
+  let answered = false;
   await page.route('**/api/calls/live', async (route) => {
+    const before = await route.fetch();
+    expect((await before.json()).ringing).toHaveLength(0);
+    await world.ring();
     const ringing = async () => (await (await world.owner.api.get('/api/calls/live')).json()).ringing.length;
     await expect.poll(ringing).toBe(1);
-    await new Promise((r) => setTimeout(r, 500));
-    late++;
-    await route.fulfill({ json: { current: null, ringing: [] } });
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.fulfill({ response: before });
+    answered = true;
   });
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect.poll(() => late).toBe(1);
-  await new Promise((r) => setTimeout(r, 500));
+  await expect.poll(() => answered, { timeout: 20_000 }).toBe(true);
+  await new Promise((r) => setTimeout(r, 1000));
   await expect(page.getByTestId('incoming')).toBeVisible();
 });
 

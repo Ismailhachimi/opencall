@@ -82,6 +82,11 @@ export class World {
   async sit(person: Person, path = '/inbox'): Promise<Page> {
     const context = await this.browser.newContext({ storageState: await person.api.storageState() });
     const page = await context.newPage();
+    // Imitates a slow machine, such as the ones of GitHub.
+    if (process.env.SLOW)
+      await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {
+        rate: Number(process.env.SLOW),
+      });
     page.on('pageerror', (error) => console.error(`[${person.name}]`, error));
     await page.goto(path);
     // Without a number there is nothing to call with.

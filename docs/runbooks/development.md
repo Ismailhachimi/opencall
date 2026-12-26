@@ -33,6 +33,8 @@ The simulated customer speaks at 440 Hz and the browser's microphone at 1000 Hz.
 
 Twilio and the mail server are played by `fake-twilio.ts` (port 8190) and `fake-mail.ts` (port 8191), started by the tests that need them.
 
+A test that passes here and fails on GitHub is often a question of speed: `SLOW=8 CI=1 pnpm e2e` slows the browser down 8 times, with GitHub's settings.
+
 `resilience.spec.ts` restarts services in the middle of calls. It runs last, alone.
 
 ## When something fails
