@@ -93,6 +93,7 @@ test('a lost invitation gets a new link, and who joins rings like the others', a
   const join = (url: string) => bob.api.post(url.trim().replace(/.*\/join\//, '/api/join/'));
   expect((await join(old)).status()).toBe(404);
   await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 
   // Nobody chose the numbers of Bob: he rings where everybody rings.
   await ok(join(link));

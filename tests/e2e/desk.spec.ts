@@ -328,7 +328,8 @@ test('a message is read in the sheet, and found by its words', async ({ world })
   await page.getByRole('button', { name: 'Search calls' }).click();
   await expect(page.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   await page.getByLabel('Name, number or words said').fill('voudr');
-  await expect(page.getByTestId('call-row').locator('mark')).toHaveText('voudrais');
+  // A long message says it twice.
+  await expect(page.getByTestId('call-row').locator('mark').first()).toHaveText('voudrais');
   await page.getByRole('button', { name: 'Close the search' }).click();
   await expect(page.getByRole('tab', { name: 'To handle' })).toHaveAttribute('aria-selected', 'true');
   expect(call.outcome).toBe('voicemail');
