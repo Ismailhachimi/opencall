@@ -1,5 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { expect, heardByAgent, heardByPhone, loudness, test, toneShare } from './helpers';
+import {
+  expect,
+  heardByAgent,
+  heardByPhone,
+  loudness,
+  national,
+  registeredTrunk,
+  ringAccount,
+  test,
+  toneShare,
+} from './helpers';
 import { voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
@@ -62,4 +72,26 @@ test('the storage of recordings is down: messages wait on the disk, and leave wh
   } finally {
     docker('start', 'opencall-e2e-garage-1');
   }
+});
+
+test('the registration gateway stops, says so, and gets its accounts back', async ({ world }) => {
+  const account = '0033199001008';
+  const { connectionId } = await world.addRegisteredNumber(account);
+  const page = await world.sit(world.owner);
+  docker('stop', '-t', '5', 'opencall-e2e-sipgw-1');
+  try {
+    expect(await world.registration(connectionId)).toEqual({ state: 'off', code: null });
+    const data = registeredTrunk('0033199001007');
+    const refused = await world.owner.api.post('/api/connections', { data });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).message).toContain('COMPOSE_PROFILES');
+  } finally {
+    docker('start', 'opencall-e2e-sipgw-1');
+  }
+  await expect
+    .poll(async () => (await world.registration(connectionId))?.state, { timeout: 20_000 })
+    .toBe('registered');
+  ringAccount(account, national(world.caller));
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect.poll(async () => (await heardByAgent(page)).caller).toBe(true);
 });

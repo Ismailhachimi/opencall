@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { SIPTransport } from '@livekit/protocol';
 import {
   BadRequestException,
@@ -12,23 +13,28 @@ import {
   type AvailableNumberView,
   type ConnectInput,
   type ConnectionView,
+  type ConnectSipInput,
   isOpen,
   type NumberView,
   type PromptKind,
+  phoneCountry,
+  type RegistrationView,
   toE164,
   type UpdateNumberInput,
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
-import { INBOUND_PREFIX } from '../calls/engine.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { open, seal } from '../common/crypto.js';
 import { DB } from '../common/infra.module.js';
-import { LiveKit } from '../common/livekit.js';
+import { INBOUND_PREFIX, LiveKit } from '../common/livekit.js';
 import { speaksFrench } from '../common/mailer.js';
+import { sipHostProblem } from '../common/private-address.js';
 import { Storage } from '../common/storage.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
+import { type NumberFormat, spellings, toCarrier } from './number-format.js';
+import { SipGateway } from './sip-gateway.js';
 import { TWILIO_SIGNALING, Twilio, type TwilioSecret } from './twilio.js';
 
 const { connections, numbers, numberAssignees, numberPurchases, prompts, workspaces, calls } = schema;
@@ -41,6 +47,9 @@ interface SipSecret {
   password: string;
   transport: 'auto' | 'udp' | 'tcp' | 'tls';
   allowedAddresses: string[];
+  /** These two are absent from connections made before they existed. */
+  register?: boolean;
+  numberFormat?: NumberFormat;
 }
 const TRANSPORT = {
   auto: SIPTransport.SIP_TRANSPORT_AUTO,
@@ -69,6 +78,11 @@ export class Telephony {
   /** LiveKit may be missing trunks. The housekeeping job then calls `syncTrunks` until it works. */
   outOfSync = true;
 
+  /** Last known state of each registration, to tell the screens when it changes. */
+  private registrations = new Map<string, RegistrationView['state']>();
+  /** Being tried, not saved yet: housekeeping must leave them alone. */
+  private readonly trying = new Set<string>();
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(CONFIG) private readonly config: Config,
@@ -77,22 +91,26 @@ export class Telephony {
     private readonly storage: Storage,
     private readonly directory: Directory,
     private readonly realtime: Realtime,
+    private readonly gateway: SipGateway,
   ) {}
 
   // ================================================================ Connections
 
   async connections(workspaceId: string): Promise<ConnectionView[]> {
     const rows = await this.db.select().from(connections).where(eq(connections.workspaceId, workspaceId));
+    const states = rows.some((row) => this.sip(row)?.register)
+      ? await this.gateway.states().catch(() => null)
+      : null;
     return rows.map((row) => {
-      const detail =
-        row.kind === 'twilio' ? this.secret<TwilioSecret>(row).accountSid : this.secret<SipSecret>(row).host;
-      return {
-        id: row.id,
-        kind: row.kind,
-        label: row.label,
-        detail: row.managed ? '' : detail,
-        managed: row.managed,
-      };
+      const sip = this.sip(row);
+      const view = { id: row.id, kind: row.kind, label: row.label, managed: row.managed };
+      if (!sip) return { ...view, detail: row.managed ? '' : this.secret<TwilioSecret>(row).accountSid };
+      const { host, numberFormat = 'e164', register } = sip;
+      if (!register) return { ...view, detail: row.managed ? '' : host, numberFormat };
+      const registration = states
+        ? (states.get(row.id) ?? { state: 'pending' as const, code: null })
+        : { state: 'off' as const, code: null };
+      return { ...view, detail: host, numberFormat, registration };
     });
   }
 
@@ -106,10 +124,50 @@ export class Telephony {
     } else if (input.kind === 'twilio') {
       [secret, label] = [await this.twilio.connect(input.accountSid, input.authToken), input.label];
     } else {
-      const { host, username, password, transport, allowedAddresses } = input;
-      [secret, label] = [{ host, username, password, transport, allowedAddresses }, input.label];
+      return this.connectSip(workspaceId, input);
     }
     return { id: (await this.saveConnection(workspaceId, input.kind, label, secret)).id };
+  }
+
+  private async connectSip(workspaceId: string, { kind, label, ...secret }: ConnectSipInput) {
+    await this.assertPublicHost(secret.host);
+    if (!secret.register) return { id: (await this.saveConnection(workspaceId, kind, label, secret)).id };
+    const id = randomUUID();
+    this.trying.add(id);
+    try {
+      await this.tryRegistration(id, secret);
+      await this.saveConnection(workspaceId, kind, label, secret, false, id);
+    } catch (error) {
+      await this.gateway.remove(id).catch(() => undefined);
+      throw error;
+    } finally {
+      this.trying.delete(id);
+    }
+    return { id };
+  }
+
+  /** Tells a wrong password at once. A carrier that is slow or down is accepted: we keep trying. */
+  private async tryRegistration(id: string, secret: SipSecret) {
+    await this.gateway.states().catch((error) => {
+      this.log.warn(`No registration gateway: ${error.message}`);
+      throw new BadRequestException(
+        'This server cannot register with a carrier yet. Start its registration service: add `register` to COMPOSE_PROFILES and set SIPGW_PASSWORD. See docs/runbooks/carriers.md',
+      );
+    });
+    await this.gateway.add({ id, ...secret });
+    for (const end = Date.now() + 6000; Date.now() < end; await wait(250)) {
+      const registration = (await this.gateway.states()).get(id);
+      if (registration?.state === 'registered') return;
+      if (registration?.state === 'unreachable') return;
+      if (registration?.state === 'refused') {
+        const { code } = registration;
+        throw new BadRequestException(
+          [401, 403, 404, 407].includes(code!)
+            ? `The carrier refused this username or password (${code})`
+            : `The carrier refused the registration (${code})`,
+        );
+      }
+    }
   }
 
   async saveConnection(
@@ -118,10 +176,11 @@ export class Telephony {
     label: string,
     secret: TwilioSecret | SipSecret,
     managed = false,
+    id: string = randomUUID(),
   ): Promise<Connection> {
     const [row] = await this.db
       .insert(connections)
-      .values({ workspaceId, kind, label, managed, secret: seal(this.config.APP_SECRET, secret) })
+      .values({ id, workspaceId, kind, label, managed, secret: seal(this.config.APP_SECRET, secret) })
       .returning();
     await this.createOutboundTrunk(row!).catch((error) => {
       this.outOfSync = true;
@@ -145,6 +204,8 @@ export class Telephony {
     }
     await this.deleteTrunk(connection.outboundTrunkId);
     await this.db.delete(connections).where(eq(connections.id, id));
+    // If the gateway is down it has forgotten the account anyway.
+    if (this.sip(connection)?.register) await this.gateway.remove(id).catch(() => undefined);
     this.realtime.changed(workspaceId, 'numbers');
   }
 
@@ -462,8 +523,63 @@ export class Telephony {
     this.log.log(`${allNumbers.length} number(s) ready on ${allConnections.length} connection(s)`);
   }
 
+  /** Sends the gateway the accounts it has lost, and tells the screens what changed. */
+  async followRegistrations() {
+    if (!this.config.SIPGW_PASSWORD && !this.registrations.size) return;
+    // In this order: an account that is there, and neither being tried nor saved, is one too many.
+    const states = await this.gateway.states().catch(() => null);
+    const trying = new Set(this.trying);
+    const rows = (await this.db.select().from(connections).where(eq(connections.kind, 'sip'))).filter(
+      (c) => this.sip(c)?.register,
+    );
+    for (const id of states?.keys() ?? []) {
+      if (!trying.has(id) && !rows.some((c) => c.id === id)) await this.gateway.remove(id);
+    }
+    if (states && rows.some((c) => !states.has(c.id))) {
+      const latest = await this.gateway.states();
+      for (const c of rows.filter((c) => !latest.has(c.id))) {
+        const secret = this.secret<SipSecret>(c);
+        await this.assertPublicHost(secret.host)
+          .then(() => this.gateway.add({ id: c.id, ...secret }))
+          .catch((e) => this.log.warn(`Connection ${c.id} is not registered: ${e.message}`));
+      }
+    }
+    const now = new Map(
+      rows.map((c) => [c.id, states ? (states.get(c.id)?.state ?? 'pending') : ('off' as const)]),
+    );
+    for (const c of rows) {
+      const state = now.get(c.id);
+      if (this.registrations.get(c.id) === state) continue;
+      this.log.log(`Registration of connection ${c.id}: ${state}`);
+      this.realtime.changed(c.workspaceId, 'numbers');
+    }
+    this.registrations = now;
+  }
+
+  /** The two numbers of an outgoing call, written the way this carrier wants them. */
+  async dialled(connection: Connection, from: string, to: string) {
+    const sip = this.sip(connection);
+    if (!sip) return { from, to };
+    // Checked again: a name can lead elsewhere since the connection was made.
+    if (connection.kind === 'sip') await this.assertPublicHost(sip.host);
+    const country = phoneCountry(from) ?? undefined;
+    const write = (e164: string) => toCarrier(e164, sip.numberFormat ?? 'e164', country);
+    return { from: write(from), to: write(to) };
+  }
+
+  /** Members choose the address, so it must not lead to our own network. */
+  private async assertPublicHost(host: string) {
+    if (this.config.SIMULATOR) return;
+    const problem = await sipHostProblem(host);
+    if (problem === 'unknown') throw new BadRequestException('This server name does not exist');
+    if (problem === 'private') throw new BadRequestException('This server is on a private network');
+  }
+
   private async createOutboundTrunk(connection: Connection) {
-    const secret = this.secret<TwilioSecret | SipSecret>(connection);
+    const saved = this.secret<TwilioSecret | SipSecret>(connection);
+    const secret = this.sip(connection)?.register
+      ? { ...this.gateway.trunk(connection.id), transport: 'udp' as const }
+      : saved;
     const trunk = await this.livekit.sip.createSipOutboundTrunk(`out:${connection.id}`, secret.host, ['*'], {
       transport: 'transport' in secret ? TRANSPORT[secret.transport] : SIPTransport.SIP_TRANSPORT_TCP,
       authUsername: secret.username,
@@ -476,10 +592,19 @@ export class Telephony {
   }
 
   private async createInboundTrunk(number: Number_, connection: Connection) {
-    const allowedAddresses =
-      connection.kind === 'twilio' ? TWILIO_SIGNALING : this.secret<SipSecret>(connection).allowedAddresses;
-    const trunk = await this.livekit.sip.createSipInboundTrunk(`in:${number.id}`, [number.e164], {
-      allowedAddresses: allowedAddresses.length ? allowedAddresses : undefined,
+    const sip = this.sip(connection);
+    const allowedAddresses = sip ? sip.allowedAddresses : TWILIO_SIGNALING;
+    const national = !!sip?.register || sip?.numberFormat === 'national';
+    const written =
+      connection.kind === 'sip'
+        ? spellings(number.e164, phoneCountry(number.e164) ?? 'FR', national)
+        : [number.e164];
+    const gateway = sip?.register ? this.gateway.trunk(connection.id) : null;
+    const trunk = await this.livekit.sip.createSipInboundTrunk(`in:${number.id}`, written, {
+      allowedAddresses: !gateway && allowedAddresses.length ? allowedAddresses : undefined,
+      // Only the gateway knows this password, and it has one per connection: nobody else can ring this number.
+      authUsername: gateway?.username,
+      authPassword: gateway?.password,
     });
     await this.db.update(numbers).set({ inboundTrunkId: trunk.sipTrunkId }).where(eq(numbers.id, number.id));
   }
@@ -491,6 +616,11 @@ export class Telephony {
 
   private secret<T>(connection: Connection): T {
     return open<T>(this.config.APP_SECRET, connection.secret);
+  }
+
+  /** Null for Twilio. */
+  private sip(connection: Connection): SipSecret | null {
+    return connection.kind === 'twilio' ? null : this.secret<SipSecret>(connection);
   }
 
   twilioSecret(connection: Connection): TwilioSecret {

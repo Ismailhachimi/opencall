@@ -1,7 +1,7 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isPrivateAddress } from '../integrations/webhook-dispatcher.js';
+import { isPrivateAddress } from '../common/private-address.js';
 import { readWebPage } from './web-page.js';
 
 let server: Server | undefined;
