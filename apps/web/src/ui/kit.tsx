@@ -207,8 +207,10 @@ export function SearchField({
       onKeyDown={(e) => {
         props.onKeyDown?.(e);
         if (e.key !== 'Escape') return;
-        if (value) onChange('');
-        else e.currentTarget.blur();
+        if (value) {
+          e.stopPropagation();
+          onChange('');
+        } else e.currentTarget.blur();
       }}
       className={`${FIELD} h-8 max-lg:h-11 ${className}`}
     />
@@ -463,7 +465,7 @@ export function Panel({
         e.stopPropagation();
         onClose();
       }}
-      className={`absolute z-30 border border-field bg-paper text-ink [--focus:var(--ink)] [--focus-offset:2px] ${className}`}
+      className={`absolute z-30 border border-field outline-none bg-paper text-ink [--focus:var(--ink)] [--focus-offset:2px] ${className}`}
     >
       {children}
     </div>

@@ -4,6 +4,7 @@ import {
   type CallDetailView,
   type CallView,
   type ContactView,
+  type MemberPresence,
   type MemberView,
   type MeView,
   type NumberView,
@@ -28,6 +29,15 @@ export function useRoleNames(): Record<Role, string> {
     admin: 'Admin',
     supervisor: t('Supervisor', 'Superviseur'),
     agent: 'Agent',
+  };
+}
+export function usePresenceNames(): Record<MemberPresence, string> {
+  const t = useT();
+  return {
+    available: t('Available', 'Disponible'),
+    away: t('Away', 'Absent'),
+    on_call: t('On a call', 'En ligne'),
+    offline: t('Offline', 'Hors ligne'),
   };
 }
 export const useServer = () => useQuery({ queryKey: ['server'], queryFn: () => api<ServerView>('/server') });
@@ -68,3 +78,22 @@ export const useCalls = (query: string) =>
     queryFn: () => api<CallView[]>(`/calls?${query}`),
     placeholderData: (previous) => previous,
   });
+/** The last calls with the same person, most recent first, without this one. */
+export function useEarlierCalls(call: Pick<CallView, 'id' | 'remote' | 'contact'> | undefined) {
+  const query = !call
+    ? ''
+    : call.contact
+      ? `view=all&limit=8&contactId=${call.contact.id}`
+      : `view=all&limit=8&search=${encodeURIComponent(call.remote)}`;
+  return useQuery({
+    queryKey: ['calls', 'list', query],
+    queryFn: () => api<CallView[]>(`/calls?${query}`),
+    enabled: !!call,
+    select: (calls) =>
+      calls.filter(
+        (c) =>
+          c.id !== call?.id &&
+          (c.remote === call?.remote || (!!c.contact && c.contact.id === call?.contact?.id)),
+      ),
+  });
+}

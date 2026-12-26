@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe, useNumbers, usePlan } from '@/lib/queries';
-import { run } from '@/phone/handset';
+import { run } from '@/phone/run';
 import { Button, Dialog, IconButton, Loading } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { AddNumber } from './add-number';

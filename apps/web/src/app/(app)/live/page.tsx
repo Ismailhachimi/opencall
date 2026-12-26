@@ -1,11 +1,11 @@
 'use client';
 import { type CallView, formatPhone } from '@opencall/contracts';
 import { ArrowDownLeft, ArrowUpRight, Headphones, Square } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { clock } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { useActiveCalls, useCan, useMe, useMembers } from '@/lib/queries';
-import { run } from '@/phone/handset';
+import { secondsSince, useNow } from '@/lib/now';
+import { useActiveCalls, useCan, useMe, useMembers, usePresenceNames } from '@/lib/queries';
+import { run } from '@/phone/run';
 import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
 import { Button, Loading, PageHeader, PresenceDot, SectionTitle } from '@/ui/kit';
@@ -17,12 +17,7 @@ export default function LivePage() {
   const { data: members = [] } = useMembers();
   const order = { on_call: 0, available: 1, away: 2, offline: 3 };
   const people = [...members].sort((a, b) => order[a.presence] - order[b.presence]);
-  const label = {
-    available: t('Available', 'Disponible'),
-    away: t('Away', 'Absent'),
-    on_call: t('On a call', 'En ligne'),
-    offline: t('Offline', 'Hors ligne'),
-  };
+  const label = usePresenceNames();
   return (
     <>
       <PageHeader title={t('Live', 'Direct')} />
@@ -69,12 +64,7 @@ function LiveCall({ call }: { call: CallView }) {
   const supervisor = useCan('supervisor');
   const listening = usePhone((s) => s.listening === call.id);
   const onCall = usePhone((s) => !!s.live.current);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const since = Date.parse(call.answeredAt ?? call.startedAt);
+  const now = useNow();
   const waiting = call.status === 'ringing' && call.direction === 'inbound';
   const Icon = call.direction === 'inbound' ? ArrowDownLeft : ArrowUpRight;
   const canListen = supervisor && call.status === 'in_progress' && call.agent?.id !== me?.member?.id;
@@ -112,7 +102,7 @@ function LiveCall({ call }: { call: CallView }) {
           </Button>
         ))}
       <span className={`num w-14 text-right font-semibold ${waiting ? 'text-wait' : ''}`}>
-        {clock((now - since) / 1000)}
+        {clock(secondsSince(call.answeredAt ?? call.startedAt, now))}
       </span>
     </li>
   );

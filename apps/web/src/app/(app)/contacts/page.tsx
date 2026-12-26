@@ -6,7 +6,7 @@ import { useDeferredValue, useState } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useContacts, useMe } from '@/lib/queries';
-import { fillDialer } from '@/phone/handset';
+import { fillDialer } from '@/phone/dialer';
 import {
   Button,
   Dialog,

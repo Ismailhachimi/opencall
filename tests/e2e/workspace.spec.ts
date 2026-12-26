@@ -31,7 +31,7 @@ test('from sign-up to the first call, using only the screens', async ({ page }) 
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await page.getByRole('link', { name: 'Inbox' }).click();
+  await page.getByRole('link', { name: 'Calls' }).click();
   await page.getByTestId('call-row').click();
   await page.getByRole('button', { name: 'Save as contact' }).click();
   await page.getByLabel('First name').fill('Marie');
@@ -43,6 +43,7 @@ test('from sign-up to the first call, using only the screens', async ({ page }) 
   await expect(page.getByText('Wants a quote')).toBeVisible();
   await page.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByTestId('call-row')).toBeHidden();
+  await page.getByRole('link', { name: 'Report' }).click();
   await page.getByRole('link', { name: 'Analytics' }).click();
   await expect(page.getByText('Calls received', { exact: true })).toBeVisible();
 });

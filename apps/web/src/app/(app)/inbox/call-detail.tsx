@@ -1,17 +1,19 @@
 'use client';
-import { type CallDetailView, type CallEventView, formatPhone } from '@opencall/contracts';
+import { type CallDetailView, formatPhone } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Download, Phone, Plus, RotateCcw, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { clock, duration, fullDate, outcomeLabel } from '@/lib/format';
-import { type T, useLanguage, useT } from '@/lib/i18n';
+import { useLanguage, useT } from '@/lib/i18n';
 import { useCall, useCalls, useMe, useMembers, useTags } from '@/lib/queries';
-import { fillDialer, run } from '@/phone/handset';
+import { fillDialer } from '@/phone/dialer';
+import { run } from '@/phone/run';
 import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
 import { Button, Dialog, Empty, IconButton, Input, Loading, Select, Textarea } from '@/ui/kit';
 import { Tag } from '@/ui/tag';
+import { History } from '../calls/[id]/history';
 import { ContactForm } from '../contacts/contact-form';
 
 const TAG_COLORS = ['#b3261a', '#a86400', '#0b7440', '#1f5fa8', '#7a3fb0', '#5a645f'];
@@ -277,58 +279,6 @@ function Notes({ call, onAdded }: { call: CallDetailView; onAdded: () => void })
           </Button>
         )}
       </form>
-    </section>
-  );
-}
-
-function describe(event: CallEventView, call: CallDetailView, t: T): string {
-  const who = event.actor ?? '';
-  const texts: Record<string, string> = {
-    started:
-      call.direction === 'inbound'
-        ? t('Call received', 'Appel reçu')
-        : t(`${who} dialled`, `${who} compose le numéro`),
-    menu: event.data.label
-      ? t(
-          `Pressed ${event.data.digit}: ${event.data.label}`,
-          `Touche ${event.data.digit} : ${event.data.label}`,
-        )
-      : t('No choice in the menu', 'Aucun choix dans le menu'),
-    answered: who ? t(`${who} answered`, `${who} répond`) : t('Picked up', 'Décroché'),
-    declined: t(`${who} declined`, `${who} refuse`),
-    hold: t(`${who} put the call on hold`, `${who} met en attente`),
-    resume: t(`${who} resumed the call`, `${who} reprend l’appel`),
-    'transfer.started': t(`${who} started a transfer`, `${who} lance un transfert`),
-    'transfer.accepted': t(`${who} is being consulted`, `${who} est consulté`),
-    'transfer.cancelled': t('Transfer cancelled', 'Transfert annulé'),
-    transferred: t(`${who} took over the call`, `${who} reprend l’appel transféré`),
-    voicemail: t('Sent to voicemail', 'Envoyé sur la messagerie'),
-    listened: t(`${who} listened in`, `${who} a écouté l’appel`),
-    'agent.lost': t(`${who} lost the connection`, `${who} a perdu la connexion`),
-    failed: t(`Not connected (${event.data.detail})`, `Non abouti (${event.data.detail})`),
-    hangup: t(`${who} hung up`, `${who} raccroche`),
-    limit_reached: t('Monthly minutes used up', 'Minutes du mois épuisées'),
-    ended: t('End of call', 'Fin de l’appel'),
-  };
-  return texts[event.type] ?? event.type;
-}
-
-function History({ call }: { call: CallDetailView }) {
-  const t = useT();
-  const { language } = useLanguage();
-  return (
-    <section className="mt-7">
-      <h3 className="mb-2 font-semibold">{t('What happened', 'Déroulé')}</h3>
-      <ol className="grid gap-1">
-        {call.events.map((event) => (
-          <li key={event.id} className="flex items-baseline gap-3">
-            <time className="num min-w-18 shrink-0 whitespace-nowrap text-sm text-soft">
-              {new Date(event.createdAt).toLocaleTimeString(language)}
-            </time>
-            {describe(event, call, t)}
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

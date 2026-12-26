@@ -1,8 +1,16 @@
 'use client';
 import type { JoinView, LiveState, TransferMode } from '@opencall/contracts';
-import { createLocalAudioTrack, type LocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client';
+import {
+  createLocalAudioTrack,
+  type LocalAudioTrack,
+  ParticipantKind,
+  Room,
+  RoomEvent,
+  Track,
+} from 'livekit-client';
 import { create } from 'zustand';
 import { ApiError, api, post } from '@/lib/api';
+import { tick } from './ringer';
 
 type Audio = 'off' | 'connecting' | 'on' | 'reconnecting';
 export type MicError = 'denied' | 'missing' | 'other';
@@ -10,6 +18,8 @@ export type MicError = 'denied' | 'missing' | 'other';
 interface PhoneState {
   /** False until the server has told us our state, or while the connection is lost. */
   online: boolean;
+  /** The server has told us our state at least once. */
+  known: boolean;
   live: LiveState;
   /** The call whose audio is in this tab. */
   audioCallId: string | null;
@@ -24,6 +34,7 @@ interface PhoneState {
 const EMPTY: LiveState = { current: null, ringing: [] };
 export const usePhone = create<PhoneState>(() => ({
   online: false,
+  known: false,
   live: EMPTY,
   audioCallId: null,
   audio: 'off',
@@ -55,7 +66,7 @@ async function openMic(): Promise<LocalAudioTrack> {
     throw new MicFailure();
   }
 }
-/** Already explained on the handset: no need for a message on top. */
+/** Already explained in the bar: no need for a message on top. */
 export class MicFailure extends Error {}
 
 function newRoom(): Room {
@@ -111,13 +122,27 @@ function leave() {
   set({ audioCallId: null, audio: 'off', muted: false, listening: null });
 }
 
+/** An ordinary voice is around 0.1: the root gives it a height that can be seen. */
+const loudness = (level: number) => Math.sqrt(level) * 100;
+/** How loud each side is right now, 0 to 100. Colleagues in a consultation are on our side. */
+export function levels(): { them: number; us: number } {
+  const sides = { them: 0, us: loudness(room?.localParticipant.audioLevel ?? 0) };
+  for (const p of room?.remoteParticipants.values() ?? []) {
+    const side = p.kind === ParticipantKind.SIP ? 'them' : 'us';
+    sides[side] = Math.max(sides[side], loudness(p.audioLevel));
+  }
+  return sides;
+}
+
 // ---------------------------------------------------------------- State pushed by the server
 
 let received = 0;
 
 export function receiveLive(live: LiveState) {
   received++;
-  set({ live, online: true });
+  // The oldest first: it has the bar, the others wait under it.
+  live.ringing.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  set({ live, online: true, known: true });
   const { audioCallId, listening, busy } = get();
   if (audioCallId && !listening && live.current?.id !== audioCallId && !busy) {
     sessionStorage.removeItem(TAB_CALL);
@@ -188,10 +213,15 @@ export const transfer = (memberId: string, mode: TransferMode) =>
 export const finishTransfer = (action: 'complete' | 'cancel') =>
   act(() => post(`/calls/${get().live.current?.id}/transfer/${action}`));
 
+/** `told`: the other person knows and agrees, so recording may start. `refuse` also deletes what exists. */
+export const recording = (action: 'told' | 'pause' | 'resume' | 'refuse') =>
+  act(() => post(`/calls/${get().live.current?.id}/recording/${action}`));
+
 export async function toggleMute() {
   const muted = !get().muted;
   await (muted ? mic?.mute() : mic?.unmute());
   set({ muted });
+  tick(muted);
 }
 
 const DTMF = '0123456789*#';
