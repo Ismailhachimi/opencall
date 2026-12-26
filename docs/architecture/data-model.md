@@ -15,7 +15,7 @@ erDiagram
   calls ||--o{ call_rings : "one per person rung"
   calls ||--o{ call_transfers : ""
   calls ||--o{ call_events : "history shown in the inbox"
-  calls ||--o{ recordings : ""
+  calls ||--o{ recordings : "several when paused"
   calls ||--o{ notes : ""
   calls }o--o{ tags : ""
   contacts ||--o{ contact_phones : ""
