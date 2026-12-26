@@ -21,6 +21,7 @@ A supervisor sees only the requests from people and the reasons for calling.
 - A refusal is said next to the button: `meta: { shown: true }` on the mutation, then `<Refusal error />`. Without it, a message appears at the bottom.
 - The API answers in English. The French is in `lib/errors.ts`: add yours there when you add an error.
 - The editor of a number is saved whole, by one button. Messages are saved at once, because reading a text takes time.
+- The first notice is the exception: saving the number saves the one on the screen, so callers hear what was read.
 
 ## Words that must stay true
 

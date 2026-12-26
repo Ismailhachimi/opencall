@@ -5,7 +5,7 @@ import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, usePrivacy } from '@/lib/queries';
 import { Field, Input, Switch, Textarea } from '@/ui/kit';
 import { ModeRow, Section } from '../parts';
-import { NoticeEditor, useNoticeTexts } from './notice-editor';
+import { type NoticeDraft, NoticeEditor, useNoticeTexts } from './notice-editor';
 
 export interface RecordingForm {
   recordMode: RecordMode;
@@ -18,10 +18,12 @@ export interface RecordingForm {
 export function Recording({
   number,
   form,
+  draft,
   onChange,
 }: {
   number: NumberView;
   form: RecordingForm;
+  draft: NoticeDraft;
   onChange: (change: Partial<RecordingForm>) => void;
 }) {
   const t = useT();
@@ -125,7 +127,7 @@ export function Recording({
         )}
 
         {(byItself || number.prompts.some((p) => p.kind === 'notice')) && (
-          <NoticeEditor number={number} needed={byItself} />
+          <NoticeEditor number={number} needed={byItself} draft={draft} />
         )}
         {mode !== 'off' && texts && (
           <div>

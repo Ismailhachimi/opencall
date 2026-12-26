@@ -9,6 +9,9 @@ export interface NoticeFacts {
 }
 export type NoticeLanguage = 'fr' | 'en';
 
+/** Countries whose people get French texts from us when we do not know their language. */
+export const speaksFrench = (country: string) => ['FR', 'BE', 'LU', 'MA', 'MC'].includes(country);
+
 /** Played to a caller before the phones ring. The star key is listened to while it plays. */
 export function incomingNotice(language: NoticeLanguage, f: NoticeFacts): string {
   const parts =

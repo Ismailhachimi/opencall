@@ -2,7 +2,7 @@
 import { formatPhone, type NumberView, type UpdateNumberInput } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useKnowledge, useMe, useMembers, usePrivacy, useTeams } from '@/lib/queries';
@@ -11,6 +11,7 @@ import { toast } from '@/ui/toast';
 import { Picker, Refusal, Section } from '../parts';
 import { useUnsaved } from '../unsaved';
 import { MenuEditor } from './menu-editor';
+import type { NoticeDraft } from './notice-editor';
 import { OpeningHours } from './opening-hours';
 import { PromptEditor } from './prompt-editor';
 import type { Speaker } from './prompts';
@@ -49,10 +50,14 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   const { leave, question } = useUnsaved(dirty);
+  const notice: NoticeDraft = useRef(null);
   const save = useMutation({
     mutationFn: async () => {
       const recordReason = form.recordMode === 'all' ? form.recordReason : null;
       const body = { ...form, recordReason } satisfies UpdateNumberInput;
+      if (notice.current) {
+        await api(`/numbers/${number.id}/prompts/notice/text`, { method: 'PUT', body: notice.current });
+      }
       await api(`/numbers/${number.id}`, { method: 'PATCH', body });
       setForm((f) => ({ ...f, recordReason }));
     },
@@ -253,7 +258,7 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
           />
         </Section>
 
-        <Recording number={number} form={form} onChange={set} />
+        <Recording number={number} form={form} draft={notice} onChange={set} />
 
         <Section title={t('During calls', 'Pendant les appels')}>
           <GuidePage value={form.guidePath} onChange={(guidePath) => set({ guidePath })} />

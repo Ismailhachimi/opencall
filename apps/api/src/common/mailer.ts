@@ -12,8 +12,7 @@ export interface Mail {
 }
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Countries whose people get French texts from us when we do not know their language. */
-export const speaksFrench = (country: string) => ['FR', 'BE', 'LU', 'MA', 'MC'].includes(country);
+export { speaksFrench } from '@opencall/contracts';
 
 /** Sends emails when the server has an SMTP address. Without one, invitations are links to copy. */
 @Injectable()

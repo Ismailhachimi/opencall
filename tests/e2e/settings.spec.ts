@@ -25,10 +25,17 @@ test('recording a few calls at random brings its notice, which cannot be removed
   await page.getByRole('radio', { name: 'A few, at random' }).check();
   await page.getByLabel('Share of calls').fill('25');
   await expect(page.getByText('No notice yet, so nothing can be recorded.')).toBeVisible();
+  // In the language of the callers, whatever the language of the screen. Another one can be chosen.
+  const box = page.getByTestId('prompt-notice');
+  const text = box.getByLabel('Text of the notice');
+  await expect(text).toHaveValue(/tapez étoile/);
+  await box.getByText('English').click();
+  await expect(text).toHaveValue(/press star/);
+  const read = await text.inputValue();
   await save(page);
   const number = await numberOf(world);
   expect(number).toMatchObject({ recordMode: 'sample', recordPercent: 25 });
-  expect(notice(number)?.text).toBeTruthy();
+  expect(notice(number)?.text, 'callers hear what was on the screen').toBe(read);
   await expect(page.getByText('No notice yet, so nothing can be recorded.')).toBeHidden();
 
   // It plays in the browser.
@@ -38,12 +45,10 @@ test('recording a few calls at random brings its notice, which cannot be removed
   await expect(page.getByRole('button', { name: /Cannot be removed/ })).toBeDisabled();
 
   // In the other language, then back to no recording: it can go.
-  const box = page.getByTestId('prompt-notice');
-  await expect(box.getByLabel('Text of the notice')).toHaveValue(/tapez étoile/);
-  await box.getByText('English').click();
-  await expect(box.getByLabel('Text of the notice')).toHaveValue(/press star/);
+  await box.getByText('Français').click();
+  await expect(text).toHaveValue(/tapez étoile/);
   await box.getByRole('button', { name: 'Read this text' }).click();
-  await expect.poll(async () => notice(await numberOf(world))?.text).toMatch(/press star/);
+  await expect.poll(async () => notice(await numberOf(world))?.text).toMatch(/tapez étoile/);
   await page.getByRole('radio', { name: 'None' }).check();
   await save(page);
   await page.getByRole('button', { name: 'Remove the notice' }).click();
