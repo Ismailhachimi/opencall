@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { expect, heardByAgent, heardByPhone, loudness, test, toneShare } from './helpers';
+import { expect, heardByAgent, heardByPhone, loudness, ok, onDisk, sql, test, toneShare } from './helpers';
 import { voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
@@ -62,4 +62,34 @@ test('the storage of recordings is down: messages wait on the disk, and leave wh
   } finally {
     docker('start', 'opencall-e2e-garage-1');
   }
+});
+
+test('what is past its age is deleted, except a call kept for a dispute', async ({ world }) => {
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  const record = async () => {
+    const id = await world.call();
+    await world.recorder(id, 'start');
+    await wait(2000);
+    await ok(world.owner.api.post(`/api/calls/${id}/hangup`));
+    await world.lastCall((c) => c.id === id && c.recordings[0]?.status === 'ready');
+    return { id, file: sql(`select file from recordings where call_id = '${id}'`) };
+  };
+  const [old, kept, recent] = [await record(), await record(), await record()];
+  const read = (id: string) => ok(world.owner.api.get(`/api/calls/${id}`));
+  expect(new Date((await read(recent.id)).recordings[0].expiresAt).getTime()).toBeGreaterThan(
+    Date.now() + 29 * 86_400_000,
+  );
+  const until = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  await ok(
+    world.owner.api.post(`/api/calls/${kept.id}/hold-for-dispute`, { data: { until, reason: 'Claim' } }),
+  );
+  sql(
+    `update recordings set created_at = now() - interval '31 days' where call_id in ('${old.id}', '${kept.id}')`,
+  );
+  docker('restart', '-t', '5', 'opencall-e2e-api-1');
+  await expect.poll(() => onDisk(old.file), { timeout: 30_000 }).toBe(false);
+  expect([onDisk(kept.file), onDisk(recent.file)]).toEqual([true, true]);
+  await expect.poll(async () => (await world.owner.api.get('/api/health')).status()).toBe(200);
+  expect(await read(old.id)).toMatchObject({ recordings: [], hasRecording: false, outcome: 'answered' });
+  expect((await read(kept.id)).recordings).toHaveLength(1);
 });

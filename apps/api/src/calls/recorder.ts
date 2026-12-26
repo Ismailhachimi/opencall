@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type Db, schema } from '@opencall/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { type EgressInfo, EgressStatus, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
 import { DB } from '../common/infra.module.js';
 import { LiveKit } from '../common/livekit.js';
@@ -15,6 +15,8 @@ export const MIN_VOICEMAIL_MS = 1500;
 @Injectable()
 export class Recorder {
   private readonly log = new Logger(Recorder.name);
+  /** They stay `recording` in the database until LiveKit has closed the file. */
+  private readonly stopped = new Set<string>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -36,6 +38,54 @@ export class Recorder {
     } catch (error) {
       this.log.error(`Recording of call ${call.id} did not start: ${error}`);
       await this.db.update(recordings).set({ status: 'failed' }).where(eq(recordings.id, row!.id));
+    }
+  }
+
+  /** Files of the conversation still being written, except those we already asked to end. */
+  private async open(callId: string) {
+    const rows = await this.db
+      .select()
+      .from(recordings)
+      .where(
+        and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), eq(recordings.status, 'recording')),
+      );
+    return rows.filter((r) => r.egressId && !this.stopped.has(r.egressId));
+  }
+
+  async isRecording(callId: string): Promise<boolean> {
+    return (await this.open(callId)).length > 0;
+  }
+
+  /** Ends the current file of the conversation. The recorder cannot pause: going on means calling `start` again. */
+  async stop(callId: string) {
+    for (const { egressId } of await this.open(callId)) {
+      try {
+        await this.livekit.egress.stopEgress(egressId!);
+      } catch (error) {
+        // Already over: the room closed, or somebody else stopped it.
+        if (!['failed_precondition', 'not_found'].includes((error as { code?: string }).code ?? ''))
+          throw error;
+      }
+      this.stopped.add(egressId!);
+      setTimeout(() => this.stopped.delete(egressId!), 10 * 60_000).unref();
+    }
+  }
+
+  /**
+   * Somebody refused: ends the recording and deletes the conversation. A file being written cannot be deleted yet,
+   * so this is called again when it is finished. Voicemails stay: the person chose to leave them.
+   */
+  async discard(callId: string) {
+    await this.stop(callId);
+    const done = await this.db
+      .select()
+      .from(recordings)
+      .where(
+        and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), ne(recordings.status, 'recording')),
+      );
+    for (const { id, file } of done) {
+      await this.storage.remove(file);
+      await this.db.delete(recordings).where(eq(recordings.id, id));
     }
   }
 

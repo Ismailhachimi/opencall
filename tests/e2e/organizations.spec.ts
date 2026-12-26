@@ -14,7 +14,7 @@ test('each role opens exactly its own doors', async ({ world }) => {
     await world.hire('Eve Agent'),
   ];
   // A recorded conversation of Bob.
-  await ok(bob.api.post('/api/calls', { data: { numberId: world.number.id, to: '+33199000004' } }));
+  await world.recorder(await world.call(bob, '+33199000004'), 'start', bob);
   const call = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   const recording = `/api/calls/${call.id}/recordings/${call.recordings[0]!.id}`;
 
@@ -40,6 +40,12 @@ test('each role opens exactly its own doors', async ({ world }) => {
   expect(await reach('get', '/api/invitations')).toEqual(['owner', 'admin']);
   expect(await reach('post', '/api/numbers/buy', {})).toEqual(['owner', 'admin']);
   expect(await reach('post', '/api/connections', {}), 'carriers cost money').toEqual(['owner']);
+  expect(await reach('get', '/api/privacy')).toEqual(['owner', 'admin']);
+  expect(await reach('get', '/api/privacy/access-log')).toEqual(['owner', 'admin']);
+  expect(await reach('post', '/api/privacy/export', {})).toEqual(['owner', 'admin']);
+  expect(await reach('post', '/api/privacy/erasures/preview', {})).toEqual(['owner', 'admin']);
+  expect(await reach('post', '/api/privacy/erasures', {})).toEqual(['owner', 'admin']);
+  expect(await reach('post', `/api/calls/${call.id}/hold-for-dispute`, {})).toEqual(['owner', 'admin']);
 
   // Taking charge of the call does not open its recording.
   await ok(eve.api.patch(`/api/calls/${call.id}`, { data: { assigneeId: eve.memberId } }));
@@ -120,7 +126,7 @@ test('one person, several organizations', async ({ world }) => {
 test('deleting an organization erases it and nothing else', async ({ world }) => {
   await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const { owner } = world;
-  await ok(owner.api.post('/api/calls', { data: { numberId: world.number.id, to: '+33199000004' } }));
+  await world.recorder(await world.call(owner, '+33199000004'), 'start');
   await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   const { id: second } = await ok(
     owner.api.post('/api/workspace', { data: { name: 'Second', country: 'FR', timezone: 'Europe/Paris' } }),

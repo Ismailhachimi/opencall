@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -18,6 +19,7 @@ import {
   type CallDetailView,
   type CallView,
   dialInput,
+  holdCallInput,
   holdInput,
   type JoinView,
   type LiveState,
@@ -30,16 +32,20 @@ import { type Db, schema } from '@opencall/db';
 import { and, eq, exists, ilike, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
-import { type Context, Ctx, SupervisorOnly } from '../auth/context.js';
+import { AdminOnly, type Context, Ctx, SupervisorOnly } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { Storage } from '../common/storage.js';
 import { valid } from '../common/zod.pipe.js';
+import { AccessLog } from '../privacy/access-log.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
 import { CallEngine } from './engine.js';
 import { CallViews } from './views.js';
 
-const { calls, callTags, callTransfers, notes, recordings, tags, contacts } = schema;
+const { calls, callEvents, callTags, callTransfers, notes, recordings, tags, contacts } = schema;
+
+/** Our choice: a contract can be disputed for five years in France. */
+const MAX_HOLD_YEARS = 5;
 
 @Controller('api/calls')
 export class CallsController {
@@ -50,6 +56,7 @@ export class CallsController {
     private readonly directory: Directory,
     private readonly realtime: Realtime,
     private readonly storage: Storage,
+    private readonly accessLog: AccessLog,
   ) {}
 
   @Get()
@@ -187,8 +194,32 @@ export class CallsController {
 
   @Post(':id/listen')
   @SupervisorOnly()
-  listen(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string): Promise<JoinView> {
-    return this.engine.listen(ctx, id);
+  async listen(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string): Promise<JoinView> {
+    const view = await this.engine.listen(ctx, id);
+    await this.accessLog.record(ctx, 'listen_live', id);
+    return view;
+  }
+
+  /** "Told, record": the person on the phone knows, and agreed. */
+  @Post(':id/recording/start')
+  startRecording(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string) {
+    return this.engine.startRecording(ctx, id);
+  }
+
+  @Post(':id/recording/pause')
+  pauseRecording(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string) {
+    return this.engine.pauseRecording(ctx, id, true);
+  }
+
+  @Post(':id/recording/resume')
+  resumeRecording(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string) {
+    return this.engine.pauseRecording(ctx, id, false);
+  }
+
+  /** "Do not record this call": deletes what exists. */
+  @Post(':id/recording/refuse')
+  refuseRecording(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string) {
+    return this.engine.refuseRecording(ctx, id);
   }
 
   @Post(':id/transfer')
@@ -245,6 +276,38 @@ export class CallsController {
     this.realtime.changed(ctx.workspaceId, 'calls');
   }
 
+  /** Keeps a call past its age because of a dispute, until a date. */
+  @Post(':id/hold-for-dispute')
+  @AdminOnly()
+  async holdForDispute(
+    @Ctx() ctx: Context,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(valid(holdCallInput)) { until, reason }: z.infer<typeof holdCallInput>,
+  ) {
+    await this.mustExist(ctx, id);
+    const holdUntil = until ? new Date(`${until}T23:59:59Z`) : null;
+    if (holdUntil) {
+      if (!reason) throw new BadRequestException('Write why this call must be kept');
+      const years = (holdUntil.getTime() - Date.now()) / (365.25 * 86_400_000);
+      if (years < 0 || years > MAX_HOLD_YEARS) {
+        throw new BadRequestException(`Choose a date within ${MAX_HOLD_YEARS} years`);
+      }
+    }
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(calls)
+        .set({ holdUntil, holdReason: holdUntil ? reason : null })
+        .where(eq(calls.id, id));
+      await tx.insert(callEvents).values({
+        callId: id,
+        type: holdUntil ? 'kept' : 'released',
+        actorId: ctx.memberId,
+        data: { until },
+      });
+    });
+    this.realtime.changed(ctx.workspaceId, 'calls');
+  }
+
   @Post(':id/notes')
   async addNote(
     @Ctx() ctx: Context,
@@ -264,15 +327,16 @@ export class CallsController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    await this.mustExist(ctx, id);
+    const { capture } = await this.mustExist(ctx, id);
     const [row] = await this.db
       .select()
       .from(recordings)
       .where(and(eq(recordings.id, recordingId), eq(recordings.callId, id), eq(recordings.status, 'ready')));
-    if (!row) throw new NotFoundException();
+    if (!row || (row.kind === 'call' && capture === 'refused')) throw new NotFoundException();
     if (row.kind === 'call' && !(await this.mayHearConversation(ctx, id))) {
       throw new ForbiddenException('Only the people on this call and supervisors can listen to it');
     }
+    await this.accessLog.record(ctx, 'download' in req.query ? 'download' : 'play', id);
     res.setHeader('Cache-Control', 'private, no-store');
     if ('download' in req.query) res.attachment(`call-${id}.mp3`);
     await this.storage.serve(row.file, req, res);
@@ -280,9 +344,10 @@ export class CallsController {
 
   private async mustExist(ctx: Context, id: string) {
     const [call] = await this.db
-      .select({ id: calls.id })
+      .select({ id: calls.id, capture: calls.capture })
       .from(calls)
       .where(and(eq(calls.id, id), eq(calls.workspaceId, ctx.workspaceId)));
     if (!call) throw new NotFoundException();
+    return call;
   }
 }
