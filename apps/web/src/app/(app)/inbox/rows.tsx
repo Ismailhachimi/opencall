@@ -194,14 +194,14 @@ export function PersonRow({
   const tried =
     last &&
     (last.by
-      ? t(`${firstName(last.by.name)} tried at ${at}`, `${firstName(last.by.name)} a essayé, ${at}`)
-      : t(`tried at ${at}`, `rappel tenté, ${at}`));
+      ? t(`${firstName(last.by.name)} tried, ${at}`, `${firstName(last.by.name)} a essayé, ${at}`)
+      : t(`tried, ${at}`, `rappel tenté, ${at}`));
   const facts = [
     calls,
     tried,
     !calls &&
       !tried &&
-      t(`Called at ${when(person.since, language)}`, `A appelé, ${when(person.since, language)}`),
+      t(`Called, ${when(person.since, language)}`, `A appelé, ${when(person.since, language)}`),
     person.number?.label,
   ].filter(Boolean);
   const why = person.why && (person.whyKind === 'voicemail' ? quoted(person.why, t) : person.why);

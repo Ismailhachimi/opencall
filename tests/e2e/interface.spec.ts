@@ -235,6 +235,7 @@ test('a missed call waits in the list until somebody takes it and is done', asyn
   await page.getByRole('button', { name: /^Take it/ }).click();
   await expect(row).toContainText('you');
   await row.click();
+  await expect(page.getByRole('button', { name: 'Mark done' })).toBeVisible();
   await page.keyboard.press('e');
   await expect(row).toBeHidden();
   await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();

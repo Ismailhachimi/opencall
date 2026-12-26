@@ -66,6 +66,7 @@ function Standing({ text, owed, due, call, proof }: Line) {
   const keep = useKeepPromise();
   const { language } = useLanguage();
   const left = due ? daysUntil(due) : 1;
+  const day = due ? dayName(due, language, t) : '';
   const at = when(call.startedAt, language);
   return (
     <li className="num flex items-center justify-between gap-4 border-b border-rule py-2">
@@ -73,12 +74,11 @@ function Standing({ text, owed, due, call, proof }: Line) {
         {text.replace(/[.\s]+$/, '')}
         {due && (
           <span className={left < 0 ? 'text-stop' : left === 0 ? 'text-wait' : 'text-soft'}>
-            {left < 0
-              ? t(`, was due ${dayName(due, language, t)}`, `, attendu ${dayName(due, language, t)}`)
-              : t(`, due ${dayName(due, language, t)}`, `, pour ${dayName(due, language, t)}`)}
+            {left < 0 ? t(`, was due ${day}`, `, attendu ${day}`) : t(`, due ${day}`, `, pour ${day}`)}
           </span>
         )}
-        .{' '}
+        {/* "15 déc." already ends with one. */}
+        {day.endsWith('.') ? ' ' : '. '}
         <Link
           href={`/calls/${call.id}${proof ? `?at=${proof.atMs}` : ''}`}
           title={proof?.quote}
