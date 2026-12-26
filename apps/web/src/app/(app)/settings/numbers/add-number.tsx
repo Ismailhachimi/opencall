@@ -1,5 +1,10 @@
 'use client';
-import { type AvailableNumberView, type ConnectionView, formatPhone } from '@opencall/contracts';
+import {
+  type AvailableNumberView,
+  type ConnectionView,
+  examplePhone,
+  formatPhone,
+} from '@opencall/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, post } from '@/lib/api';
@@ -110,9 +115,10 @@ function ExistingNumber({
   useEffect(() => {
     // Any number works with the simulator: suggest one.
     if (connection.kind === 'simulator') {
-      setE164(`+331000${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}`);
+      const any = String(Math.floor(Math.random() * 1e5)).padStart(5, '0');
+      setE164(examplePhone(country ?? 'FR').slice(0, -5) + any);
     }
-  }, [connection.kind]);
+  }, [connection.kind, country]);
   const available = useQuery({
     queryKey: ['numbers', 'available', connection.id],
     queryFn: () => api<AvailableNumberView[]>(`/connections/${connection.id}/available-numbers`),

@@ -1,6 +1,7 @@
 'use client';
 import {
   callingCode,
+  examplePhone,
   nationalPhone,
   phoneCountries,
   phoneCountry,
@@ -107,6 +108,7 @@ export function PhoneInput({
           type="tel"
           autoComplete="off"
           maxLength={40}
+          placeholder={nationalPhone(examplePhone(country))}
           value={text}
           onChange={(e) => write(e.target.value, country)}
           onBlur={() => {
@@ -115,7 +117,7 @@ export function PhoneInput({
             if (e164) setState({ country, text: nationalPhone(e164), sent });
           }}
           aria-invalid={left && !!wrong}
-          className="num w-full min-w-0 rounded-r-md border-l border-rule bg-transparent px-2.5 outline-none"
+          className="num w-full min-w-0 rounded-r-md border-l border-rule bg-transparent px-2.5 outline-none placeholder:text-faint"
         />
       </div>
       {left && wrong && (

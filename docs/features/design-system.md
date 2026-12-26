@@ -12,12 +12,16 @@ A **precision instrument**, for people who are on the phone all day: controls st
 | yellow, whole          | it rings and you can answer |
 | dark                   | you are on a call           |
 
-- **A control has one place in every state.** Unavailable means dimmed, never removed. The green slot is Call, then Answer, then the timer. The red slot is Decline, then Hang up.
+- **Nothing on screen that cannot serve now.** At rest there is a field, Call and the line. Mute, Hold, Keys, Transfer and Hang up come with the call, Decline with the ringing.
+- **What stays keeps its place.** The green slot is Call, then Answer, then the timer. The red slot is Decline, then Hang up. The recording key comes first in its row, so that the others do not move.
+- **Call is never dimmed.** With nothing to call, it opens the last people, or says what is missing.
+- A number always has a country: `PhoneInput` to write one, `phonePlace` next to one.
 - One row under the bar, for the one thing that needs an answer. The order is in `context-row.tsx`.
 - Ringing never takes the focus. Single keys work outside fields only, and each person can turn them off.
 
 ## Rules
 
+0. **No dimmed main button without its reason.** Let people press, then say what is missing.
 1. **Yellow means now:** the ringing bar, a 4 px edge on the call in progress, the "on a call" dot, the logo. Nothing else.
 2. **One colour, one meaning.** Teal is the customer's voice. Green answers or is available. Red is missed or hangs up. Amber is due or on hold. Everything else is ink and grey, buttons and links included.
 3. **The reason before the facts.** A row says why the person called, then when.

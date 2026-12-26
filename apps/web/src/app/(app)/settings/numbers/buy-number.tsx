@@ -8,6 +8,7 @@ import { useSay } from '@/lib/errors';
 import { countryName } from '@/lib/format';
 import { useLanguage, useMoney, useT } from '@/lib/i18n';
 import { useMe, usePlan } from '@/lib/queries';
+import { CountryOptions } from '@/ui/country-options';
 import { Button, Field, Input, Select } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { Notice, Refusal } from '../parts';
@@ -87,11 +88,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
         <Field label={t('Country', 'Pays')}>
           {(id) => (
             <Select id={id} value={country} onChange={(e) => setPicked(e.target.value)}>
-              {countries.map((c) => (
-                <option key={c} value={c}>
-                  {countryName(c, language)}
-                </option>
-              ))}
+              <CountryOptions codes={countries} />
             </Select>
           )}
         </Field>

@@ -20,26 +20,29 @@ const noOverflow = (page: Page) =>
     )
     .toBeLessThanOrEqual(0);
 
-test('a call without the mouse, and no control moves', async ({ world }) => {
+test('a call without the mouse: controls come with the call, and none moves', async ({ world }) => {
   await world.addNumber();
   const bob = await world.hire('Bob Agent');
   await ok(bob.api.put('/api/me/availability', { data: { availability: 'away' } }));
   const [page, bobPage] = await Promise.all([world.sit(world.owner), world.sit(bob)]);
   const status = page.getByTestId('call-status');
-  const idle = await places(page);
-  expect(idle).toHaveLength(6);
+  // Nobody is on the phone: nothing to hang up, mute or transfer.
+  expect(await places(page), 'at rest').toEqual([]);
 
   await world.ring();
   await expect(page.getByTestId('incoming')).toBeVisible();
-  expect(await places(page), 'ringing').toEqual(idle);
+  const [decline] = await places(page);
+  expect(await places(page), 'ringing').toHaveLength(1);
   expect(await page.evaluate(() => document.activeElement?.tagName), 'ringing leaves the focus').toBe('BODY');
   await page.keyboard.press('a');
   await expect(status).toHaveText('In conversation');
-  expect(await places(page), 'talking').toEqual(idle);
+  const talking = await places(page);
+  expect(talking, 'mute, hold, keys, transfer, hang up').toHaveLength(5);
+  expect(talking.at(-1), 'hang up is where decline was').toBe(decline);
 
   await page.keyboard.press('h');
   await expect(status).toHaveText('On hold');
-  expect(await places(page), 'on hold').toEqual(idle);
+  expect(await places(page), 'on hold').toEqual(talking);
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('h');
   await expect(status).toHaveText('In conversation');
@@ -62,6 +65,36 @@ test('a call without the mouse, and no control moves', async ({ world }) => {
   await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');
   await bobPage.keyboard.press('Shift+X');
   await expect(bobPage.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+});
+
+test('Call always answers, and a number has a country', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  const phone = page.getByRole('region', { name: 'Phone' });
+  const field = page.getByLabel('Number to call');
+  const call = page.getByRole('button', { name: 'Call', exact: true });
+  await call.click();
+  await expect(field).toBeFocused();
+  await expect(phone.getByText('Write a name or a number.')).toBeVisible();
+  await field.fill('06 12');
+  await call.click();
+  await expect(phone.getByText('This number is not complete.')).toBeVisible();
+
+  // The same digits are another number in another country.
+  await field.fill('020 7946 0123');
+  await page.getByLabel('Country of the number').selectOption('GB');
+  await call.click();
+  await expect.poll(async () => (await world.live()).current?.remote).toBe('+442079460123');
+  await expect(page.getByTestId('current-call')).toContainText('United Kingdom');
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  await expect(call).toBeVisible();
+  // The bar has the focus and shows no frame.
+  expect(await phone.evaluate((bar) => getComputedStyle(bar).outlineStyle)).toBe('none');
+
+  // Who we called last is proposed at once.
+  await call.click();
+  await page.getByRole('option', { name: /20 7946 0123/ }).click();
+  await expect(field).toHaveValue('+44 20 7946 0123');
 });
 
 test('the first Tab skips the menu, and a wrong address leads back', async ({ world }) => {

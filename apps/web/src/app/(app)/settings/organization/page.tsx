@@ -4,9 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
-import { countryName } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
+import { CountryOptions } from '@/ui/country-options';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
 import { openOrganization } from '@/ui/organizations';
 import { toast } from '@/ui/toast';
@@ -33,7 +33,6 @@ export default function OrganizationPage() {
 
 function Details({ workspace }: { workspace: WorkspaceView }) {
   const t = useT();
-  const { language } = useLanguage();
   const queries = useQueryClient();
   const [form, setForm] = useState({
     name: workspace.name,
@@ -83,11 +82,7 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
                 value={form.country}
                 onChange={(e) => setForm({ ...form, country: e.target.value })}
               >
-                {[...new Set([form.country, ...COUNTRIES])].map((c) => (
-                  <option key={c} value={c}>
-                    {countryName(c, language)}
-                  </option>
-                ))}
+                <CountryOptions codes={[form.country, ...COUNTRIES]} />
               </Select>
             )}
           </Field>

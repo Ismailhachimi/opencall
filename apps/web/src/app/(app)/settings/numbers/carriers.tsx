@@ -1,11 +1,11 @@
 'use client';
-import type { ConnectionView } from '@opencall/contracts';
+import { type ConnectionView, examplePhone, formatPhone, nationalPhone } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { type T, useT } from '@/lib/i18n';
-import { useCan } from '@/lib/queries';
+import { useCan, useMe } from '@/lib/queries';
 import { Button, IconButton } from '@/ui/kit';
 import { Confirm, ListHead, Refusal } from '../parts';
 
@@ -48,14 +48,16 @@ export function registrationText({ registration }: ConnectionView, t: T) {
 }
 
 /** How a carrier writes a number, by example. */
-export const NUMBER_FORMATS = {
-  e164: '+33 6 12 34 56 78',
-  '00': '00 33 6 12 34 56 78',
-  national: '06 12 34 56 78',
-};
+export function numberFormats(country = 'FR') {
+  const example = examplePhone(country);
+  // Another home than its own: written with its prefix.
+  const abroad = formatPhone(example, '');
+  return { e164: abroad, '00': abroad.replace('+', '00 '), national: nationalPhone(example) };
+}
 
 export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; onConnect: () => void }) {
   const t = useT();
+  const country = useMe().data?.workspace?.country;
   const owner = useCan('owner');
   const queries = useQueryClient();
   const [leaving, setLeaving] = useState<ConnectionView | null>(null);
@@ -90,7 +92,7 @@ export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; 
                   <span className="num block truncate text-sm text-soft">{c.detail}</span>
                   {c.numberFormat && (
                     <span className="num block text-sm text-soft">
-                      {t('Numbers written', 'Numéros écrits')} {NUMBER_FORMATS[c.numberFormat]}
+                      {t('Numbers written', 'Numéros écrits')} {numberFormats(country)[c.numberFormat]}
                     </span>
                   )}
                 </span>

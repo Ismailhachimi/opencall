@@ -6,13 +6,15 @@ import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, Field, Input, Select, Switch } from '@/ui/kit';
 import { ModeRow, Refusal } from '../parts';
-import { NUMBER_FORMATS } from './carriers';
+import { numberFormats } from './carriers';
 
 type Kind = 'twilio' | 'sip' | 'simulator';
 
 export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
   const t = useT();
-  const simulator = useMe().data?.features.simulator;
+  const { data: me } = useMe();
+  const country = me?.workspace?.country;
+  const simulator = me?.features.simulator;
   const [kind, setKind] = useState<Kind>(simulator ? 'simulator' : 'twilio');
   const [form, setForm] = useState<Record<string, string>>({ transport: 'auto', numberFormat: 'e164' });
   const [register, setRegister] = useState(false);
@@ -177,7 +179,7 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
           >
             {(id) => (
               <Select id={id} value={form.numberFormat} onChange={set('numberFormat')}>
-                {Object.entries(NUMBER_FORMATS).map(([format, example]) => (
+                {Object.entries(numberFormats(country)).map(([format, example]) => (
                   <option key={format} value={format}>
                     {example}
                   </option>

@@ -2,9 +2,11 @@ import {
   type CountryCode,
   getCountries,
   getCountryCallingCode,
+  getExampleNumber,
   isSupportedCountry,
   parsePhoneNumberFromString,
 } from 'libphonenumber-js';
+import examples from 'libphonenumber-js/mobile/examples';
 
 /** Returns the E.164 form, or null when the input cannot be a phone number. */
 export function toE164(input: string, country = 'FR'): string | null {
@@ -44,3 +46,7 @@ export function readPhone(typed: string, chosen: string): { country: string; e16
 
 /** The number as it is written inside its own country: what goes next to a country that is already chosen. */
 export const nationalPhone = (e164: string) => parsePhoneNumberFromString(e164)?.formatNational() ?? e164;
+
+/** A mobile number that could be of this country, for the examples on screen. */
+export const examplePhone = (country: string): string =>
+  (isSupportedCountry(country) && getExampleNumber(country, examples)?.number) || '+33612345678';

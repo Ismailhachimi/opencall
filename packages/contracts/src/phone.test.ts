@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { callingCode, nationalPhone, readPhone } from './phone.js';
+import {
+  callingCode,
+  examplePhone,
+  nationalPhone,
+  phoneCountries,
+  phoneCountry,
+  readPhone,
+  toE164,
+} from './phone.js';
 
 test.each([
   ['06 58 39 90 38', 'FR', 'FR', '+33658399038'],
@@ -19,4 +27,9 @@ test('a country has its prefix, and a number its own way of being written', () =
   expect(callingCode('FR')).toBe('+33');
   expect(callingCode('XX')).toBe('');
   expect(nationalPhone('+33658399038')).toBe('06 58 39 90 38');
+});
+
+test('an example is a number that can be written in its country', () => {
+  for (const country of phoneCountries()) expect(toE164(examplePhone(country)), country).toBeTruthy();
+  for (const country of ['FR', 'GB', 'MA', 'DE']) expect(phoneCountry(examplePhone(country))).toBe(country);
 });

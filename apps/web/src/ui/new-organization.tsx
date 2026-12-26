@@ -2,11 +2,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, post } from '@/lib/api';
-import { COUNTRIES } from '@/lib/countries';
-import { countryName } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { COUNTRIES, likelyCountry } from '@/lib/countries';
+import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { AuthPage } from './auth-page';
+import { CountryOptions } from './country-options';
 import { Button, Field, Input, Select } from './kit';
 import { openOrganization } from './organizations';
 import { Refusal } from './refusal';
@@ -14,10 +14,13 @@ import { Refusal } from './refusal';
 /** Creates an organization. `another`: the person is already in one. */
 export function NewOrganization({ another = false }: { another?: boolean }) {
   const t = useT();
-  const { language } = useLanguage();
   const { data: me, error } = useMe();
   const [name, setName] = useState('');
-  const [country, setCountry] = useState('FR');
+  const [country, setCountry] = useState(() =>
+    typeof navigator === 'undefined'
+      ? 'FR'
+      : likelyCountry(Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages),
+  );
   useEffect(() => {
     if (me?.member && !another) window.location.replace('/inbox');
     if (error instanceof ApiError && error.status === 401) window.location.replace('/login');
@@ -71,11 +74,7 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
         >
           {(id) => (
             <Select id={id} value={country} onChange={(e) => setCountry(e.target.value)}>
-              {COUNTRIES.map((c) => (
-                <option key={c} value={c}>
-                  {countryName(c, language)}
-                </option>
-              ))}
+              <CountryOptions codes={COUNTRIES} />
             </Select>
           )}
         </Field>
