@@ -24,7 +24,7 @@ test('pictures for the docs', async ({ world }) => {
   test.setTimeout(100_000);
   // Numbers that the French regulator reserves for fiction: these pictures are public.
   world.caller = `+3363998${randomInt(1000, 10_000)}`;
-  await world.addNumber({ recordCalls: true }, `+3319900${randomInt(1000, 10_000)}`);
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' }, `+3319900${randomInt(1000, 10_000)}`);
   await world.say('welcome', 'Welcome to Acme. This call may be recorded.');
   const [emma, malik] = [await world.hire('Emma Laurent'), await world.hire('Malik Haddad')];
   await ok(

@@ -252,7 +252,7 @@ export class CallsController {
     @Body(valid(noteInput)) input: z.infer<typeof noteInput>,
   ) {
     await this.mustExist(ctx, id);
-    await this.db.insert(notes).values({ callId: id, authorId: ctx.memberId, body: input.body });
+    await this.db.insert(notes).values({ callId: id, authorId: ctx.memberId, ...input });
     this.realtime.changed(ctx.workspaceId, 'calls');
   }
 

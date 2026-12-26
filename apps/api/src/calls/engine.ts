@@ -502,7 +502,7 @@ export class CallEngine implements OnApplicationBootstrap {
   private async onConversationStart(tx: Tx, call: Call, fx: Effects) {
     fx.run(async () => this.webhooks.emit('call.answered', call.id));
     const number = await this.numberOf(tx, call);
-    if (number?.recordCalls) fx.run(() => this.recorder.start(call, 'call'));
+    if (number?.recordMode === 'all') fx.run(() => this.recorder.start(call, 'call'));
   }
 
   async hangup(ctx: Context, callId: string) {

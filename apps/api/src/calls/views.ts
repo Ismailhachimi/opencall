@@ -96,6 +96,8 @@ export class CallViews {
       talkSec: seconds(call.answeredAt, call.endedAt),
       waitSec: seconds(call.startedAt, call.answeredAt ?? call.endedAt),
       hasRecording: r.hasRecording,
+      capture: call.capture,
+      why: null,
       noteCount: r.noteCount,
       tags: tagRows.filter((t) => t.callId === call.id).map(({ id, name, color }) => ({ id, name, color })),
     }));
@@ -123,11 +125,20 @@ export class CallViews {
     ]);
     return {
       ...call,
-      recordings: recordingRows.map(({ id, kind, status, durationMs }) => ({ id, kind, status, durationMs })),
+      recordings: recordingRows.map(({ id, kind, status, durationMs, separated, peaks }) => ({
+        id,
+        kind,
+        status,
+        durationMs,
+        separated,
+        peaks,
+        expiresAt: null,
+      })),
       notes: noteRows.map(({ note, author }) => ({
         id: note.id,
         author: author ?? '',
         body: note.body,
+        atMs: note.atMs,
         createdAt: note.createdAt.toISOString(),
       })),
       events: eventRows.map(({ event, actor }) => ({
@@ -137,6 +148,11 @@ export class CallViews {
         data: event.data,
         createdAt: event.createdAt.toISOString(),
       })),
+      insight: null,
+      reviews: [],
+      holdUntil: null,
+      holdReason: null,
+      doNotCall: false,
     };
   }
 
@@ -205,7 +221,7 @@ export class CallViews {
       return { id, mode, from: t.from, to: t.to, status: status as 'pending' | 'accepted' };
     };
     return {
-      current: mine ? { ...mine, transfer: describe(mine.id) } : null,
+      current: mine ? { ...mine, transfer: describe(mine.id), noticeGiven: true, guidePath: null } : null,
       ringing: ringing.map((call) => {
         const { ring } = ringRows.find((r) => r.ring.callId === call.id)!;
         return {

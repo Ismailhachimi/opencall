@@ -6,7 +6,7 @@ const meOf = (p: Person): Promise<MeView> => ok(p.api.get('/api/me'));
 
 test('each role opens exactly its own doors', async ({ world }) => {
   test.setTimeout(90_000);
-  await world.addNumber({ recordCalls: true });
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const [ada, sam, bob, eve] = [
     await world.hire('Ada Admin', 'admin'),
     await world.hire('Sam Supervisor', 'supervisor'),
@@ -118,7 +118,7 @@ test('one person, several organizations', async ({ world }) => {
 });
 
 test('deleting an organization erases it and nothing else', async ({ world }) => {
-  await world.addNumber({ recordCalls: true });
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const { owner } = world;
   await ok(owner.api.post('/api/calls', { data: { numberId: world.number.id, to: '+33199000004' } }));
   await world.lastCall((c) => c.recordings[0]?.status === 'ready');

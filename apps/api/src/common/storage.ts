@@ -18,6 +18,11 @@ export class Storage {
     return full;
   }
 
+  /** Gives a readable path on this machine, wherever the file is kept. It may be gone after `use` ends. */
+  async withLocal<T>(file: string, use: (path: string) => Promise<T>): Promise<T> {
+    return use(this.path(file));
+  }
+
   async remove(file: string) {
     await rm(this.path(file), { force: true });
   }

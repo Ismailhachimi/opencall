@@ -36,7 +36,7 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
     timezone: number.timezone,
     businessHours: number.businessHours,
     voicemailEnabled: number.voicemailEnabled,
-    recordCalls: number.recordCalls,
+    recordMode: number.recordMode,
     menu: number.menu,
     memberIds: number.memberIds,
     teamIds: number.teamIds,
@@ -224,10 +224,10 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
             'The law usually requires telling callers first. Say so in the welcome message.',
             'La loi impose en général de prévenir l’appelant. Dites-le dans le message d’accueil.',
           )}
-          checked={form.recordCalls}
-          onChange={(recordCalls) => set({ recordCalls })}
+          checked={form.recordMode === 'all'}
+          onChange={(on) => set({ recordMode: on ? 'all' : 'off' })}
         />
-        {form.recordCalls && !prompt('welcome') && (
+        {form.recordMode !== 'off' && !prompt('welcome') && (
           <p className="rounded-md bg-wait-tint px-4 py-3 text-wait">
             {t(
               'No welcome message yet: callers are not told they are recorded.',

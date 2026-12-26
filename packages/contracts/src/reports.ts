@@ -1,0 +1,123 @@
+import { z } from 'zod';
+import type { PersonRef } from './views.js';
+
+/**
+ * A named group of calls. A chart counts it and the list of calls reads it, with the same SQL condition: they
+ * cannot disagree. See docs/architecture/reports.md.
+ */
+export const CALL_SETS = [
+  'missed.same_day',
+  'missed.later',
+  'missed.tried',
+  'missed.untried',
+  'open.answered',
+  'open.missed',
+  'conversations',
+  'reach.reached',
+  'reach.never',
+  'topic',
+  'next_step.dated',
+  'next_step.none',
+  'promises.late',
+] as const;
+export type CallSet = (typeof CALL_SETS)[number];
+
+export const weekInput = z.object({
+  /** ISO week in the timezone of the organization, such as 2026-W51. Absent: the present one. */
+  week: z
+    .string()
+    .regex(/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/)
+    .optional(),
+  teamId: z.uuid().optional(),
+  numberId: z.uuid().optional(),
+});
+export type WeekInput = z.infer<typeof weekInput>;
+export const callSetInput = weekInput.extend({
+  set: z.enum(CALL_SETS),
+  weekday: z.coerce.number().int().min(1).max(7).optional(),
+  hour: z.coerce.number().int().min(0).max(23).optional(),
+  topicId: z.uuid().optional(),
+  memberId: z.uuid().optional(),
+  /** Trends and the weekday by hour grid look at several weeks, ending with `week`. */
+  weeks: z.coerce.number().int().min(1).max(12).default(1),
+});
+export type CallSetInput = z.infer<typeof callSetInput>;
+
+/** Compared with the same moment of the week before. */
+export interface Count {
+  value: number;
+  previous: number;
+}
+export interface MissedPerson {
+  remote: string;
+  contact: { id: string; name: string; company: string } | null;
+  /** The last call of this person, to open. */
+  callId: string;
+  attempts: number;
+  /** First unanswered call. */
+  since: string;
+  /** Waiting time counted in opening hours only. */
+  waitingSec: number;
+  number: { id: string; label: string } | null;
+  /** Who tried to call back, and when, without success. */
+  tried: { by: PersonRef | null; at: string }[];
+  assignee: PersonRef | null;
+  /** The words of a voicemail, a note or the summary: why this person called. */
+  why: string | null;
+  whyKind: 'note' | 'voicemail' | 'summary' | null;
+  doNotCall: boolean;
+}
+export interface WeeklyReport {
+  week: string;
+  from: string;
+  to: string;
+  /** The week is not over: comparisons stop at the same moment. */
+  running: boolean;
+  lost: {
+    people: Count;
+    sameDay: number;
+    later: number;
+    tried: number;
+    untried: number;
+    /** Withheld numbers cannot be called back. */
+    hidden: number;
+    oldest: MissedPerson[];
+  };
+  answered: {
+    weeks: { week: string; answered: number; missed: number }[];
+    /** Missed while open, last 4 weeks. Weekday 1 is Monday. `calls` also counts the answered ones. */
+    grid: { weekday: number; hour: number; missed: number; calls: number }[];
+    openHours: { from: number; to: number; weekdays: number[] };
+  };
+  reach: { weeks: { week: string; dialled: number; reached: number }[] };
+  /** Null when nothing is analysed. `analysed` of `conversations`. */
+  topics: {
+    analysed: number;
+    conversations: number;
+    items: {
+      id: string | null;
+      name: string;
+      value: number;
+      previous: number;
+      quotes: { text: string; callId: string; atMs: number }[];
+    }[];
+  } | null;
+  nextSteps: {
+    analysed: number;
+    dated: Count;
+    late: { callId: string; who: string; text: string; due: string }[];
+  } | null;
+  /** Customer sentiment for the whole team. Null under 4 people or 20 calls: it would describe somebody. */
+  sentiment: { positive: number; neutral: number; negative: number; unclear: number } | null;
+  /** Alphabetical. Counts only: nothing here comes from a model. */
+  people: { id: string; name: string; conversations: number; usual: number | null; owed: number }[];
+  /** Drawn at random, not chosen by a model. */
+  toHear: {
+    callId: string;
+    who: string;
+    agent: string | null;
+    at: string;
+    talkSec: number;
+    reviewed: boolean;
+  }[];
+}

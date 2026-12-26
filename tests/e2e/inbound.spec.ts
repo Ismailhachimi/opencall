@@ -1,7 +1,7 @@
 import { expect, heardByAgent, heardByPhone, test, toneShare } from './helpers';
 
 test('a customer calls, an agent answers, both hear each other', async ({ world }) => {
-  await world.addNumber({ recordCalls: true });
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const page = await world.sit(world.owner);
   await world.ring();
   const incoming = page.getByTestId('incoming');

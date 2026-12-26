@@ -23,6 +23,7 @@ export class Directory {
         email: user.email,
         role: members.role,
         availability: members.availability,
+        neverRecord: members.neverRecord,
       })
       .from(members)
       .innerJoin(user, eq(user.id, members.userId))

@@ -15,6 +15,20 @@
       "when": 1798271261022,
       "tag": "0001_organizations_and_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798290561874,
+      "tag": "0002_conversations_and_knowledge",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798290562578,
+      "tag": "0003_drop_record_calls",
+      "breakpoints": true
     }
   ]
 }

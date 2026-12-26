@@ -1,20 +1,33 @@
 import type {
+  AccessAction,
+  AiProvider,
   Availability,
   BusinessHours,
+  CallCapture,
   CallOutcome,
   CallStatus,
+  CoachingAdvice,
   Direction,
+  GapStatus,
+  InsightContent,
+  JobStatus,
   MissedReason,
   PromptKind,
+  RecordMode,
   RingKind,
   RingStrategy,
   Role,
+  Sentiment,
+  TranscriptSegment,
   TransferMode,
   WebhookEvent,
 } from '@opencall/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
+  bigint,
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -96,6 +109,8 @@ export const workspaces = pgTable('workspaces', {
   /** Allowance on the server's own carrier account. Null: the server's default. Billing will set these. */
   includedNumbers: integer(),
   includedMinutes: integer(),
+  /** Answered calls shorter than this are not conversations: many are voicemail boxes. */
+  conversationSec: integer().notNull().default(60),
   createdAt: createdAt(),
 });
 const workspaceId = () =>
@@ -117,6 +132,10 @@ export const members = pgTable(
     lastCallAt: at(),
     /** Set when someone leaves: their name stays on past calls. */
     removedAt: at(),
+    /** Calls of this person are never recorded, for instance a staff representative. */
+    neverRecord: boolean().notNull().default(false),
+    /** Chosen by the person alone. Nobody else may see it. */
+    coachingOff: boolean().notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.userId, t.workspaceId), index().on(t.workspaceId)],
@@ -187,7 +206,17 @@ export const numbers = pgTable(
     timezone: text().notNull(),
     businessHours: jsonb().$type<BusinessHours>(),
     voicemailEnabled: boolean().notNull().default(true),
-    recordCalls: boolean().notNull().default(false),
+    recordMode: text().$type<RecordMode>().notNull().default('off'),
+    /** Mode `sample`: share of calls drawn at random. */
+    recordPercent: integer().notNull().default(10),
+    /** Mode `all` needs a written reason, and who gave it. */
+    recordReason: text(),
+    recordReasonBy: memberRef(),
+    recordReasonAt: at(),
+    /** Calls of this number may be transcribed and analysed. The switches of the workspace must be on too. */
+    analyseCalls: boolean().notNull().default(false),
+    /** Page of the knowledge base shown during calls on this number. */
+    guidePath: text(),
     menu: jsonb().$type<{ digit: string; label: string; teamId: string }[]>(),
     createdAt: createdAt(),
   },
@@ -258,6 +287,22 @@ export const contacts = pgTable(
   },
   (t) => [index().on(t.workspaceId)],
 );
+/** What a phone number asked for. Kept after the contact is erased, to keep respecting it. */
+export const phoneRules = pgTable(
+  'phone_rules',
+  {
+    workspaceId: workspaceId(),
+    /** Keyed hash of the number: this row survives an erasure without holding the number. */
+    hash: text().notNull(),
+    /** Null after an erasure. */
+    e164: text(),
+    doNotCall: boolean().notNull().default(false),
+    neverRecord: boolean().notNull().default(false),
+    memberId: memberRef(),
+    updatedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.hash] })],
+);
 export const contactPhones = pgTable(
   'contact_phones',
   {
@@ -297,6 +342,13 @@ export const calls = pgTable(
     /** While waiting for an agent: who is asked (null = everyone on the number) and until when. */
     queueTeamId: uuid().references(() => teams.id, { onDelete: 'set null' }),
     queueDeadline: at(),
+    /** Whether this call may be recorded, and where that stands. Only the engine changes it. */
+    capture: text().$type<CallCapture>().notNull().default('none'),
+    /** When the other person had been told that the call may be recorded. */
+    noticeAt: at(),
+    /** Kept past its expiry, for a dispute. */
+    holdUntil: at(),
+    holdReason: text(),
     startedAt: createdAt(),
     answeredAt: at(),
     endedAt: at(),
@@ -373,13 +425,28 @@ export const recordings = pgTable(
     durationMs: integer().notNull().default(0),
     /** Voicemail only: when the beep ended. What comes before is cut out. */
     speechAt: at(),
+    /** When the first sample of the file was recorded: places the events of the call on the recording. */
+    startedAt: at(),
+    /** Channel 1 is the person on the phone, channel 2 our side. False: both voices are mixed. */
+    separated: boolean().notNull().default(false),
+    /** Loudness of both sides, 0 to 100, four values a second: [them, us]. Drawn as the trace of the call. */
+    peaks: jsonb().$type<[number[], number[]]>(),
+    sizeBytes: bigint({ mode: 'number' }).notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.callId)],
 );
 export const notes = pgTable(
   'notes',
-  { id: id(), callId: callRef(), authorId: memberRef(), body: text().notNull(), createdAt: createdAt() },
+  {
+    id: id(),
+    callId: callRef(),
+    authorId: memberRef(),
+    body: text().notNull(),
+    /** Second of the recording this is about. Null: the whole call. */
+    atMs: integer(),
+    createdAt: createdAt(),
+  },
   (t) => [index().on(t.callId)],
 );
 export const tags = pgTable(
@@ -396,6 +463,308 @@ export const callTags = pgTable(
       .references(() => tags.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.callId, t.tagId] })],
+);
+
+// --- Privacy --------------------------------------------------------------------------------------
+/** One row per workspace, created on first use. Everything that listens or analyses is off until someone decides. */
+export const privacySettings = pgTable('privacy_settings', {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  transcription: boolean().notNull().default(false),
+  summaries: boolean().notNull().default(false),
+  sentiment: boolean().notNull().default(false),
+  coaching: boolean().notNull().default(false),
+  recordingDays: integer().notNull().default(30),
+  insightDays: integer().notNull().default(180),
+  coachingDays: integer().notNull().default(90),
+  voicemailDays: integer().notNull().default(90),
+  callDays: integer().notNull().default(365),
+  /** Shown on the public page and in the notices. */
+  noticeUrl: text(),
+  privacyContact: text(),
+  /** What the owner declared when switching analysis on. */
+  staffInformedAt: at(),
+  staffInformedBy: memberRef(),
+  updatedAt: createdAt(),
+});
+export const accessLog = pgTable(
+  'access_log',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    memberId: memberRef(),
+    action: text().$type<AccessAction>().notNull(),
+    callId: uuid().references(() => calls.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.id.desc()), index().on(t.callId)],
+);
+export const erasures = pgTable(
+  'erasures',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    hash: text().notNull(),
+    memberId: memberRef(),
+    counts: jsonb().$type<Record<string, number>>().notNull().default({}),
+    doneAt: at(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+// --- What was said --------------------------------------------------------------------------------
+export const transcripts = pgTable(
+  'transcripts',
+  {
+    recordingId: uuid()
+      .primaryKey()
+      .references(() => recordings.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId(),
+    callId: callRef(),
+    status: text().$type<JobStatus>().notNull().default('pending'),
+    /** Why it was skipped or failed, as a code. */
+    reason: text(),
+    language: text(),
+    segments: jsonb().$type<TranscriptSegment[]>().notNull().default([]),
+    /** The words alone, for the search. */
+    body: text().notNull().default(''),
+    model: text(),
+    updatedAt: createdAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    index().on(t.callId),
+    index('transcripts_body_idx').using('gin', sql`to_tsvector('simple', ${t.body})`),
+  ],
+);
+/** Computed from the times of the words, never by a model. Seen by the person who took the call, and by nobody else. */
+export const callMetrics = pgTable('call_metrics', {
+  callId: uuid()
+    .primaryKey()
+    .references(() => calls.id, { onDelete: 'cascade' }),
+  workspaceId: workspaceId(),
+  usMs: integer().notNull(),
+  themMs: integer().notNull(),
+  usLongestMs: integer().notNull(),
+  themLongestMs: integer().notNull(),
+  usWordsPerMin: integer(),
+  usInterrupts: integer().notNull(),
+  silenceMs: integer().notNull(),
+  answerDelayMs: integer(),
+  createdAt: createdAt(),
+});
+/** Reasons for calling, written by the manager. Twelve at most are in use. */
+export const topics = pgTable(
+  'topics',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    position: integer().notNull().default(0),
+    archivedAt: at(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+/** What the call was about. No member here, on purpose: this describes the conversation, not the salesperson. */
+export const callInsights = pgTable(
+  'call_insights',
+  {
+    callId: uuid()
+      .primaryKey()
+      .references(() => calls.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId(),
+    status: text().$type<JobStatus>().notNull().default('pending'),
+    reason: text(),
+    content: jsonb().$type<InsightContent>(),
+    /** Copies of what the reports count. A correction by a person changes them too. */
+    topicId: uuid().references(() => topics.id, { onDelete: 'set null' }),
+    sentiment: text().$type<Sentiment>(),
+    nextStep: text(),
+    nextStepDue: at(),
+    nextStepDoneAt: at(),
+    correctedBy: memberRef(),
+    correctedAt: at(),
+    model: text(),
+    promptVersion: integer(),
+    updatedAt: createdAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId), index().on(t.topicId)],
+);
+/** Private advice. Only `memberId` may read it: no route, export, webhook or API key gives it to anybody else. */
+export const coachingNotes = pgTable(
+  'coaching_notes',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    callId: callRef(),
+    memberId: uuid()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    status: text().$type<JobStatus>().notNull().default('pending'),
+    reason: text(),
+    advice: jsonb().$type<CoachingAdvice[]>().notNull().default([]),
+    model: text(),
+    promptVersion: integer(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex().on(t.callId, t.memberId), index().on(t.memberId)],
+);
+/** A review written by a person. The one reviewed can read it. */
+export const callReviews = pgTable(
+  'call_reviews',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    callId: callRef(),
+    memberId: memberRef(),
+    reviewerId: memberRef(),
+    good: text().notNull().default(''),
+    improve: text().notNull().default(''),
+    readAt: at(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex().on(t.callId, t.reviewerId), index().on(t.workspaceId)],
+);
+
+// --- AI provider ------------------------------------------------------------------------------------
+/** One row per workspace that set its own. Without it, the settings of the server apply. */
+export const aiSettings = pgTable('ai_settings', {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  provider: text().$type<AiProvider>(),
+  baseUrl: text(),
+  /** AES-256-GCM envelope of the key. */
+  secret: text(),
+  insightModel: text(),
+  coachingModel: text(),
+  /** Prices typed by the admin for a model we do not know, in millionths of a dollar per million tokens. */
+  prices: jsonb().$type<Record<string, { input: number; output: number }>>(),
+  monthlyLimitMicros: bigint({ mode: 'number' }).notNull().default(20_000_000),
+  coachingPerWeek: integer().notNull().default(4),
+  language: text().$type<'fr' | 'en'>().notNull().default('fr'),
+  /** Set when retrying cannot work, for instance a wrong key. */
+  pausedReason: text(),
+  updatedAt: createdAt(),
+});
+/** Every paid answer. Kept without its content when the call is deleted. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    callId: uuid().references(() => calls.id, { onDelete: 'set null' }),
+    purpose: text().$type<'insight' | 'coaching' | 'answer' | 'draft'>().notNull(),
+    provider: text().$type<AiProvider>().notNull(),
+    model: text().notNull(),
+    inputTokens: integer().notNull().default(0),
+    cacheWriteTokens: integer().notNull().default(0),
+    cacheReadTokens: integer().notNull().default(0),
+    outputTokens: integer().notNull().default(0),
+    /** Reserved at the worst case, then replaced by the real cost. */
+    costMicros: bigint({ mode: 'number' }).notNull(),
+    settledAt: at(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.createdAt)],
+);
+
+// --- Knowledge base ---------------------------------------------------------------------------------
+/**
+ * A tree of Markdown pages. Folders are the beginning of the path. See docs/decisions/0008.
+ * The column `tsv` and the text search indexes are written by hand in the migration: Drizzle does not know them.
+ */
+export const kbDocuments = pgTable(
+  'kb_documents',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    path: text().notNull(),
+    title: text().notNull(),
+    /** The sentences to say on the phone, shown first. */
+    say: text().notNull().default(''),
+    body: text().notNull().default(''),
+    /** Ways customers ask for this, one per line. */
+    questions: text().notNull().default(''),
+    /** Chooses the word endings the search knows. */
+    language: text().$type<'fr' | 'en'>().notNull().default('fr'),
+    /** `method`: how we want to sell and support. The private advice follows it. */
+    kind: text().$type<'page' | 'method'>().notNull().default('page'),
+    /** Must never be read to a customer, for instance a discount limit. */
+    internal: boolean().notNull().default(false),
+    source: jsonb().$type<{ kind: 'manual' | 'file' | 'web'; from?: string; at?: string }>(),
+    version: integer().notNull().default(1),
+    updatedBy: memberRef(),
+    updatedAt: createdAt(),
+    deletedAt: at(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('kb_documents_path_idx')
+      .on(t.workspaceId, sql`lower(${t.path})`)
+      .where(sql`${t.deletedAt} is null`),
+    uniqueIndex('kb_documents_scope_idx').on(t.workspaceId, t.id),
+  ],
+);
+const kbDocumentRef = (t: { workspaceId: AnyPgColumn; documentId: AnyPgColumn }) =>
+  foreignKey({
+    columns: [t.workspaceId, t.documentId],
+    foreignColumns: [kbDocuments.workspaceId, kbDocuments.id],
+  }).onDelete('cascade');
+/** One row per save, never rewritten. */
+export const kbVersions = pgTable(
+  'kb_versions',
+  {
+    workspaceId: workspaceId(),
+    documentId: uuid().notNull(),
+    version: integer().notNull(),
+    path: text().notNull(),
+    title: text().notNull(),
+    say: text().notNull(),
+    body: text().notNull(),
+    memberId: memberRef(),
+    reason: text().$type<'edit' | 'import' | 'restore'>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.documentId, t.version] }), kbDocumentRef(t)],
+);
+/** Vocabulary of a workspace: repairs typing mistakes and ranks results. Rebuilt when a page is saved. */
+export const kbWords = pgTable(
+  'kb_words',
+  { workspaceId: workspaceId(), word: text().notNull(), documents: integer().notNull() },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.word] })],
+);
+/** Questions of customers that no page answers. */
+export const kbGaps = pgTable(
+  'kb_gaps',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    question: text().notNull(),
+    status: text().$type<GapStatus>().notNull().default('open'),
+    documentId: uuid().references(() => kbDocuments.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.status)],
+);
+export const kbGapCalls = pgTable(
+  'kb_gap_calls',
+  {
+    gapId: uuid()
+      .notNull()
+      .references(() => kbGaps.id, { onDelete: 'cascade' }),
+    callId: callRef(),
+    workspaceId: workspaceId(),
+    quote: text().notNull(),
+    atMs: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gapId, t.callId] }), index().on(t.callId)],
 );
 
 // --- Integrations -------------------------------------------------------------------------------

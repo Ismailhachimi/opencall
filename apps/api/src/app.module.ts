@@ -26,6 +26,7 @@ import { CONFIG } from './common/config.js';
 import { DB, InfraModule } from './common/infra.module.js';
 import { Mailer } from './common/mailer.js';
 import { ContactsController } from './contacts/contacts.controller.js';
+import { Pipeline } from './conversation/pipeline.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Presence } from './realtime/presence.js';
@@ -119,6 +120,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Recorder,
     RoomCalls,
     WebhookDispatcher,
+    Pipeline,
     CallEngine,
     Housekeeping,
   ],

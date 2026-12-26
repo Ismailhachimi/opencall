@@ -1,3 +1,4 @@
+import type { InsightView, ReviewView } from './conversation.js';
 import type {
   Availability,
   CallOutcome,
@@ -13,12 +14,15 @@ import type {
   WebhookEvent,
 } from './domain.js';
 import type { BusinessHours } from './hours.js';
+import type { CallCapture, RecordMode } from './recording.js';
 
 export interface WorkspaceView {
   id: string;
   name: string;
   country: string;
   timezone: string;
+  /** Answered calls shorter than this are not counted as conversations. */
+  conversationSec: number;
 }
 export interface MemberView {
   id: string;
@@ -27,6 +31,8 @@ export interface MemberView {
   role: Role;
   availability: Availability;
   presence: MemberPresence;
+  /** Calls of this person are never recorded. */
+  neverRecord: boolean;
 }
 export interface MeView {
   user: { id: string; name: string; email: string; emailVerified: boolean };
@@ -106,7 +112,11 @@ export interface NumberView {
   timezone: string;
   businessHours: BusinessHours | null;
   voicemailEnabled: boolean;
-  recordCalls: boolean;
+  recordMode: RecordMode;
+  recordPercent: number;
+  recordReason: string | null;
+  analyseCalls: boolean;
+  guidePath: string | null;
   menu: { digit: string; label: string; teamId: string }[] | null;
   memberIds: string[];
   teamIds: string[];
@@ -153,6 +163,9 @@ export interface CallView {
   talkSec: number;
   waitSec: number;
   hasRecording: boolean;
+  capture: CallCapture;
+  /** Why this person called, in one line: a note, the words of a voicemail, or the summary. */
+  why: string | null;
   tags: TagView[];
   noteCount: number;
 }
@@ -161,11 +174,18 @@ export interface RecordingView {
   kind: 'call' | 'voicemail';
   status: 'recording' | 'ready' | 'failed';
   durationMs: number;
+  /** The two voices are on separate channels: 1 is the person on the phone, 2 is our side. */
+  separated: boolean;
+  /** Loudness, 0 to 100, four values a second: [them, us]. */
+  peaks: [number[], number[]] | null;
+  /** When the file will be deleted. */
+  expiresAt: string | null;
 }
 export interface NoteView {
   id: string;
   author: string;
   body: string;
+  atMs: number | null;
   createdAt: string;
 }
 export interface CallEventView {
@@ -179,11 +199,24 @@ export interface CallDetailView extends CallView {
   recordings: RecordingView[];
   notes: NoteView[];
   events: CallEventView[];
+  insight: InsightView | null;
+  reviews: ReviewView[];
+  holdUntil: string | null;
+  holdReason: string | null;
+  doNotCall: boolean;
 }
 
 /** Everything a browser needs to draw its softphone. Pushed whole on every change: never patched. */
 export interface LiveState {
-  current: (CallView & { transfer: LiveTransfer | null }) | null;
+  current:
+    | (CallView & {
+        transfer: LiveTransfer | null;
+        /** The person on the phone has been told, or needs not be. False: say the sentence, then confirm. */
+        noticeGiven: boolean;
+        /** Page of the knowledge base chosen for this number. */
+        guidePath: string | null;
+      })
+    | null;
   ringing: (CallView & { ring: { kind: RingKind; from: string | null; expiresAt: string } })[];
 }
 export interface LiveTransfer {

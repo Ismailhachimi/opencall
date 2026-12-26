@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AVAILABILITIES, NUMBER_TYPES, ROLES, WEBHOOK_EVENTS } from './domain.js';
+import { RECORD_MODES } from './recording.js';
 
 const name = z.string().trim().min(1).max(80);
 const id = z.uuid();
@@ -19,10 +20,12 @@ export const createWorkspaceInput = z.object({
   country: z.string().length(2).toUpperCase().default('FR'),
   timezone: timezone.default('Europe/Paris'),
 });
-export const updateWorkspaceInput = createWorkspaceInput.partial();
+export const updateWorkspaceInput = createWorkspaceInput
+  .extend({ conversationSec: z.number().int().min(5).max(600) })
+  .partial();
 export const availabilityInput = z.object({ availability: z.enum(AVAILABILITIES) });
 export const inviteInput = z.object({ email: z.email().toLowerCase(), role: z.enum(ROLES) });
-export const updateMemberInput = z.object({ role: z.enum(ROLES) });
+export const updateMemberInput = z.object({ role: z.enum(ROLES), neverRecord: z.boolean() }).partial();
 export const switchWorkspaceInput = z.object({ workspaceId: id });
 /** The name typed again, so that nobody deletes an organization by accident. */
 export const deleteWorkspaceInput = z.object({ name: z.string() });
@@ -49,6 +52,10 @@ export const connectSipInput = z.object({
     .array(z.string().regex(/^[0-9a-f.:]+(\/\d{1,3})?$/i))
     .max(50)
     .default([]),
+  /** The carrier wants us to register (REGISTER), as most flat-rate French trunks do. */
+  register: z.boolean().default(false),
+  /** How this carrier writes numbers. */
+  numberFormat: z.enum(['e164', '00', 'national']).default('e164'),
 });
 export const connectSimulatorInput = z.object({ kind: z.literal('simulator') });
 export const connectInput = z.discriminatedUnion('kind', [
@@ -90,7 +97,13 @@ export const updateNumberInput = z
       .partialRecord(z.enum(['1', '2', '3', '4', '5', '6', '7']), z.array(range).max(4))
       .nullable(),
     voicemailEnabled: z.boolean(),
-    recordCalls: z.boolean(),
+    recordMode: z.enum(RECORD_MODES),
+    recordPercent: z.number().int().min(1).max(100),
+    /** Needed for the mode `all`. */
+    recordReason: z.string().trim().max(400).nullable(),
+    analyseCalls: z.boolean(),
+    /** Page of the knowledge base shown during calls. */
+    guidePath: z.string().max(240).nullable(),
     menu: z.array(menuOption).max(10).nullable(),
     memberIds: z.array(id).max(500),
     teamIds: z.array(id).max(100),
@@ -118,7 +131,11 @@ export const transferInput = z.object({ memberId: id, mode: z.enum(['warm', 'bli
 export const updateCallInput = z
   .object({ archived: z.boolean(), assigneeId: id.nullable(), tagIds: z.array(id).max(20) })
   .partial();
-export const noteInput = z.object({ body: z.string().trim().min(1).max(4000) });
+export const noteInput = z.object({
+  body: z.string().trim().min(1).max(4000),
+  /** Moment of the recording it is about. */
+  atMs: z.number().int().min(0).nullable().default(null),
+});
 export const tagInput = z.object({ name, color: z.string().regex(/^#[0-9a-f]{6}$/i) });
 export const listCallsInput = z.object({
   view: z.enum(['todo', 'all', 'missed', 'voicemail', 'archived']).default('todo'),
@@ -127,6 +144,8 @@ export const listCallsInput = z.object({
   numberId: id.optional(),
   contactId: id.optional(),
   before: id.optional(),
+  /** Also looks in what was said, when there are transcripts. */
+  spoken: z.stringbool().default(false),
   limit: z.coerce.number().int().min(1).max(100).default(40),
 });
 
