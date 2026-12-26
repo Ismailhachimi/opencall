@@ -51,6 +51,23 @@ const wordsOf = (search: string) =>
     .toLowerCase()
     .match(/[\p{L}\p{N}]+/gu)
     ?.map((w) => `${w}:*`);
+/** Somebody can speak for a minute: the sentence with most of the marked words, around the first of them. */
+export function sentenceOf(marked: string): string {
+  const count = (text: string) => text.split('\u0001').length;
+  const best = marked
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?…]) /)
+    .reduce((a, b) => (count(b) > count(a) ? b : a));
+  const words = best.split(' ');
+  const first = Math.max(
+    0,
+    words.findIndex((w) => w.includes('\u0001')),
+  );
+  const from = first > 8 ? first - 4 : 0;
+  const shown = words.slice(from, from + 25);
+  return `${from ? '… ' : ''}${shown.join(' ')}${from + 25 < words.length ? ' …' : ''}`;
+}
 /** Our choice: a contract can be disputed for five years in France. */
 const MAX_HOLD_YEARS = 5;
 
@@ -140,7 +157,7 @@ export class CallsController {
     const some = sql`to_tsquery('simple', ${words.join(' | ')})`;
     const { rows } = await this.db.execute<{ id: string; kind: string; found: string }>(sql`
       select distinct on (s.id) s.id, s.kind, ts_headline('simple', p.text, ${some},
-        ${`StartSel=\u0001, StopSel=\u0002, MinWords=8, MaxWords=16`}) as found
+        ${`StartSel=\u0001, StopSel=\u0002, HighlightAll=true`}) as found
       from (${this.heardWith(ctx, words, sql`t.call_id as id, r.id as part, r.kind, t.segments`)}
         and t.call_id = any(${sql.param(ids)}::uuid[])) s,
       lateral (select x.value->>'text' as text, x.ordinality as at from jsonb_array_elements(s.segments)
@@ -150,7 +167,7 @@ export class CallsController {
     // It quotes the conversation.
     const quoted = rows.filter((r) => r.kind === 'call');
     await Promise.all(quoted.map((r) => this.accessLog.record(ctx, 'transcript', r.id)));
-    return new Map(rows.map((r) => [r.id, r.found.replace(/\s+/g, ' ').trim()]));
+    return new Map(rows.map((r) => [r.id, sentenceOf(r.found)]));
   }
 
   /** The caller's own softphone state. Browsers get it by WebSocket; this is for API clients and tests. */

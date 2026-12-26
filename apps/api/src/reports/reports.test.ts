@@ -545,9 +545,14 @@ describe.skipIf(!url)('reports', () => {
         status: 'done',
         segments: [
           { voice: 'us', startMs: 0, endMs: 1000, text: 'Bonjour, Emma à votre écoute.' },
-          { voice: 'them', startMs: 1000, endMs: 3000, text: 'Parlons du devis confidentiel.' },
+          {
+            voice: 'them',
+            startMs: 1000,
+            endMs: 3000,
+            text: 'Bien. Parlons du devis confidentiel. Le devis ?',
+          },
         ],
-        body: 'Bonjour, Emma à votre écoute. Parlons du devis confidentiel.',
+        body: 'Bonjour, Emma à votre écoute. Bien. Parlons du devis confidentiel. Le devis ?',
       });
       const readings: string[] = [];
       const log = { record: async (_: unknown, __: string, id: string) => void readings.push(id) } as never;
