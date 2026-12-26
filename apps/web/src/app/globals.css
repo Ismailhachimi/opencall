@@ -35,6 +35,7 @@
   --us: #3b4541;
   --chart-base: #7f8a85;
   --chart-soft: #b9c2bd;
+  --chart-near: #dd9a8f;
   --chart-miss: #b3261a;
   --heat-0: #ecefec;
   --heat-1: #f3ddd8;
@@ -74,6 +75,7 @@
     --us: #cfd8d3;
     --chart-base: #7c8782;
     --chart-soft: #4a5551;
+    --chart-near: #8a4336;
     --chart-miss: #e2553f;
     --heat-0: #232b28;
     --heat-1: #45261f;
@@ -115,6 +117,7 @@
   --color-us: var(--us);
   --color-chart-base: var(--chart-base);
   --color-chart-soft: var(--chart-soft);
+  --color-chart-near: var(--chart-near);
   --color-chart-miss: var(--chart-miss);
   --color-heat-0: var(--heat-0);
   --color-heat-1: var(--heat-1);

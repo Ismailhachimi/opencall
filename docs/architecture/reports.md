@@ -4,15 +4,15 @@ Code: `apps/api/src/reports`. Types: `packages/contracts/src/reports.ts`.
 
 ## A figure and its list cannot disagree
 
-Every group of calls has a name (`CallSet`) and **one SQL definition**, in `sets.ts`. The weekly report counts it, `GET /api/reports/calls?set=...` reads it, the file export writes it. To change what "missed" means, change it there, once.
+Every group of calls has a name (`CallSet`) and **one SQL definition**, in `sets.ts`. The weekly report counts it, `GET /api/reports/calls?set=...` reads it, `GET /api/reports/calls/count` says how many there are in all, the file export writes it. To change what "missed" means, change it there, once.
 
-| Source, one row per...                  | Sets                                                                               |
-| --------------------------------------- | ---------------------------------------------------------------------------------- |
-| call                                    | `open.answered`, `open.missed`, `missed.hidden`, `conversations`                   |
-| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                |
-| person we dialled                       | `reach.reached`, `reach.never`                                                     |
-| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date) |
-| promise not kept yet, whatever the week | `promises.late`                                                                    |
+| Source, one row per...                  | Sets                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| call                                    | `calls.received`, `calls.placed`, `open.answered`, `open.missed`, `missed.hidden`, `conversations` |
+| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                                |
+| person we dialled                       | `reach.dialled`, `reach.reached`, `reach.never`                                                    |
+| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date)                 |
+| promise not kept yet, whatever the week | `promises.late`                                                                                    |
 
 When a row is a person, the call in the list is the one to open: the first unanswered call, or the last conversation.
 
@@ -23,9 +23,12 @@ When a row is a person, the call in the list is the one to open: the first unans
 - **Week**: ISO week, Monday to Sunday, in the time zone of the organization. A running week is compared with the week before **up to the same moment**.
 - **Conversation**: an answered call of `workspaces.conversation_sec` or more, 60 seconds by default. Many shorter outgoing ones are voicemail boxes.
 - **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted.
+- **Received**: answered or missed, open or closed. So a wrong number is not in it either.
+- **Average wait, average conversation**: over the calls answered, and over the conversations. An average opens no list.
+- **Never reached**: called that week, without a conversation. The page gives the minimum length, because it is a setting.
 - **Missed while open**: the engine writes why a call was missed when it happens (`missed_reason`). Changing the opening hours does not change the past.
 - **Story**: from the first unanswered call of a person until somebody speaks with them, all their calls are one story. They called again and were answered, or we had a conversation with them. We look 30 days back. A person counts once a week, with their last story.
-- **Call of a team**: its members took it, even if they handed it over to another team. If nobody did: the menu chose this team, or the number rings it.
+- **Call of a team**: its members took it, even if they handed it over to another team. If nobody did: the menu chose this team, or the number rings it. A number that rings two teams counts for both, and the page says so when a team is chosen.
 - **Call of a person**: they held the line, even if they handed it over. So a transferred call counts for both, and the column does not add up to the total.
 
 ## The page
@@ -33,8 +36,13 @@ When a row is a person, the call in the list is the one to open: the first unans
 Code: `apps/web/src/app/(app)/report`. It draws what `GET /api/reports/weekly` gives and counts nothing itself, except the busiest two hours of the grid (`peak.ts`).
 
 - The one or two sentences at the top come from fixed templates (`answer.ts`), never from a model. `answer.test.ts` holds one case for each kind of week, in both languages. No percentage is written under 20 calls.
+- Under the answer, four figures against the week before: received, placed, wait, length of a conversation.
+- A bar of people we called opens all of them, and each row says who was never reached.
+- `Call` beside a missed person dials at once, from the number they had called.
+- The table of people has a last row for the people to call back that nobody took. Its links open the page of calls on one person: `/inbox?who=<memberId>`, or `who=none`.
+- Without a number, or before the first call, there is one sentence, and neither a week to choose nor a Print button.
 - The week, the team, the number and the open list are in the address. `/analytics`, the page before this one, leads here.
-- Printed, it fits on two A4 pages, in light colours. Charts are measured again when the page takes the width of the paper (`measureCharts`).
+- Printed, it fits on two A4 pages, in light colours, with ten people never called back instead of five. Charts are measured again when the page takes the width of the paper (`measureCharts`).
 
 ## To call back
 
@@ -51,8 +59,9 @@ Everybody sees the people. An agent sees their own promises, supervisors see all
 ## What stays hidden
 
 - What a model found (topics, next steps, sentiment) is for the team. Under 4 people or 20 analysed conversations, neither the figure nor the list is given. With a team chosen, only its own members count as people.
-- It is never cut by person. Next steps and sentiment are not cut by team or number either: two cuts that differ by one person would describe that person. These lists and files carry no name of the staff.
+- It is never cut by person. Next steps and sentiment are not cut by team or number either: two cuts that differ by one person would describe that person. These lists and files carry no name of the staff. Late promises are the exception on screen: the panel takes them from `/api/callbacks`, with who made each one, because somebody has to keep it. It is the same list as on the page of calls.
 - The summary's line in the list of calls (`why`) and the search in what was said follow the rule of recordings: for those who had the conversation, and supervisors.
+- The mood of customers opens no list, and the page says why: it would lead to the calls of one person.
 - Calls to hear are drawn at random, one for each past day of the week, among the calls of other people than the reader.
 - The export holds facts only, and is written in `access_log`. Texts that a spreadsheet would run as a formula get a quote in front.
 

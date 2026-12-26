@@ -25,6 +25,7 @@ import {
   Topics,
   When,
 } from './sections';
+import { Volume } from './volume';
 
 export default function ReportPage() {
   const t = useT();
@@ -53,13 +54,13 @@ function Report() {
     queryFn: () => api<WeeklyReport>(`/reports/weekly${queryOf({ week, teamId, numberId })}`),
     placeholderData: (previous) => previous,
   });
+  // Nothing to choose and nothing to print before the first call. An address with a week or a cut keeps its controls.
+  const starting = !!data && neverCalled(data) && !week && !teamId && !numberId;
   return (
     <div className="relative h-full print:h-auto">
       <div className="h-full overflow-y-auto print:h-auto print:overflow-visible">
         <div className="contents print:hidden">
-          <PageHeader title={t('Report', 'Rapport')}>
-            <Filters address={address} ready={!!data} />
-          </PageHeader>
+          <PageHeader title={t('Report', 'Rapport')}>{!starting && <Filters address={address} />}</PageHeader>
         </div>
         {isError ? (
           error instanceof ApiError && error.status === 400 ? (
@@ -74,7 +75,7 @@ function Report() {
             <Failure onRetry={refetch} />
           )
         ) : data ? (
-          <Sheets data={data} address={address} busy={isFetching} />
+          <Sheets data={data} address={address} busy={isFetching} starting={starting} />
         ) : (
           <Skeleton rows={9} className="max-w-[1104px] px-6 py-6 max-lg:px-4" />
         )}
@@ -91,7 +92,7 @@ type Address = ReturnType<typeof useReportAddress>;
 /** Half a year in the list. Older weeks are reached with the arrow. */
 const WEEKS = 26;
 
-function Filters({ address, ready }: { address: Address; ready: boolean }) {
+function Filters({ address }: { address: Address }) {
   const t = useT();
   const { language } = useLanguage();
   const timezone = useMe().data?.workspace?.timezone ?? 'UTC';
@@ -158,7 +159,7 @@ function Filters({ address, ready }: { address: Address; ready: boolean }) {
           ))}
         </Select>
       )}
-      <Button variant="secondary" disabled={!ready} onClick={() => window.print()} className="max-sm:hidden">
+      <Button variant="secondary" onClick={() => window.print()} className="max-sm:hidden">
         {t('Print', 'Imprimer')}
       </Button>
     </>
@@ -176,7 +177,12 @@ function usePaperWidth() {
       ref.current?.toggleAttribute('data-paper', on);
       measureCharts();
     };
-    const [before, after] = [set(true), set(false)];
+    const before = set(true);
+    const after = () => {
+      set(false)();
+      // Some browsers say that they are done while the page still has the width of the paper.
+      requestAnimationFrame(measureCharts);
+    };
     window.addEventListener('beforeprint', before);
     window.addEventListener('afterprint', after);
     return () => {
@@ -191,13 +197,30 @@ function usePaperWidth() {
 const PAPER =
   'data-paper:w-[840px] data-paper:p-0 print:w-[840px] print:max-w-none print:p-0 print:[zoom:0.836] print:[print-color-adjust:exact]';
 
-function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address; busy: boolean }) {
+/** Twelve weeks without a call. */
+const neverCalled = (data: WeeklyReport) =>
+  nothingHappened(data) &&
+  !data.answered.weeks.some((w) => w.answered + w.missed) &&
+  !data.reach.weeks.some((w) => w.dialled);
+
+function Sheets({
+  data,
+  address,
+  busy,
+  starting,
+}: {
+  data: WeeklyReport;
+  address: Address;
+  busy: boolean;
+  starting: boolean;
+}) {
   const t = useT();
   const { language } = useLanguage();
   const paper = usePaperWidth();
   const workspace = useMe().data?.workspace?.name;
   const team = useTeams().data?.find((x) => x.id === address.teamId)?.name;
-  const number = useNumbers().data?.find((x) => x.id === address.numberId)?.label;
+  const numbers = useNumbers().data;
+  const number = numbers?.find((x) => x.id === address.numberId)?.label;
   const name = weekName(data.week, language);
   const scope = [
     data.running
@@ -207,11 +230,9 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
     number ?? t('all numbers', 'tous les numéros'),
   ].join(', ');
   const empty = nothingHappened(data);
-  // A organization that starts has nothing to compare: it reads one sentence, and not seven empty charts.
-  const never =
-    empty &&
-    !data.answered.weeks.some((w) => w.answered + w.missed) &&
-    !data.reach.weeks.some((w) => w.dialled);
+  // An organization that starts has nothing to compare: it reads one sentence, and not seven empty charts.
+  const never = neverCalled(data);
+  const cut = !!(address.teamId || address.numberId);
   const section = { data, open: address.open };
   const lastWeek = () => address.change({ week: shiftWeek(data.week, -1) });
   return (
@@ -220,7 +241,7 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
       aria-busy={busy}
       className={`@container max-w-[1104px] px-6 pb-10 pt-6 max-lg:px-4 ${PAPER}`}
     >
-      <header className="mb-7">
+      <header className="mb-7 print:mb-5">
         <p className="num text-soft">
           <span className="hidden print:inline">{workspace}. </span>
           {scope}
@@ -235,7 +256,8 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
             {t('Open last week', 'Ouvrir la semaine dernière')}
           </Button>
         )}
-        {never && (
+        {starting && numbers?.length === 0 && <NumberFirst />}
+        {starting && !!numbers?.length && (
           <p className="mt-2 max-w-md text-soft">
             {t(
               'The report fills itself with your calls: whom to call back, when you miss calls, and who has too much to do.',
@@ -245,8 +267,9 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
         )}
       </header>
       {!never && (
-        <div className="grid gap-7">
-          <Lost {...section} />
+        <div className="grid gap-7 print:gap-5">
+          <Volume {...section} />
+          <Lost {...section} team={team} />
           <Pair>
             <Answered {...section} />
             <When {...section} />
@@ -255,19 +278,39 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
           {data.topics ? (
             <Pair paged>
               <Topics {...section} topics={data.topics} />
-              <NextSteps {...section} cut={!!(team || number)} />
+              <NextSteps {...section} cut={cut} />
             </Pair>
           ) : (
             <NothingAnalysed />
           )}
           {data.sentiment && <Mood mood={data.sentiment} />}
-          <Pair>
-            <People {...section} />
-            <ToHear {...section} />
-          </Pair>
+          <People {...section} cut={cut} />
+          <ToHear {...section} />
         </div>
       )}
     </article>
+  );
+}
+
+/** Without a number, no call can come: that is the first thing to do, and who can do it. */
+function NumberFirst() {
+  const t = useT();
+  const admin = useCan('admin');
+  return (
+    <div className="mt-2 max-w-md text-soft">
+      <p>
+        {t(
+          'A phone number comes first: the report fills itself with its calls.',
+          'Il faut d’abord un numéro de téléphone : le rapport se remplit avec ses appels.',
+        )}{' '}
+        {!admin && t('An administrator can add one.', 'Un administrateur peut en ajouter un.')}
+      </p>
+      {admin && (
+        <Link href="/settings/numbers" className="link mt-3 inline-block text-ink max-lg:py-3">
+          {t('Add a number', 'Ajouter un numéro')}
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -278,7 +321,7 @@ function ToCallBack({ people }: { people: number }) {
   return (
     <p className="mt-2 text-soft">
       {t('To call back today, whatever the week: ', 'À rappeler à ce jour, toutes semaines confondues : ')}
-      <Link href="/inbox" className="link num text-ink max-lg:inline-block max-lg:py-3">
+      <Link href="/inbox" className="link num text-ink max-lg:inline-block max-lg:py-3 print:py-0">
         {people === 1 ? t('1 person', '1 personne') : t(`${people} people`, `${people} personnes`)}
       </Link>
     </p>

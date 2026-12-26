@@ -17,6 +17,7 @@ export interface Point {
 export function Line({
   title,
   note,
+  headings,
   points,
   min,
   max,
@@ -25,6 +26,8 @@ export function Line({
 }: {
   title: string;
   note?: string;
+  /** Of the table: the label, the value and its detail. */
+  headings: [string, string, string];
   points: Point[];
   min: number;
   max: number;
@@ -54,7 +57,7 @@ export function Line({
       title={title}
       note={note}
       data={{
-        columns: [t('Date', 'Date'), t('Value', 'Valeur'), t('Detail', 'Détail')],
+        columns: headings,
         rows: points.map((p) => [p.label, say(p), p.detail ?? '']),
       }}
     >
