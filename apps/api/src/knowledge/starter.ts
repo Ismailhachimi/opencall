@@ -73,7 +73,7 @@ const french: Page[] = [
 
 [Dans quels cas notre offre ne convient pas. Le dire donne confiance.]`,
   }),
-  page('methode/comment-nous-vendons.md', 'Comment nous voulons vendre', {
+  page('méthode/comment-nous-vendons.md', 'Comment nous voulons vendre', {
     kind: 'method',
     body: `Cette page décrit votre façon de vendre. Les conseils privés donnés à chaque commercial s’appuient sur elle. Gardez ce qui vous ressemble, changez le reste.
 

@@ -1,6 +1,7 @@
 import type { KbSearchHit } from '@opencall/contracts';
 import type { Db } from '@opencall/db';
 import { type SQL, sql } from 'drizzle-orm';
+import { passage } from './passage.js';
 
 const [OPEN, CLOSE] = ['\u0001', '\u0002'];
 /** Longer texts, such as a transcript, are cut: their last words matter most. */
@@ -58,17 +59,10 @@ export async function searchPages(db: Db, workspaceId: string, text: string): Pr
     with ${terms(workspaceId, asked, last)}, ${ranked(workspaceId, sql`true`, 12)}
     select d.id, d.path, d.title, d.say, d.internal,
       ts_headline(case d.language when 'en' then 'public.kb_en' else 'public.kb_fr' end::regconfig,
-        left(d.body, 20000), (select q from query),
-        ${`StartSel=${OPEN}, StopSel=${CLOSE}, MinWords=12, MaxWords=28`}) excerpt
+        left(d.body, 20000), (select q from query), ${`StartSel=${OPEN}, StopSel=${CLOSE}, HighlightAll=true`}) excerpt
     from ranked r join kb_documents d on d.id = r.id
     order by r.rank desc, r.path`);
-  return rows.map((r) => ({
-    ...r,
-    excerpt: r.excerpt
-      .replace(/[*_`#|>]+|-{3,}/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim(),
-  }));
+  return rows.map((r) => ({ ...r, excerpt: passage(r.excerpt) }));
 }
 
 /** The pages closest to a text, best first. */

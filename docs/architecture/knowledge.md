@@ -16,6 +16,8 @@ Everybody reads, asks and reports a missing answer. Supervisors write, import an
 
 `search.ts`, one query: any word counts, ranked with BM25 (title 3, questions and `say` 2, body 1). A word nobody wrote is replaced by the closest known ones, which repairs typing mistakes. The last word matches by its beginning, for a search box that answers at each key.
 
+What a result shows is chosen by `passage.ts`: whole sentences, the ones where most of the words are, up to three lines. A sentence that is too long says where it is cut.
+
 ## What the language model gets
 
 - `Knowledge.context` gives all pages while they fit in `KB_PROMPT_TOKENS` (60000), else the closest ones, always in the order of their paths so that the provider can cache them. A model running on the server's own processor needs about 4000.
