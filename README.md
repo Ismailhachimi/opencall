@@ -5,7 +5,7 @@
 
 **The open source business phone system.** Your team answers and makes calls in the browser, on shared numbers, on your own server. You plug in Twilio or any SIP trunk and pay the carrier directly.
 
-![A customer calls: the bar shows who they are, why they called last time, and the page to read](docs/images/ringing.png)
+![A known customer calls: the bar says who, and why they called last time](docs/images/ringing.webp)
 
 > [!IMPORTANT]
 > **Early version.** Everything below works and is tested with real SIP calls against a simulated phone network. It has not carried a call on the public phone network yet. [What is checked, and what is not](docs/progress/STATUS.md).
@@ -22,7 +22,7 @@ make up
 
 Open http://localhost:8080 and create your account. In Settings, connect the **Simulator**, add a number, and press **Test call**: your browser rings.
 
-To look around with data, `make demo` fills an invented company: 6 people and 12 weeks of calls. `make demo-remove` deletes it.
+To look around with data, `make demo` fills an invented company, 6 people and 12 weeks of calls, and prints how to sign in. `make demo-remove` deletes it.
 
 The first start builds everything and takes several minutes.
 
@@ -47,12 +47,12 @@ Not there yet: mobile apps, ready-made CRM links, text messages, voice agents. S
 
 <table>
   <tr>
-    <td><img src="docs/images/call.png" alt="One call: both voices drawn, the transcript, the summary, and private advice"></td>
-    <td><img src="docs/images/report.png" alt="The weekly report of a manager"></td>
+    <td><img src="docs/images/call.webp" alt="One call: both voices drawn, the transcript, the summary, and private advice"></td>
+    <td><img src="docs/images/report.webp" alt="The weekly report of a manager"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/progress.png" alt="Progress, a page that only the salesperson can open"></td>
-    <td><img src="docs/images/calls-dark.png" alt="The list of calls in dark mode"></td>
+    <td><img src="docs/images/progress.webp" alt="Progress, a page that only the salesperson can open"></td>
+    <td><img src="docs/images/calls-dark.webp" alt="The list of calls in dark mode"></td>
   </tr>
 </table>
 

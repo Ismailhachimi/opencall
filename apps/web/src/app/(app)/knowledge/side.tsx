@@ -1,7 +1,7 @@
 'use client';
 import type { KbDocumentView } from '@opencall/contracts';
 import Link from 'next/link';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/queries';
 import { SectionTitle } from '@/ui/kit';
 import { AskBox } from './ask-box';
@@ -102,7 +102,7 @@ function Where({ page }: { page: KbDocumentView }) {
   const { language } = useLanguage();
   const writes = useCan('supervisor');
   const { source } = page;
-  const day = source?.at && new Date(source.at).toLocaleDateString(language, { dateStyle: 'long' });
+  const day = source?.at && new Date(source.at).toLocaleDateString(localeOf(language), { dateStyle: 'long' });
   return (
     <section>
       <SectionTitle>{t('Where this page is', 'Où se trouve cette page')}</SectionTitle>

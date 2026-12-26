@@ -1,5 +1,5 @@
 import { type CallView, formatPhone } from '@opencall/contracts';
-import type { Language, T } from './i18n';
+import { type Language, localeOf, type T } from './i18n';
 
 /** 65 -> "1:05" */
 export function clock(seconds: number): string {
@@ -55,8 +55,8 @@ export function dayName(iso: string, language: Language, t: T): string {
   if (away === 0) return t('today', 'aujourd’hui');
   if (away === 1) return t('tomorrow', 'demain');
   if (away === -1) return t('yesterday', 'hier');
-  if (away > 0 && away < 7) return date.toLocaleDateString(language, { weekday: 'long' });
-  return date.toLocaleDateString(language, { day: 'numeric', month: 'short' });
+  if (away > 0 && away < 7) return date.toLocaleDateString(localeOf(language), { weekday: 'long' });
+  return date.toLocaleDateString(localeOf(language), { day: 'numeric', month: 'short' });
 }
 /** Days until this date: negative when it has passed. */
 export const daysUntil = (iso: string) =>
@@ -65,10 +65,10 @@ export const daysUntil = (iso: string) =>
 export function when(iso: string, language: Language): string {
   const date = new Date(iso);
   const today = new Date();
-  const time = date.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' });
+  const time = date.toLocaleTimeString(localeOf(language), { hour: 'numeric', minute: '2-digit' });
   if (date.toDateString() === today.toDateString()) return time;
   const sameYear = date.getFullYear() === today.getFullYear();
-  return date.toLocaleDateString(language, {
+  return date.toLocaleDateString(localeOf(language), {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
@@ -77,7 +77,7 @@ export function when(iso: string, language: Language): string {
 
 /** Always the day and the hour, for a log. */
 export const dayAndTime = (iso: string, language: Language) =>
-  new Date(iso).toLocaleString(language, {
+  new Date(iso).toLocaleString(localeOf(language), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -85,7 +85,7 @@ export const dayAndTime = (iso: string, language: Language) =>
     minute: '2-digit',
   });
 export const fullDate = (iso: string, language: Language) =>
-  new Date(iso).toLocaleString(language, { dateStyle: 'full', timeStyle: 'short' });
+  new Date(iso).toLocaleString(localeOf(language), { dateStyle: 'full', timeStyle: 'short' });
 
 export function outcomeLabel(call: CallView, t: T): string {
   switch (call.outcome) {

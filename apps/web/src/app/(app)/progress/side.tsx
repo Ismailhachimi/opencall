@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { skillName, useAction } from '@/lib/conversation';
 import { duration, percent } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { Button, Dialog, SectionTitle } from '@/ui/kit';
 import { ReviewItem } from '../calls/[id]/reviews';
 
@@ -76,11 +76,11 @@ export function Usual({ metrics: m }: { metrics: MetricsView }) {
     m.usWordsPerMin !== null && [t('Words a minute', 'Mots par minute'), String(Math.round(m.usWordsPerMin))],
     [
       t('Times you cut in', 'Paroles coupées'),
-      m.usInterrupts.toLocaleString(language, { maximumFractionDigits: 1 }),
+      m.usInterrupts.toLocaleString(localeOf(language), { maximumFractionDigits: 1 }),
     ],
     m.answerDelayMs !== null && [
       t('Before you answer', 'Avant de répondre'),
-      `${(m.answerDelayMs / 1000).toLocaleString(language, { maximumFractionDigits: 1 })}\u00a0s`,
+      `${(m.answerDelayMs / 1000).toLocaleString(localeOf(language), { maximumFractionDigits: 1 })}\u00a0s`,
     ],
   ].filter((row): row is [string, string] => !!row);
   return (

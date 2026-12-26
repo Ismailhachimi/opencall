@@ -4,6 +4,7 @@ import {
   createLocalAudioTrack,
   type LocalAudioTrack,
   ParticipantKind,
+  type RemoteTrack,
   Room,
   RoomEvent,
   Track,
@@ -124,12 +125,36 @@ function leave() {
 
 /** An ordinary voice is around 0.1: the root gives it a height that can be seen. */
 const loudness = (level: number) => Math.sqrt(level) * 100;
+/** The sound of a telephone line carries no mark of its level, so the browser measures it when it plays it. */
+const heard = new Map<RemoteTrack, number>();
+let measuring = false;
+async function measure() {
+  if (measuring || !room) return;
+  measuring = true;
+  const tracks = [...room.remoteParticipants.values()].flatMap((p) =>
+    [...p.audioTrackPublications.values()].flatMap((publication) => publication.track ?? []),
+  );
+  for (const track of heard.keys()) if (!tracks.includes(track)) heard.delete(track);
+  await Promise.all(
+    tracks.map(async (track) => {
+      const report = await track.getRTCStatsReport();
+      for (const s of report?.values() ?? []) {
+        if (s.type === 'inbound-rtp') heard.set(track, (s as RTCInboundRtpStreamStats).audioLevel ?? 0);
+      }
+    }),
+  ).catch(() => undefined);
+  measuring = false;
+}
+
 /** How loud each side is right now, 0 to 100. Colleagues in a consultation are on our side. */
 export function levels(): { them: number; us: number } {
+  void measure();
   const sides = { them: 0, us: loudness(room?.localParticipant.audioLevel ?? 0) };
   for (const p of room?.remoteParticipants.values() ?? []) {
     const side = p.kind === ParticipantKind.SIP ? 'them' : 'us';
-    sides[side] = Math.max(sides[side], loudness(p.audioLevel));
+    for (const { track } of p.audioTrackPublications.values()) {
+      if (track) sides[side] = Math.max(sides[side], loudness(heard.get(track) ?? 0));
+    }
   }
   return sides;
 }

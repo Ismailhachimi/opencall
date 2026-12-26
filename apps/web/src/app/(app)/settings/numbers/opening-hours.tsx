@@ -1,7 +1,7 @@
 'use client';
 import { type BusinessHours } from '@opencall/contracts';
 import { Plus, Trash2 } from 'lucide-react';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { IconButton, Input, Switch } from '@/ui/kit';
 
 const DAYS = ['1', '2', '3', '4', '5', '6', '7'] as const;
@@ -18,7 +18,7 @@ export function OpeningHours({
   const t = useT();
   const { language } = useLanguage();
   const dayName = (d: string) =>
-    new Date(2026, 0, 4 + Number(d)).toLocaleDateString(language, { weekday: 'long' });
+    new Date(2026, 0, 4 + Number(d)).toLocaleDateString(localeOf(language), { weekday: 'long' });
   const setDay = (d: (typeof DAYS)[number], ranges: [string, string][]) =>
     onChange({ ...value, [d]: ranges });
   return (

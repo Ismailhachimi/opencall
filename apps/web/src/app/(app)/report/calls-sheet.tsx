@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { clock, needsAttention, outcomeLabel, phoneName } from '@/lib/format';
-import { type Language, type T, useLanguage, useT } from '@/lib/i18n';
+import { type Language, localeOf, type T, useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { weekdayName, weekName } from '@/lib/week';
 import { Button, Failure, Panel, Skeleton } from '@/ui/kit';
@@ -131,7 +131,7 @@ function Row({ call }: { call: CallView }) {
           )}
         </span>
         <time dateTime={call.startedAt}>
-          {new Date(call.startedAt).toLocaleString(language, {
+          {new Date(call.startedAt).toLocaleString(localeOf(language), {
             weekday: 'short',
             day: 'numeric',
             month: 'short',

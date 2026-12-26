@@ -5,7 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { api, post } from '@/lib/api';
 import { useAction } from '@/lib/conversation';
 import { clock, outcomeLabel, when } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { useCan, useEarlierCalls } from '@/lib/queries';
 import { Button, Dialog, Field, Input, SectionTitle, Textarea } from '@/ui/kit';
 import { Tags } from '../../inbox/tags';
@@ -63,7 +63,8 @@ export function DisputeHold({ call }: { call: CallDetailView }) {
     post(`/calls/${call.id}/hold-for-dispute`, body),
   );
   if (!call.holdUntil && (!admin || !call.endedAt)) return null;
-  const day = call.holdUntil && new Date(call.holdUntil).toLocaleDateString(language, { dateStyle: 'long' });
+  const day =
+    call.holdUntil && new Date(call.holdUntil).toLocaleDateString(localeOf(language), { dateStyle: 'long' });
   return (
     <section>
       <SectionTitle>{t('Dispute', 'Litige')}</SectionTitle>

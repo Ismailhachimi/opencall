@@ -1,7 +1,7 @@
 'use client';
 import { KEEP_DAYS, type PrivacyView } from '@opencall/contracts';
 import { useState } from 'react';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { Button, Field, Input } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { Confirm, Refusal, Section } from '../parts';
@@ -26,7 +26,8 @@ export function Periods({ privacy }: { privacy: PrivacyView }) {
   const shorter = changed.filter(({ key }) => days[key]! < privacy[key]);
   // After an update from a version that kept everything. Saving the periods, even as they are, ends the wait.
   const from =
-    privacy.expireFrom && new Date(privacy.expireFrom).toLocaleDateString(language, { dateStyle: 'long' });
+    privacy.expireFrom &&
+    new Date(privacy.expireFrom).toLocaleDateString(localeOf(language), { dateStyle: 'long' });
   const sent = from ? kinds : changed;
   const save = useSavePrivacy(() => {
     setDays({});

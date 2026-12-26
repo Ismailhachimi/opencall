@@ -4,7 +4,7 @@ import { ArrowLeft, FolderInput, History, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { ApiError } from '@/lib/api';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { useDesk } from '@/lib/media';
 import { useCan } from '@/lib/queries';
 import { Empty, Failure, Skeleton } from '@/ui/kit';
@@ -144,7 +144,8 @@ export function PageText({
 }) {
   const t = useT();
   const { language } = useLanguage();
-  const day = page.updatedAt && new Date(page.updatedAt).toLocaleDateString(language, { dateStyle: 'long' });
+  const day =
+    page.updatedAt && new Date(page.updatedAt).toLocaleDateString(localeOf(language), { dateStyle: 'long' });
   return (
     <>
       <Title className="break-words text-xl">{page.title}</Title>

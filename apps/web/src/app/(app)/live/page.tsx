@@ -3,7 +3,7 @@ import type { CallView, MemberPresence, MemberView } from '@opencall/contracts';
 import { ArrowDownLeft, ArrowUpRight, Headphones, Square } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { clock, phoneName } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
 import { useActiveCalls, useCan, useMe, useMembers, usePresenceNames } from '@/lib/queries';
 import { run } from '@/phone/run';
@@ -134,7 +134,10 @@ const ROW = 'flex min-h-12 items-center gap-4 border-b border-rule py-1.5 max-lg
 function Waiting({ call }: { call: CallView }) {
   const t = useT();
   const { language } = useLanguage();
-  const since = new Date(call.startedAt).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
+  const since = new Date(call.startedAt).toLocaleTimeString(localeOf(language), {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   return (
     <li className={ROW} data-testid="waiting-call">
       <span className="min-w-0 flex-1">

@@ -2,7 +2,7 @@
 import { Download, Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { clock } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { type Player, RATES, useSound } from '@/lib/player';
 import { breaks, placeOf } from '@/lib/timeline';
 import { usePhone } from '@/phone/store';
@@ -147,7 +147,7 @@ function Rate({
 }) {
   const t = useT();
   const { language } = useLanguage();
-  const items = RATES.map((key) => ({ key, label: `${key.toLocaleString(language)}×` }));
+  const items = RATES.map((key) => ({ key, label: `${key.toLocaleString(localeOf(language))}×` }));
   return <Choice label={t('Speed', 'Vitesse')} value={value} onChange={onChange} items={items} />;
 }
 
@@ -156,7 +156,7 @@ function Keeping() {
   const t = useT();
   const { language } = useLanguage();
   const { call, timeline } = useTalk();
-  const day = (iso: string) => new Date(iso).toLocaleDateString(language, { dateStyle: 'long' });
+  const day = (iso: string) => new Date(iso).toLocaleDateString(localeOf(language), { dateStyle: 'long' });
   const until = call.recordings
     .flatMap((r) => r.expiresAt ?? [])
     .sort()

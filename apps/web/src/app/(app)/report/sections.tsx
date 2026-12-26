@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { callHref } from '@/lib/call-href';
 import { clock, dayName, duration, percent } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
 import { mondayLabel, weekdayName } from '@/lib/week';
 import { fillDialer } from '@/phone/dialer';
@@ -164,7 +164,7 @@ function Waiting({ person }: { person: MissedPerson }) {
         {person.assignee?.name ?? t('nobody yet', 'pas attribué')}
       </span>
       <span className="num whitespace-nowrap text-right font-semibold">
-        {new Date(person.since).toLocaleDateString(language, {
+        {new Date(person.since).toLocaleDateString(localeOf(language), {
           weekday: 'short',
           day: 'numeric',
           month: 'short',
@@ -704,7 +704,10 @@ export function ToHear({ data }: Props) {
       <ul className="mt-2">
         {data.toHear.map((c) => {
           const part = (style: Intl.DateTimeFormatOptions) =>
-            new Date(c.at).toLocaleDateString(language, { ...style, timeZone: me?.workspace?.timezone });
+            new Date(c.at).toLocaleDateString(localeOf(language), {
+              ...style,
+              timeZone: me?.workspace?.timezone,
+            });
           const day = `${part({ weekday: 'long' })} ${part({ day: 'numeric' })}`;
           return (
             <li key={c.callId} className="border-b border-rule">

@@ -24,6 +24,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   return <Context value={{ language, setLanguage }}>{children}</Context>;
 }
 
+/** Dates as the browser of this person writes them: 26 Dec in London, Dec 26 in New York. */
+export const localeOf = (language: Language) =>
+  globalThis.navigator?.languages?.find((l) => l.startsWith(language)) ?? language;
+
 export const useLanguage = () => useContext(Context);
 
 /**

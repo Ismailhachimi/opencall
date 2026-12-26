@@ -1,6 +1,6 @@
 'use client';
 import type { CallDetailView, CallEventView } from '@opencall/contracts';
-import { type T, useLanguage, useT } from '@/lib/i18n';
+import { localeOf, type T, useLanguage, useT } from '@/lib/i18n';
 import { SectionTitle } from '@/ui/kit';
 
 function describe(event: CallEventView, call: CallDetailView, t: T): string {
@@ -54,7 +54,7 @@ export function History({ call }: { call: CallDetailView }) {
         {call.events.map((event) => (
           <li key={event.id} className="flex items-baseline gap-3">
             <time className="num min-w-18 shrink-0 whitespace-nowrap text-sm text-soft">
-              {new Date(event.createdAt).toLocaleTimeString(language)}
+              {new Date(event.createdAt).toLocaleTimeString(localeOf(language))}
             </time>
             <span className="min-w-0 break-words">{describe(event, call, t)}</span>
           </li>

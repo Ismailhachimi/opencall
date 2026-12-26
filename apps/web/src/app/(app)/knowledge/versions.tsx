@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { post } from '@/lib/api';
-import { type T, useLanguage, useT } from '@/lib/i18n';
+import { localeOf, type T, useLanguage, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/queries';
 import { Confirm } from '@/ui/confirm';
 import { Button, Choice, Failure, moveInGroup, SectionTitle, Skeleton } from '@/ui/kit';
@@ -55,7 +55,7 @@ export function Versions({ id }: { id: string }) {
   const version = versions[index]!;
   const older = versions[index + 1];
   const time = (iso: string) =>
-    new Date(iso).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+    new Date(iso).toLocaleString(localeOf(language), { dateStyle: 'medium', timeStyle: 'short' });
   const [before, after] = against === 'now' && index > 0 ? [version, now] : [older, version];
   const fields = [
     [t('Title', 'Titre'), 'title'],
