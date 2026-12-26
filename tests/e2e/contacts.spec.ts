@@ -73,7 +73,9 @@ test('a contact is written, corrected, marked and deleted', async ({ world }) =>
   await field.press('Enter');
   await expect(marked, 'nobody is called').toBeVisible();
   await field.fill(first);
-  await expect(page.getByText('This person asked not to be called.')).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'New call' }).getByText('This person asked not to be called.'),
+  ).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(
