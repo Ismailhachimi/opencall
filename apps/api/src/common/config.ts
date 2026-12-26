@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { S3Options } from './s3.js';
 
 const flagOn = z
   .enum(['true', 'false'])
@@ -30,6 +31,12 @@ const env = z.object({
   SIP_PUBLIC_HOST: z.string().default('localhost:5060'),
   TTS_URL: z.string().default('http://tts:5000'),
   STORAGE_DIR: z.string().default('/storage'),
+  /** With a bucket, recordings are kept in this S3-compatible storage instead of STORAGE_DIR. */
+  S3_BUCKET: z.string().optional(),
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   /** After the first account, new people need an invitation unless this is true. */
   OPEN_SIGNUP: flag,
   /** Slows down password guessing. Only the end-to-end tests turn it off. */
@@ -67,6 +74,8 @@ export type Config = z.infer<typeof env> & {
   LIVEKIT_PUBLIC_URL: string;
   /** Null when this server does not provide numbers itself. */
   managedAccount: { accountSid: string; authToken: string } | null;
+  /** Null when recordings stay on the disk. */
+  s3: S3Options | null;
 };
 export const CONFIG = Symbol('CONFIG');
 
@@ -88,6 +97,23 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   return {
     ...c,
     managedAccount,
+    s3: s3Options(c),
     LIVEKIT_PUBLIC_URL: c.LIVEKIT_PUBLIC_URL ?? c.APP_URL.replace(/^http/, 'ws'),
+  };
+}
+
+function s3Options(c: z.infer<typeof env>): S3Options | null {
+  // The other values alone change nothing: `make env` prepares them for whoever turns Garage on later.
+  if (!c.S3_BUCKET) return null;
+  const { S3_ENDPOINT: endpoint, S3_ACCESS_KEY_ID: accessKeyId, S3_SECRET_ACCESS_KEY: secretAccessKey } = c;
+  if (!endpoint || !accessKeyId || !secretAccessKey) {
+    throw new Error('S3_BUCKET needs S3_ENDPOINT, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY');
+  }
+  return {
+    endpoint: endpoint.replace(/\/+$/, ''),
+    region: c.S3_REGION,
+    bucket: c.S3_BUCKET,
+    accessKeyId,
+    secretAccessKey,
   };
 }
