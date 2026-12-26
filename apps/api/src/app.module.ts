@@ -20,6 +20,7 @@ import { CallEngine } from './calls/engine.js';
 import { LiveKitController } from './calls/livekit.controller.js';
 import { Media } from './calls/media.js';
 import { Recorder } from './calls/recorder.js';
+import { RecordingMover } from './calls/recording-mover.js';
 import { RoomCalls } from './calls/room-calls.js';
 import { Timers } from './calls/timers.js';
 import { CallViews } from './calls/views.js';
@@ -120,6 +121,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Timers,
     Media,
     Recorder,
+    RecordingMover,
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
