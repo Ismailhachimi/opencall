@@ -561,8 +561,8 @@ export function Mood({ mood }: { mood: NonNullable<WeeklyReport['sentiment']> })
       />
       <p className="mt-2 text-sm text-soft">
         {t(
-          'These figures open no list: it would lead to the calls of one person, and this is about the team.',
-          'Ces chiffres n’ouvrent pas de liste : elle mènerait aux appels d’une seule personne, alors qu’on parle ici de l’équipe.',
+          'These figures are about the whole team, never about one person: they open no list.',
+          'Ces chiffres parlent de toute l’équipe, jamais d’une personne : ils n’ouvrent pas de liste.',
         )}
       </p>
     </div>
