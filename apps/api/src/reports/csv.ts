@@ -155,7 +155,7 @@ export function line(call: CallView, timezone: string, language: Language, peopl
       date!,
       time!,
       words[call.direction],
-      call.outcome ? words[call.request ? 'request' : call.outcome] : '',
+      call.outcome ? words[call.request?.note ? 'request' : call.outcome] : '',
       call.missedReason && call.outcome !== 'answered' ? words[call.missedReason] : '',
       phone(call.remote, words.hidden),
       call.contact && call.contact.name !== call.remote ? call.contact.name : '',

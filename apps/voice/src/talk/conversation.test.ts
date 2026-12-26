@@ -59,7 +59,8 @@ describe('a request', () => {
       'NOTE {"want":"fuite sur la chaudière","when":"jeudi matin","name":"Mme Martin"}\nEND',
     ]);
     expect(await say('Bonjour, j’ai une fuite sur ma chaudière.')).toEqual([
-      'Je note une fuite sur votre chaudière. Quel jour vous arrange ?',
+      'Je note une fuite sur votre chaudière.',
+      'Quel jour vous arrange ?',
     ]);
     await say('Jeudi matin.');
     expect(await say('Madame Martin.')).toEqual([
@@ -155,11 +156,19 @@ describe('a promise', () => {
     ]);
   });
 
+  it('is seen when it takes two sentences, and what came before was already heard', async () => {
+    const { say } = talk(['SAY L’équipe vous rappellera. Jeudi, donc.']);
+    expect(await say('Pouvez-vous passer jeudi ?')).toEqual([
+      'L’équipe vous rappellera.',
+      'Je ne peux rien confirmer moi-même. Je le note pour l’équipe.',
+    ]);
+  });
+
   it.each(['Rien n’est encore confirmé. À quel nom ?', 'Je note jeudi matin.', 'L’équipe vous rappellera.'])(
     'is not seen where there is none: %s',
     async (sentence) => {
       const { say } = talk([`SAY ${sentence}`]);
-      expect(await say('Pouvez-vous passer jeudi matin ?')).toEqual([sentence]);
+      expect((await say('Pouvez-vous passer jeudi matin ?')).join(' ')).toBe(sentence);
     },
   );
 });

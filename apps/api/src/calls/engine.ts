@@ -346,7 +346,8 @@ export class CallEngine implements OnApplicationBootstrap {
   ) {
     const wanted =
       number.assistant === 'always' || (number.assistant === 'closed' && reason === 'out_of_hours');
-    if (!wanted) return this.leaveToVoicemail(tx, call, number, fx, reason);
+    // It offers the voicemail to those who do not want to talk with it.
+    if (!wanted || !number.voicemailEnabled) return this.leaveToVoicemail(tx, call, number, fx, reason);
     await this.stopRings(tx, call, fx);
     const next = { missedReason: reason, mediaPhase: 'assistant' as const, mediaVersion: newVersion() };
     await tx.update(calls).set(next).where(eq(calls.id, call.id));

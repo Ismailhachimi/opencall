@@ -313,6 +313,8 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
           <WhenNobodyAnswers
             number={number}
             value={form.assistant}
+            alwaysOpen={!form.businessHours}
+            voicemail={form.voicemailEnabled}
             onChange={(assistant) => set({ assistant })}
           />
 

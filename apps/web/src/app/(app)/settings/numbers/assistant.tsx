@@ -13,9 +13,14 @@ import { TryAssistant } from './try-assistant';
 export function WhenNobodyAnswers({
   number,
   value,
+  alwaysOpen,
+  voicemail,
   onChange,
 }: {
   number: NumberView;
+  alwaysOpen: boolean;
+  /** Messages are taken on this number. */
+  voicemail: boolean;
   value: AssistantMode;
   onChange: (mode: AssistantMode) => void;
 }) {
@@ -40,7 +45,7 @@ export function WhenNobodyAnswers({
         <ModeRow
           name="nobody"
           checked={talks}
-          onChange={() => onChange('closed')}
+          onChange={() => onChange(alwaysOpen ? 'always' : 'closed')}
           title={t('Talk with the caller', 'Parler avec l’appelant')}
         >
           {t(
@@ -63,6 +68,22 @@ export function WhenNobodyAnswers({
               </Select>
             )}
           </Field>
+          {alwaysOpen && value === 'closed' && (
+            <Notice>
+              {t(
+                'This number has no opening hours: it is never closed, so callers would never talk with it.',
+                'Ce numéro n’a pas d’horaires : il n’est jamais fermé, donc personne ne lui parlerait.',
+              )}
+            </Notice>
+          )}
+          {!voicemail && (
+            <Notice>
+              {t(
+                'Turn “Take messages” on below: callers who do not want to talk with it must be able to leave one.',
+                'Activez « Prendre des messages » ci-dessous : qui ne veut pas lui parler doit pouvoir laisser un message.',
+              )}
+            </Notice>
+          )}
           {data && <Pages view={data} />}
           {data?.missing ? (
             <Notice>

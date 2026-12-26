@@ -123,7 +123,7 @@ export function outcomeLabel(call: CallView, t: T): string {
         return t('Missed, nobody answered', 'Manqué, personne n’a répondu');
       return t('Missed', 'Manqué');
     case 'voicemail':
-      if (call.request) return t('Request noted', 'Demande notée');
+      if (call.request?.note) return t('Request noted', 'Demande notée');
       return t('Voicemail', 'Message vocal');
     case 'busy':
       return t('Busy', 'Occupé');

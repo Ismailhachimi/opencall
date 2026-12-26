@@ -111,14 +111,19 @@ export class Conversation {
 
     let { note } = this;
     let spoke = false;
+    /** A promise may take two sentences: they are read together. */
+    let said = '';
     const messages: Message[] = [...this.history, { role: 'user', text }];
     for await (const line of byLine(this.thinking.ask(this.system, messages, signal))) {
       const [, order, rest = ''] = line.match(/^\s*(SAY|FACT|UNKNOWN|NOTE|END|MESSAGE)\b[:\s]*(.*)$/) ?? [];
       if (order === 'SAY' && rest) {
         spoke = true;
-        yield maySay(rest, `${heard} ${this.context.callerEnds ?? ''}`)
-          ? { text: rest, line }
-          : ours(say.noPromise);
+        said += ` ${rest}`;
+        if (maySay(said, `${heard} ${this.context.callerEnds ?? ''}`)) yield ours(rest);
+        else {
+          yield ours(say.noPromise);
+          said = '';
+        }
       } else if (order === 'FACT' || order === 'UNKNOWN') {
         spoke = true;
         const fact = order === 'FACT' ? this.fact(rest) : null;
@@ -212,14 +217,20 @@ function readNote(json: string): RequestNote | null {
   }
 }
 
-/** Whole lines, as soon as each one is over. */
+/**
+ * Whole lines, as soon as each one is over. What it simply says comes sentence by sentence: the first is heard
+ * sooner, and an interruption keeps only what was said.
+ */
 async function* byLine(pieces: AsyncIterable<string>): AsyncGenerator<string> {
   let rest = '';
   for await (const piece of pieces) {
     rest += piece;
-    const lines = rest.split('\n');
-    rest = lines.pop()!;
-    yield* lines;
+    for (;;) {
+      const [whole, line, sentence] = rest.match(/^(.*)\n|^(\s*SAY\b.*?[.!?…])[^\S\n]+(?=\S)/) ?? [];
+      if (whole === undefined) break;
+      yield line ?? sentence!;
+      rest = line === undefined ? `SAY ${rest.slice(whole.length)}` : rest.slice(whole.length);
+    }
   }
   yield rest;
 }
