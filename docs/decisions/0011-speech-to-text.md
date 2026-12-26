@@ -28,12 +28,13 @@ Engines, 4 cores, 20 read sentences per language through a telephone filter:
 
 What we ship, 2 cores:
 
-|                                                   |                                                  |
-| ------------------------------------------------- | ------------------------------------------------ |
-| One hour of call, both sides, everything included | 136 s, 24 requests                               |
-| Memory of `stt`                                   | 0.9 GB at rest, 1.44 GB at most during that hour |
-| Memory of the API during that hour                | about 120 MB                                     |
-| @@CALLS@@                                         |
+|                                                                                                          |                                                  |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| One hour of call, both sides, everything included                                                        | 136 s, 24 requests                               |
+| Memory of `stt`                                                                                          | 0.9 GB at rest, 1.44 GB at most during that hour |
+| Memory of the API during that hour                                                                       | about 120 MB                                     |
+| Two calls of 34 s at once, French and English, over SIP: text 1 s and 2 s after the recording was ready. |
+                                         |
 
 No real sales call was tried: only read sentences. Try ten real calls, with consent, before promising anything.
 
