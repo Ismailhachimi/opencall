@@ -12,7 +12,18 @@ import { Button, Empty, Failure, IconButton, PageHeader, Select, Skeleton } from
 import { queryOf, useReportAddress } from './address';
 import { answer, nothingHappened } from './answer';
 import { CallsSheet } from './calls-sheet';
-import { Answered, Lost, NextSteps, NothingAnalysed, People, Reach, ToHear, Topics, When } from './sections';
+import {
+  Answered,
+  Lost,
+  Mood,
+  NextSteps,
+  NothingAnalysed,
+  People,
+  Reach,
+  ToHear,
+  Topics,
+  When,
+} from './sections';
 
 export default function ReportPage() {
   const t = useT();
@@ -246,6 +257,7 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
           ) : (
             <NothingAnalysed />
           )}
+          {data.sentiment && <Mood mood={data.sentiment} />}
           <Pair>
             <People {...section} />
             <ToHear {...section} />

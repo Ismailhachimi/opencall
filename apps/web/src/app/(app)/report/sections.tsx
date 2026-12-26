@@ -454,6 +454,41 @@ export function Topics({ topics, open }: Props & { topics: NonNullable<WeeklyRep
   );
 }
 
+/** From the words of customers, for everybody together. It opens no list: a list would lead to one person of the team. */
+export function Mood({ mood }: { mood: NonNullable<WeeklyReport['sentiment']> }) {
+  const t = useT();
+  const { positive, neutral, negative, unclear } = mood;
+  return (
+    <Segments
+      title={t('Do customers hang up happy?', 'Les clients raccrochent-ils satisfaits ?')}
+      note={t(
+        `for everybody together, from their words. ${unclear} do not say`,
+        `toute l’équipe réunie, d’après leurs mots. ${unclear} ne le ${unclear > 1 ? 'disent' : 'dit'} pas`,
+      )}
+      parts={[
+        {
+          key: 'positive',
+          label: t('satisfied', positive > 1 ? 'satisfaits' : 'satisfait'),
+          value: positive,
+          tone: 'base',
+        },
+        {
+          key: 'neutral',
+          label: t('neither', neutral > 1 ? 'neutres' : 'neutre'),
+          value: neutral,
+          tone: 'soft',
+        },
+        {
+          key: 'negative',
+          label: t('unhappy', negative > 1 ? 'mécontents' : 'mécontent'),
+          value: negative,
+          tone: 'miss',
+        },
+      ]}
+    />
+  );
+}
+
 const LATE_SHOWN = 5;
 
 export function NextSteps({ data, open, cut }: Props & { cut: boolean }) {
