@@ -35,7 +35,7 @@ To give one organization more, fill `included_numbers` and `included_minutes` in
 
 ## Any SIP trunk
 
-Settings, Numbers, **Connect a carrier**, SIP trunk.
+Settings, Numbers, **Connect a carrier**, Another carrier. The addresses and the writing of numbers are under **Advanced settings**.
 
 | Field              | Value                                                                        |
 | ------------------ | ---------------------------------------------------------------------------- |
@@ -57,7 +57,7 @@ Flat-rate French trunks (OVHcloud for instance) do not send calls to an address.
 1. In `.env`, add `register` to `COMPOSE_PROFILES`. If `SIPGW_PASSWORD` is missing or empty, fill it with the result of `openssl rand -hex 32`.
 2. In the firewall, open 5070 udp to your carrier only, and 10300-10500 udp.
 3. `make up`. With Dokploy: change the same two settings and deploy again.
-4. In OpenCall: Settings, Numbers, **Connect a carrier**, SIP trunk. Server, username and password as the carrier gave them, tick **This carrier wants a registration**, and choose how it writes numbers. Start with `00 33 6...` for OVHcloud: its usernames look like `0033...`, but we have not checked.
+4. In OpenCall: Settings, Numbers, **Connect a carrier**, Another carrier. Choose OVHcloud, or **Another one** and tick **This carrier wants a registration** under **Advanced settings**. Server, username and password as the carrier gave them. OVHcloud starts with numbers written `00 33 6...`: its usernames look like `0033...`, but we have not checked. The presets are in `numbers/sip-fields.tsx`.
 5. OpenCall tries at once. A wrong password is refused with the carrier's answer, and nothing is saved.
 6. **Add a number**: one you have at this carrier. Then call it, answer, check that both sides hear each other, and call your mobile.
 

@@ -37,6 +37,8 @@ So two agents who press Answer together are served one after the other. The firs
 4. Everyone busy: the caller waits with music. When someone becomes free, `offerWaitingCalls` rings them.
 5. Nobody online, or time is up: voicemail if enabled, otherwise the call ends as missed.
 
+A test call of the simulator can ring one person whatever the hours (**Ring me anyway**): `TestCalls` remembers who asked for 20 seconds, and `receive` rings that person only, without notice or recording. Nothing of this exists with `SIMULATOR=false`.
+
 ## When things break
 
 | Event                              | What happens                                                                                      |
