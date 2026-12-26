@@ -5,7 +5,7 @@
 
 **The open source business phone system.** Your team answers and makes calls in the browser, on shared numbers, on your own server. You plug in Twilio or any SIP trunk and pay the carrier directly.
 
-![A customer calls: the phone on the right rings and shows who it is](docs/images/ringing.png)
+![A customer calls: the bar shows who they are, why they called last time, and the page to read](docs/images/ringing.png)
 
 > [!IMPORTANT]
 > **Early version.** Everything below works and is tested with real SIP calls against a simulated phone network. It has not carried a call on the public phone network yet. [What is checked, and what is not](docs/progress/STATUS.md).
@@ -22,30 +22,37 @@ make up
 
 Open http://localhost:8080 and create your account. In Settings, connect the **Simulator**, add a number, and press **Test call**: your browser rings.
 
+To look around with data, `make demo` fills an invented company: 6 people and 12 weeks of calls. `make demo-remove` deletes it.
+
 The first start builds everything and takes several minutes.
 
 ## What you get
 
-|                          |                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| **Calls in the browser** | Answer, call, mute, hold with music, keypad, transfer with or without talking first         |
-| **Shared numbers**       | Ring everyone or one by one, opening hours, phone menu, greetings typed as text or uploaded |
-| **Team inbox**           | Voicemails, recordings, notes, tags, person in charge, contacts recognised when they call   |
-| **Supervision**          | Live view, silent listening, analytics by day, hour and person                              |
-| **Organizations**        | Several per person, with owners, admins, supervisors and agents                             |
-| **Carriers**             | Twilio, with numbers bought from the app, or any SIP trunk                                  |
-| **Integrations**         | Signed webhooks and an API                                                                  |
+|                       |                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Calls**             | In the browser: answer, call, mute, hold with music, keypad, transfer with or without talking first. Every action has a key on the keyboard                        |
+| **Shared numbers**    | Ring everyone or one by one, opening hours, phone menu, greetings typed as text or uploaded                                                                        |
+| **Nobody forgotten**  | Missed calls are people to call back: who, how often, since when, and which colleague takes them                                                                   |
+| **Knowledge**         | Your prices, answers and rules as plain Markdown files in folders. The right page opens during the call, and questions that no page answers are listed             |
+| **What was said**     | Transcripts made on your own server, both voices apart. With the model you choose: summary, promises with their date, reason of the call. Each links to its second |
+| **Getting better**    | Private advice after a call, for the salesperson alone. No manager, export or API key can read it. Managers write their own reviews                                |
+| **One weekly report** | Two pages with an answer first: whom did we lose, when, why do people call, who has too much to do. Prints on A4                                                   |
+| **Privacy**           | Recording is off until callers are told. They refuse with one key. Ages, erasure of a person, copy of their data, and a log of who listened                        |
+| **Carriers**          | Twilio, with numbers bought from the app, any SIP trunk, and flat-rate lines that ask for a registration                                                           |
+| **The rest**          | Live view, silent listening, several organizations, four roles, webhooks, API, recordings on disk or on S3                                                         |
 
-In English and French, light and dark. Not there yet: mobile apps, ready-made CRM links, text messages, AI agents. See the [full comparison with Aircall](docs/features/README.md).
+In English and French, light and dark. Everything works without a language model: summaries and advice are optional, and the model can be Anthropic, a service compatible with OpenAI, or Ollama on your machine.
+
+Not there yet: mobile apps, ready-made CRM links, text messages, voice agents. See the [full comparison with Aircall](docs/features/README.md).
 
 <table>
   <tr>
-    <td><img src="docs/images/inbox.png" alt="Inbox with the recording, notes and history of a call"></td>
-    <td><img src="docs/images/analytics.png" alt="Analytics of the last 30 days"></td>
+    <td><img src="docs/images/call.png" alt="One call: both voices drawn, the transcript, the summary, and private advice"></td>
+    <td><img src="docs/images/report.png" alt="The weekly report of a manager"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/settings.png" alt="Settings of a phone number"></td>
-    <td><img src="docs/images/inbox-dark.png" alt="Inbox in dark mode"></td>
+    <td><img src="docs/images/progress.png" alt="Progress, a page that only the salesperson can open"></td>
+    <td><img src="docs/images/calls-dark.png" alt="The list of calls in dark mode"></td>
   </tr>
 </table>
 
@@ -62,11 +69,11 @@ OpenCall does not support emergency calls. Your team needs another phone for the
 TypeScript, NestJS, Next.js, Postgres and Redis. [LiveKit](https://livekit.io) carries the audio: one call is one room. Everything runs in Docker.
 
 ```text
-apps/api        accounts, routing, state of the calls
+apps/api        accounts, routing, state of the calls, reports, analysis
 apps/web        the screens and the phone
 apps/media      hold music, greetings, menus
 packages/       database schema, types shared by the apps
-infra/          gateway, voice for greetings, simulated carrier
+infra/          gateway, voice for greetings, speech to text, registration with carriers, simulated carrier
 tests/e2e/      real calls through the simulated carrier
 docs/           start with the map: docs/README.md
 ```
@@ -81,6 +88,6 @@ Bug reports, translations, carrier reports and code are welcome: [CONTRIBUTING.m
 
 [MIT](LICENSE). Use it, change it, host it, sell it. Keep the copyright notice.
 
-The Docker images also use, as separate programs, [LiveKit](https://github.com/livekit) (Apache-2.0), [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with the voices LJSpeech (public domain) and [SIWIS](https://datashare.ed.ac.uk/handle/10283/2353) (CC BY 4.0), [Asterisk](https://www.asterisk.org) (GPL-2.0, simulator only) and FFmpeg. The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL-1.1).
+The Docker images also use, as separate programs, [LiveKit](https://github.com/livekit) (Apache-2.0), [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with the voices LJSpeech (public domain) and [SIWIS](https://datashare.ed.ac.uk/handle/10283/2353) (CC BY 4.0), [Asterisk](https://www.asterisk.org) (GPL-2.0, simulator only) and FFmpeg. The typefaces are [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [B612](https://github.com/polarsys/b612) (OFL-1.1). Optional parts have their own licenses: see [NOTICE.md](NOTICE.md).
 
 OpenCall is an independent project, not affiliated with Aircall, Twilio or the other companies named here. Their names belong to them.

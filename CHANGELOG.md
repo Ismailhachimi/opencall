@@ -4,7 +4,33 @@ What changes for people who use or host OpenCall. The format follows [Keep a Cha
 
 ## Unreleased
 
-First public version.
+The second version: new interface, conversations turned into text, a knowledge base, a weekly report.
+
+### Read this before updating
+
+- **Old data now gets deleted.** The first version kept everything. Recordings now live 30 days, voicemails 90, calls 365. After the update nothing is deleted for its age during 30 days: choose your periods in Settings, Recording and privacy.
+- **Numbers that recorded calls stop recording** until they have a notice that callers hear, and a written reason if every call is recorded. Set it number by number.
+- The page and the route of analytics are gone: `GET /api/reports/weekly` replaces `GET /api/analytics`.
+- Webhooks: the new event `contact.erased` is added to those you have. It carries `numbers` and no `call`.
+- `.env` has new, optional lines. Compare yours with `.env.example`.
+
+### New
+
+- New interface: a phone bar that never moves, a key for every action, new colours and typefaces, light and dark
+- Missed calls are people to call back, taken by a colleague
+- Transcripts made on your own server, optional, both voices apart
+- With a language model of your choice, optional: summary, promises, reason of the call, mood of the customer, each with the words that prove it. The spending is counted and limited
+- Private advice after a call, and a progress page, for the salesperson alone
+- Reviews of a call, written by a manager and read by the person
+- Knowledge base: Markdown pages in folders, import of files and web pages, search, the page of a number opens during its calls, questions that no page answers
+- Weekly report on two pages, with lists, export and print. Live page redone
+- Recording: told first, by hand, a share, or all calls. Pause, refuse with the star key, people never recorded
+- Privacy: ages, erasure and copy of a person, do not call, hold for a dispute, log of who listened, public page for customers
+- Carriers that ask for a registration, such as flat-rate French trunks
+- Recordings on any S3 storage, or on the included Garage
+- `make demo`: an invented company to look around
+
+## First version, 2026-12-26
 
 - Calls in the browser, shared numbers, opening hours, phone menu, greetings, voicemail, recording, transfers, silent listening
 - Team inbox, contacts, live view, analytics, webhooks and API
