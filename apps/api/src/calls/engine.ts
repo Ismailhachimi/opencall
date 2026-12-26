@@ -167,9 +167,15 @@ export class CallEngine implements OnApplicationBootstrap {
       .returning();
     if (!call) return; // LiveKit told us twice.
     this.webhooks.emit('call.started', call.id);
+    await this.receive(call.id);
+  }
 
-    await this.change(call.id, async (tx, call, fx) => {
-      if (call.status === 'ended') return;
+  /** The first steps of a call that has just arrived. `reconcile` repeats this if the API stopped before the end. */
+  private async receive(callId: string) {
+    await this.change(callId, async (tx, call, fx) => {
+      if (call.status !== 'ringing' || call.mediaPhase || call.queueDeadline) return;
+      const number = await this.numberOf(tx, call);
+      if (!number) return this.end(tx, call, fx);
       await this.event(tx, call, 'started');
       if (!isOpen(number.businessHours, number.timezone)) {
         return this.leaveToVoicemail(tx, call, number, fx, 'out_of_hours');
@@ -375,7 +381,7 @@ export class CallEngine implements OnApplicationBootstrap {
     });
   }
 
-  private async promptFiles(tx: Tx, numberId: string): Promise<Partial<Record<PromptKind, string>>> {
+  private async promptFiles(tx: Tx | Db, numberId: string): Promise<Partial<Record<PromptKind, string>>> {
     const rows = await tx.select().from(prompts).where(eq(prompts.numberId, numberId));
     return Object.fromEntries(rows.map((r) => [r.kind, r.file]));
   }
@@ -624,17 +630,21 @@ export class CallEngine implements OnApplicationBootstrap {
   /** Nobody rings before the end of the notice: a fast answer would cut it. */
   private async playNotice(tx: Tx, call: Call, files: Partial<Record<PromptKind, string>>, fx: Effects) {
     const welcome: MediaStep[] = files.welcome ? [{ type: 'play', file: files.welcome }] : [];
-    const notice = files.notice!;
     await this.playPhase(tx, call, fx, 'notice', [
       ...welcome,
-      { type: 'gather', file: notice, digits: ['*'], timeoutMs: REFUSAL_MS, repeat: 1 },
+      { type: 'gather', file: files.notice!, digits: ['*'], timeoutMs: REFUSAL_MS, repeat: 1 },
     ]);
+    const limit = await this.noticeLimit(tx, call.numberId!);
+    fx.run(() => this.timers.schedule({ type: 'notice-limit', callId: call.id }, limit));
+  }
+
+  /** Longer than this, in milliseconds, and the media worker is down. */
+  private async noticeLimit(tx: Tx | Db, numberId: string): Promise<number> {
     const lengths = await tx
       .select({ ms: prompts.durationMs })
       .from(prompts)
-      .where(inArray(prompts.file, [notice, files.welcome ?? notice]));
-    const limit = lengths.reduce((sum, { ms }) => sum + ms, REFUSAL_MS + 15_000);
-    fx.run(() => this.timers.schedule({ type: 'notice-limit', callId: call.id }, limit));
+      .where(and(eq(prompts.numberId, numberId), inArray(prompts.kind, ['welcome', 'notice'])));
+    return lengths.reduce((sum, { ms }) => sum + ms, REFUSAL_MS + 15_000);
   }
 
   /** `event` is null when the media worker gave no news in time. */
@@ -735,12 +745,12 @@ export class CallEngine implements OnApplicationBootstrap {
       .then(async () => {
         const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
         if (!call) return;
-        if (call.capture === 'refused') return this.recorder.discard(callId);
+        if (call.capture === 'refused') return this.recorder.discard(call);
         const neverRecord = await this.neverRecorded(this.db, call);
         const talking = call.status === 'in_progress' && !!call.agentId;
         const wanted = shouldRecord({ ...call, neverRecord, talking });
-        if (wanted === (await this.recorder.isRecording(callId))) return;
-        if (!wanted) await this.recorder.stop(callId);
+        if (wanted === (await this.recorder.isRecording(call))) return;
+        if (!wanted) await this.recorder.stop(call);
         else if (!onlyStop) await this.recorder.start(call, 'call');
       });
     this.recorderWork.set(callId, work);
@@ -924,7 +934,8 @@ export class CallEngine implements OnApplicationBootstrap {
       if (outcome === 'nobody') await this.leaveToVoicemail(tx, call, number, fx, 'timeout');
       return;
     }
-    if (live.length || call.status !== 'in_progress') return;
+    // The greeting may already be playing: the state changes only at its end.
+    if (live.length || call.mediaPhase || call.status !== 'in_progress') return;
     const transfer = await this.openTransfer(tx, call.id);
     if (transfer?.status === 'pending') return this.cancelTransfer(tx, call, transfer, fx);
     // The agent who transferred blindly did not take the call back either.
@@ -972,6 +983,7 @@ export class CallEngine implements OnApplicationBootstrap {
         continue;
       }
       if (remote) {
+        await this.unstick(call).catch((e) => this.log.error(e));
         // A recorder that missed the order to stop must not go on.
         await this.syncRecorder(call.id, true).catch((e) => this.log.error(e));
         continue;
@@ -994,6 +1006,42 @@ export class CallEngine implements OnApplicationBootstrap {
         await this.inboundArrived(room, caller.identity, caller.attributes);
       }
     }
+  }
+
+  /**
+   * Timers and orders to the media worker leave after the commit: if the API stops in between, they never do, and the
+   * person would wait for nothing. The handlers look at the state again, so this may come late or twice.
+   */
+  private async unstick(call: Call) {
+    const now = new Date();
+    if (call.status === 'ringing' && !call.mediaPhase) {
+      if (!call.queueDeadline) return this.receive(call.id);
+      if (call.queueDeadline < now) return this.onTimer({ type: 'ring', callId: call.id });
+    }
+    if (call.mediaPhase === 'notice' && call.numberId) {
+      const [began] = await this.db
+        .select({ at: callEvents.createdAt })
+        .from(callEvents)
+        .where(and(eq(callEvents.callId, call.id), eq(callEvents.type, 'started')));
+      const limit =
+        (began?.at ?? call.startedAt).getTime() + (await this.noticeLimit(this.db, call.numberId));
+      // The timer goes first, if there is one.
+      if (limit + 2_000 < now.getTime()) await this.onTimer({ type: 'notice-limit', callId: call.id });
+      return;
+    }
+    const [late] = await this.db
+      .select({ id: callRings.id })
+      .from(callRings)
+      .where(
+        and(eq(callRings.callId, call.id), eq(callRings.state, 'ringing'), lte(callRings.expiresAt, now)),
+      )
+      .limit(1);
+    if (late) await this.onTimer({ type: 'ring', callId: call.id });
+  }
+
+  /** Recordings whose end was lost with an event of LiveKit. Runs every 20 seconds. */
+  finishLostRecordings() {
+    return this.recorder.finishLost((done) => this.recordingFinished(done.callId, done.kind, done.ready));
   }
 
   /** Ends outgoing calls that went past the minutes this server pays for. */
@@ -1087,6 +1135,8 @@ export class CallEngine implements OnApplicationBootstrap {
     // Refused while this file was being written.
     if (kind === 'call' && call.capture === 'refused') return this.syncRecorder(callId);
     if (kind === 'call' && !ready) await this.recorder.forgetEmpty(callId);
+    // The recorder ended by itself, or resuming found the old file still open: the conversation goes on in another.
+    if (kind === 'call' && ready) await this.syncRecorder(callId).catch((e) => this.log.error(e));
     if (kind === 'voicemail') {
       if (ready) this.webhooks.emit('voicemail.received', callId);
       else if (call.outcome === 'voicemail') {

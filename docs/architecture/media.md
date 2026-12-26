@@ -31,6 +31,8 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 - The rules (`apps/api/src/calls/recorder.ts`) follow kinds of participants, not people: after a transfer, the second agent is on the right too.
 - Nothing is recorded on hold, nor while two agents talk before a transfer: the file ends, and another one starts afterwards. A pause does the same, so a call can have several recordings. When and whether: [privacy.md](privacy.md).
 - Recording starts 0.7 to 0.9 seconds after the answer, a resume or the end of a hold. The very first word may be missing. `started_at` places the events of the call on the file.
+- A file is finished when LiveKit says so (`egress_ended`). It repeats this while we have not answered after 10 seconds, so `finish` works once per file. It gives up after about 15 seconds if the API is down, so `finishLost` asks about the files we never heard of again. What LiveKit has forgotten is marked failed.
+- If the answer to an order to record is lost, the name of the file tells which recorder it is. Pausing and refusing look for it too.
 - Voicemail is recorded from the greeting on, then the greeting is cut out.
 - `peaks` is the loudness of both sides, four values a second, in decibels: 0 is silence, 100 the loudest possible.
 - One recording uses about 0.06 core and 25 MB. Egress believes it needs a full core and refuses calls beyond that, so `compose.yaml` tells it 0.1. Without this setting, 6 of 20 simultaneous recordings were refused on an 18-core machine.

@@ -204,6 +204,22 @@ test('pausing leaves no trace of what is said, and a hold pauses by itself', asy
     .toBe('0');
 });
 
+test('a pause also stops a recorder whose name was lost', async ({ world }) => {
+  await world.addNumber(EVERY_CALL);
+  const id = await world.call();
+  await world.recorder(id, 'start');
+  await wait(3000);
+  // As if the API had stopped just after its order, before the answer.
+  sql(`update recordings set egress_id = null where call_id = '${id}'`);
+  await world.recorder(id, 'pause');
+  await wait(4000);
+  expect(sql(`select status from recordings where call_id = '${id}'`)).toBe('ready');
+  await hangUp(world, id);
+  const call = await world.lastCall();
+  expect(call.recordings).toHaveLength(1);
+  expect(call.recordings[0]!.durationMs).toBeLessThan(4500);
+});
+
 test('both voices, on both sides of a pause, then a refusal after the end', async ({ world }) => {
   test.setTimeout(120_000);
   await world.addNumber(EVERY_CALL);
@@ -315,6 +331,26 @@ test('recording needs a decision, a reason, and callers who are told', async ({ 
   expect(await notice(), 'follows the settings').toContain('transcrit par un logiciel');
   const mine = { text: 'This call may be recorded.', voice: 'en' };
   expect((await ada.api.put(`${number}/prompts/notice/text`, { data: mine })).status()).toBe(400);
+});
+
+test('after an update, the periods wait for a date or for the owner', async ({ world }) => {
+  await world.addNumber();
+  const { api } = world.owner;
+  await ok(api.get('/api/privacy'));
+  sql(`update privacy_settings p set expire_from = now() + interval '20 days' from numbers n
+    where n.workspace_id = p.workspace_id and n.id = '${world.number.id}'`);
+  const page = await world.sit(world.owner, '/settings/privacy');
+  await expect(
+    page.getByText(/These periods apply from .*: what is older will then be deleted/),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Save these periods' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Apply these periods now?' });
+  await expect(dialog.getByText(': 30 days.')).toBeVisible();
+  expect((await ok(api.get('/api/privacy'))).expireFrom, 'asked twice').not.toBeNull();
+  await dialog.getByRole('button', { name: 'Apply and delete' }).click();
+  await expect.poll(async () => (await ok(api.get('/api/privacy'))).expireFrom).toBeNull();
+  await expect(page.getByText('These periods apply from')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Save these periods' })).toBeDisabled();
 });
 
 test('listening leaves a trace, once', async ({ world }) => {

@@ -13,7 +13,7 @@ import {
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { MEDIA_IDENTITY } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, isNull, lt, ne, or } from 'drizzle-orm';
 import { type EgressInfo, EgressStatus, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
 import { DB } from '../common/infra.module.js';
 import { LiveKit } from '../common/livekit.js';
@@ -24,14 +24,26 @@ import { Eraser } from '../privacy/eraser.js';
 
 const { calls, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
+interface Finished {
+  callId: string;
+  kind: 'call' | 'voicemail';
+  ready: boolean;
+}
 /** Shorter than this, a voicemail is somebody hanging up after the beep. */
 export const MIN_VOICEMAIL_MS = 1500;
+/** LiveKit repeats an event for about 15 seconds. After that, we go and ask. */
+const LOST_MS = 30_000;
+const { EGRESS_STARTING, EGRESS_ACTIVE, EGRESS_ENDING, EGRESS_COMPLETE, EGRESS_LIMIT_REACHED } = EgressStatus;
+const isOver = ({ status }: EgressInfo) => ![EGRESS_STARTING, EGRESS_ACTIVE, EGRESS_ENDING].includes(status);
+const codeOf = (error: unknown) => (error as { code?: string }).code ?? '';
 
 @Injectable()
 export class Recorder {
   private readonly log = new Logger(Recorder.name);
   /** They stay `recording` in the database until LiveKit has closed the file. */
   private readonly stopped = new Set<string>();
+  /** LiveKit repeats an event that we take more than 10 seconds to answer, and a long file takes longer. */
+  private readonly finishing = new Map<string, Promise<Finished | null>>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -61,29 +73,51 @@ export class Recorder {
   }
 
   /** Files of the conversation still being written, except those we already asked to end. */
-  private async open(callId: string) {
+  private async open(call: { id: string; room: string }) {
+    // Without an id, the answer to our order was lost: the recorder may be running all the same.
+    const unanswered = isNull(recordings.egressId);
     const rows = await this.db
       .select()
       .from(recordings)
       .where(
-        and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), eq(recordings.status, 'recording')),
+        and(
+          eq(recordings.callId, call.id),
+          eq(recordings.kind, 'call'),
+          or(eq(recordings.status, 'recording'), and(eq(recordings.status, 'failed'), unanswered)),
+        ),
       );
+    const unknown = rows.filter((r) => !r.egressId);
+    if (unknown.length) {
+      const running = await this.livekit.egress.listEgress({ roomName: call.room, active: true });
+      for (const row of unknown) await this.recognize(row, running);
+    }
     return rows.filter((r) => r.egressId && !this.stopped.has(r.egressId));
   }
 
-  async isRecording(callId: string): Promise<boolean> {
-    return (await this.open(callId)).length > 0;
+  /** Finds which recorder writes this file, and remembers it: its end is then handled as usual. */
+  private async recognize(row: Recording, list: EgressInfo[]): Promise<EgressInfo | undefined> {
+    // The name holds random characters, and stands somewhere in the order whatever its form.
+    const info = list.find((i) => i.toJsonString().includes(row.file));
+    if (info) {
+      row.egressId = info.egressId;
+      const values = { egressId: info.egressId, status: 'recording' as const };
+      await this.db.update(recordings).set(values).where(eq(recordings.id, row.id));
+    }
+    return info;
+  }
+
+  async isRecording(call: { id: string; room: string }): Promise<boolean> {
+    return (await this.open(call)).length > 0;
   }
 
   /** Ends the current file of the conversation. The recorder cannot pause: going on means calling `start` again. */
-  async stop(callId: string) {
-    for (const { egressId } of await this.open(callId)) {
+  async stop(call: { id: string; room: string }) {
+    for (const { egressId } of await this.open(call)) {
       try {
         await this.livekit.egress.stopEgress(egressId!);
       } catch (error) {
         // Already over: the room closed, or somebody else stopped it.
-        if (!['failed_precondition', 'not_found'].includes((error as { code?: string }).code ?? ''))
-          throw error;
+        if (!['failed_precondition', 'not_found'].includes(codeOf(error))) throw error;
       }
       this.stopped.add(egressId!);
       setTimeout(() => this.stopped.delete(egressId!), 10 * 60_000).unref();
@@ -94,13 +128,13 @@ export class Recorder {
    * Somebody refused: ends the recording and deletes the conversation. A file being written cannot be deleted yet,
    * so this is called again when it is finished. Voicemails stay: the person chose to leave them.
    */
-  async discard(callId: string) {
-    await this.stop(callId);
+  async discard(call: { id: string; room: string }) {
+    await this.stop(call);
     const done = await this.db
       .select()
       .from(recordings)
       .where(
-        and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), ne(recordings.status, 'recording')),
+        and(eq(recordings.callId, call.id), eq(recordings.kind, 'call'), ne(recordings.status, 'recording')),
       );
     if ((await this.eraser.recordings(done)) < done.length)
       throw new Error('A recording could not be deleted');
@@ -109,11 +143,10 @@ export class Recorder {
   /** Stopped before it began, for instance paused at once. That is what was asked, not a failure to show. */
   async forgetEmpty(callId: string) {
     const failed = await this.db
-      .select({ id: recordings.id, egressId: recordings.egressId })
+      .select()
       .from(recordings)
       .where(and(eq(recordings.callId, callId), eq(recordings.status, 'failed')));
-    const empty = failed.filter((r) => r.egressId && this.stopped.has(r.egressId)).map((r) => r.id);
-    if (empty.length) await this.db.delete(recordings).where(inArray(recordings.id, empty));
+    await this.eraser.recordings(failed.filter((r) => r.egressId && this.stopped.has(r.egressId)));
   }
 
   /**
@@ -151,15 +184,78 @@ export class Recorder {
       .where(and(eq(recordings.callId, callId), eq(recordings.kind, 'voicemail')));
   }
 
-  /** LiveKit finished a file. Returns the call it belongs to, or null if we do not know it. */
-  async finish(
-    info: EgressInfo,
-  ): Promise<{ callId: string; kind: 'call' | 'voicemail'; ready: boolean } | null> {
+  /**
+   * LiveKit finished a file. Returns the call it belongs to, or null if there is nothing more to do: we do not know
+   * it, or it was done before.
+   */
+  async finish(info: EgressInfo): Promise<Finished | null> {
+    const running = this.finishing.get(info.egressId);
+    if (running) {
+      await running;
+      return null;
+    }
+    const work = this.close(info).finally(() => this.finishing.delete(info.egressId));
+    this.finishing.set(info.egressId, work);
+    return work;
+  }
+
+  /**
+   * Files whose end we never heard of, for instance because the API was down: asks LiveKit about them. Every
+   * workspace on purpose, like the events themselves.
+   */
+  async finishLost(tell: (done: Finished) => Promise<void>) {
+    const rows = await this.db
+      .select({ recording: recordings, room: calls.room })
+      .from(recordings)
+      .innerJoin(calls, eq(calls.id, recordings.callId))
+      .where(
+        and(eq(recordings.status, 'recording'), lt(recordings.createdAt, new Date(Date.now() - LOST_MS))),
+      );
+    if (!rows.length) return;
+    // Nearly all of them are calls in progress. One question for all these.
+    const running = await this.livekit.egress.listEgress({ active: true });
+    const known = new Set([...running.map((i) => i.egressId), ...this.finishing.keys()]);
+    for (const { recording, room } of rows) {
+      if (recording.egressId && known.has(recording.egressId)) continue;
+      try {
+        const info = await this.ask(recording, room);
+        if (info && !isOver(info)) continue;
+        const done = info ? await this.finish(info) : await this.giveUp(recording);
+        if (done) await tell(done);
+      } catch (error) {
+        this.log.error(`Recording ${recording.id} is still not finished: ${error}`);
+      }
+    }
+  }
+
+  private async ask(row: Recording, room: string): Promise<EgressInfo | undefined> {
+    if (!row.egressId) return this.recognize(row, await this.livekit.egress.listEgress({ roomName: room }));
+    try {
+      return (await this.livekit.egress.listEgress({ egressId: row.egressId }))[0];
+    } catch (error) {
+      if (codeOf(error) !== 'not_found') throw error;
+    }
+  }
+
+  /** LiveKit has forgotten it. If there is a file, it goes at its age with the row. */
+  private async giveUp({ id, callId, kind }: Recording): Promise<Finished | null> {
+    const changed = await this.db
+      .update(recordings)
+      .set({ status: 'failed' })
+      .where(and(eq(recordings.id, id), eq(recordings.status, 'recording')))
+      .returning({ id: recordings.id });
+    if (!changed.length) return null;
+    this.log.warn(`LiveKit knows nothing about recording ${id} of call ${callId}`);
+    return { callId, kind, ready: false };
+  }
+
+  private async close(info: EgressInfo): Promise<Finished | null> {
     const [row] = await this.db.select().from(recordings).where(eq(recordings.egressId, info.egressId));
     if (row?.status !== 'recording') return null;
     const file = info.fileResults[0];
-    const done = [EgressStatus.EGRESS_COMPLETE, EgressStatus.EGRESS_LIMIT_REACHED].includes(info.status);
-    let status: 'ready' | 'failed' = done && file && (await this.sizeOf(row.file)) ? 'ready' : 'failed';
+    const done = [EGRESS_COMPLETE, EGRESS_LIMIT_REACHED].includes(info.status);
+    const size = await this.sizeOf(row.file);
+    let status: 'ready' | 'failed' = done && file && size ? 'ready' : 'failed';
     let durationMs = file ? Number(file.duration / 1_000_000n) : 0;
     let startedMs = file ? Number(file.startedAt / 1_000_000n) : 0;
 
@@ -168,7 +264,8 @@ export class Recorder {
       if (durationMs - skip < MIN_VOICEMAIL_MS) status = 'failed';
       else {
         try {
-          await this.storage.trimStart(row.file, skip);
+          // Smaller than what LiveKit wrote: already cut, just before the API stopped.
+          if (size >= Number(file!.size)) await this.storage.trimStart(row.file, skip);
           durationMs -= skip;
           startedMs += skip;
         } catch (error) {
@@ -191,8 +288,12 @@ export class Recorder {
       peaks: status === 'ready' ? await this.peaksOf(row) : null,
     });
     if (!known) {
-      // Erased while we were busy with it.
-      await this.storage.remove(row.file);
+      // Erased while we were busy with it, or finished by somebody else: then the file is good.
+      const [other] = await this.db
+        .select({ id: recordings.id })
+        .from(recordings)
+        .where(eq(recordings.id, row.id));
+      if (!other) await this.storage.remove(row.file);
       return null;
     }
     await this.transcribe(row.callId);
