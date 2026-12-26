@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.wav binary
+pnpm-lock.yaml linguist-generated
+compose.dokploy.yaml linguist-generated
+packages/db/migrations/meta/** linguist-generated

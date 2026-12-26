@@ -1,0 +1,8 @@
+# Added in production, through COMPOSE_FILE in .env. Opens the ports the telephone network needs.
+# Restrict them to your carrier in the firewall: docs/runbooks/carriers.md
+services:
+  sip:
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "10000-10200:10000-10200/udp"

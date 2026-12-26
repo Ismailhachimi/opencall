@@ -1,0 +1,31 @@
+{
+  "name": "opencall",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Open source business phone system: shared numbers, browser softphone, routing, voicemail, recording",
+  "license": "MIT",
+  "homepage": "https://github.com/Ismailhachimi/opencall",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ismailhachimi/opencall.git"
+  },
+  "bugs": "https://github.com/Ismailhachimi/opencall/issues",
+  "packageManager": "pnpm@11.6.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "db:generate": "pnpm --filter @opencall/db generate",
+    "e2e": "pnpm --filter @opencall/e2e e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "turbo": "2.11.17",
+    "typescript": "7.1.2"
+  }
+}

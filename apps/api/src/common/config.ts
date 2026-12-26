@@ -1,0 +1,93 @@
+import { z } from 'zod';
+
+const flagOn = z
+  .enum(['true', 'false'])
+  .default('true')
+  .transform((v) => v === 'true');
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((v) => v === 'true');
+
+const list = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((v) => v.split(/[\s,]+/).filter(Boolean));
+
+const env = z.object({
+  APP_URL: z.url(),
+  DATABASE_URL: z.string(),
+  REDIS_URL: z.string(),
+  /** Signs sessions and encrypts carrier credentials. Losing it means reconnecting carriers. */
+  APP_SECRET: z.string().min(32),
+  LIVEKIT_URL: z.string(),
+  LIVEKIT_API_KEY: z.string(),
+  LIVEKIT_API_SECRET: z.string().min(32),
+  /** Address given to browsers. Defaults to APP_URL, where Caddy forwards /rtc to LiveKit. */
+  LIVEKIT_PUBLIC_URL: z.string().optional(),
+  /** host[:port] that carriers use to reach our SIP bridge. */
+  SIP_PUBLIC_HOST: z.string().default('localhost:5060'),
+  TTS_URL: z.string().default('http://tts:5000'),
+  STORAGE_DIR: z.string().default('/storage'),
+  /** After the first account, new people need an invitation unless this is true. */
+  OPEN_SIGNUP: flag,
+  /** Slows down password guessing. Only the end-to-end tests turn it off. */
+  AUTH_RATE_LIMIT: flagOn,
+  SIMULATOR: flag,
+  SIMULATOR_ARI_URL: z.string().default('http://carrier-sim:8088/ari'),
+  TWILIO_API_URL: z.string().default('https://api.twilio.com'),
+  TWILIO_TRUNKING_URL: z.string().default('https://trunking.twilio.com'),
+  TWILIO_NUMBERS_URL: z.string().default('https://numbers.twilio.com'),
+  TWILIO_PRICING_URL: z.string().default('https://pricing.twilio.com'),
+  /**
+   * The server's own Twilio account. With it, organizations get a number without having a carrier: each one gets a
+   * subaccount, and this account pays. The limits below bound what it can cost.
+   */
+  MANAGED_TWILIO_ACCOUNT_SID: z.string().optional(),
+  MANAGED_TWILIO_AUTH_TOKEN: z.string().optional(),
+  /** Included per organization, unless `workspaces.included_*` says otherwise. */
+  MANAGED_NUMBERS: z.coerce.number().int().min(0).default(1),
+  /** Outgoing minutes per organization and per month. */
+  MANAGED_MINUTES: z.coerce.number().int().min(0).default(100),
+  /** Where these numbers may be bought, and where they may call. */
+  MANAGED_COUNTRIES: list('FR').transform((codes) => codes.map((c) => c.toUpperCase())),
+  /** Organizations that may use this account, all together. */
+  MANAGED_MAX_WORKSPACES: z.coerce.number().int().min(0).default(10),
+  /** smtp://user:password@host:587 or smtps://... Without it, no email is sent. */
+  SMTP_URL: z.string().optional(),
+  EMAIL_FROM: z.string().default('OpenCall <opencall@localhost>'),
+  /** Proxies in front of our gateway (CIDR), so that rate limits see the real visitor. */
+  TRUSTED_PROXIES: list(''),
+  WEBHOOKS_ALLOW_PRIVATE: flag,
+  PORT: z.coerce.number().default(4000),
+});
+
+export type Config = z.infer<typeof env> & {
+  LIVEKIT_PUBLIC_URL: string;
+  /** Null when this server does not provide numbers itself. */
+  managedAccount: { accountSid: string; authToken: string } | null;
+};
+export const CONFIG = Symbol('CONFIG');
+
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+  // Compose passes unset variables as empty strings.
+  const present = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ''));
+  const parsed = env.safeParse(present);
+  if (!parsed.success) throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
+  const c = parsed.data;
+  const { MANAGED_TWILIO_ACCOUNT_SID: accountSid, MANAGED_TWILIO_AUTH_TOKEN: authToken } = c;
+  if (!accountSid !== !authToken) {
+    throw new Error('Set both MANAGED_TWILIO_ACCOUNT_SID and MANAGED_TWILIO_AUTH_TOKEN, or neither');
+  }
+  const managedAccount = accountSid && authToken ? { accountSid, authToken } : null;
+  if (managedAccount && c.OPEN_SIGNUP && !c.SMTP_URL) {
+    // Anybody could then create accounts without end and spend your money.
+    throw new Error('OPEN_SIGNUP with a managed Twilio account needs SMTP_URL, to check email addresses');
+  }
+  return {
+    ...c,
+    managedAccount,
+    LIVEKIT_PUBLIC_URL: c.LIVEKIT_PUBLIC_URL ?? c.APP_URL.replace(/^http/, 'ws'),
+  };
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@opencall/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@opencall/contracts": "workspace:*",
+    "@opencall/tsconfig": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24",
+    "typescript": "7.1.2"
+  }
+}

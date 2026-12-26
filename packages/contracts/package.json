@@ -1,0 +1,27 @@
+{
+  "name": "@opencall/contracts",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "libphonenumber-js": "1.13.19",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@opencall/tsconfig": "workspace:*",
+    "@types/node": "^24",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

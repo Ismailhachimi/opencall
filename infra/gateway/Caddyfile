@@ -1,0 +1,30 @@
+{
+	servers {
+		# Another proxy may stand in front (Dokploy's Traefik): then the visitor's address is the one it gives.
+		# 127.0.0.1 is only there because the list cannot be empty.
+		trusted_proxies static 127.0.0.1/32 {$TRUSTED_PROXIES}
+		trusted_proxies_strict
+	}
+}
+
+# Names start with opencall- because on a shared Docker network another project may also have an `api` or a `web`.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+		-Server
+	}
+	handle /api/* {
+		reverse_proxy opencall-api:4000
+	}
+	# Signalling only: audio goes straight to LiveKit over UDP.
+	handle /rtc* {
+		reverse_proxy opencall-livekit:7880
+	}
+	handle {
+		reverse_proxy opencall-web:3000
+	}
+}

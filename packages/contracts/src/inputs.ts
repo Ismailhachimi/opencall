@@ -1,0 +1,148 @@
+import { z } from 'zod';
+import { AVAILABILITIES, NUMBER_TYPES, ROLES, WEBHOOK_EVENTS } from './domain.js';
+
+const name = z.string().trim().min(1).max(80);
+const id = z.uuid();
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/);
+const range = z.tuple([time, time]).refine(([a, b]) => a < b, 'The end must be after the start');
+const timezone = z.string().refine((tz) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Unknown timezone');
+
+export const createWorkspaceInput = z.object({
+  name,
+  country: z.string().length(2).toUpperCase().default('FR'),
+  timezone: timezone.default('Europe/Paris'),
+});
+export const updateWorkspaceInput = createWorkspaceInput.partial();
+export const availabilityInput = z.object({ availability: z.enum(AVAILABILITIES) });
+export const inviteInput = z.object({ email: z.email().toLowerCase(), role: z.enum(ROLES) });
+export const updateMemberInput = z.object({ role: z.enum(ROLES) });
+export const switchWorkspaceInput = z.object({ workspaceId: id });
+/** The name typed again, so that nobody deletes an organization by accident. */
+export const deleteWorkspaceInput = z.object({ name: z.string() });
+export const teamInput = z.object({ name, memberIds: z.array(id).max(500) });
+
+export const connectTwilioInput = z.object({
+  kind: z.literal('twilio'),
+  label: name.default('Twilio'),
+  accountSid: z.string().regex(/^AC[0-9a-f]{32}$/i, 'Starts with AC, 34 characters'),
+  authToken: z.string().min(16).max(128),
+});
+export const connectSipInput = z.object({
+  kind: z.literal('sip'),
+  label: name,
+  host: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9.-]+(:\d{2,5})?$/i, 'host or host:port'),
+  transport: z.enum(['auto', 'udp', 'tcp', 'tls']).default('auto'),
+  username: z.string().max(120).default(''),
+  password: z.string().max(200).default(''),
+  /** Only these addresses may send us calls. Empty means any address. */
+  allowedAddresses: z
+    .array(z.string().regex(/^[0-9a-f.:]+(\/\d{1,3})?$/i))
+    .max(50)
+    .default([]),
+});
+export const connectSimulatorInput = z.object({ kind: z.literal('simulator') });
+export const connectInput = z.discriminatedUnion('kind', [
+  connectTwilioInput,
+  connectSipInput,
+  connectSimulatorInput,
+]);
+export type ConnectInput = z.infer<typeof connectInput>;
+
+export const addNumberInput = z.object({ connectionId: id, e164: z.string().max(40), label: name });
+export const searchNumbersInput = z.object({
+  /** One of your own Twilio accounts. Absent: numbers provided by this server. */
+  connectionId: id.optional(),
+  country: z.string().length(2).toUpperCase(),
+  type: z.enum(NUMBER_TYPES).default('local'),
+  /** Digits the number must contain. */
+  contains: z
+    .string()
+    .regex(/^\d{2,10}$/)
+    .optional(),
+});
+export type SearchNumbersInput = z.infer<typeof searchNumbersInput>;
+export const buyNumberInput = searchNumbersInput.omit({ contains: true }).extend({
+  e164: z.string().regex(/^\+\d{6,15}$/),
+  label: name,
+  /** The monthly price on screen when the person agreed. The server refuses if it changed. */
+  price: z.string().max(12).nullable(),
+});
+export type BuyNumberInput = z.infer<typeof buyNumberInput>;
+export const removeNumberInput = z.object({ release: z.stringbool().default(false) });
+export const menuOption = z.object({ digit: z.string().regex(/^[0-9]$/), label: name, teamId: id });
+export const updateNumberInput = z
+  .object({
+    label: name,
+    ringStrategy: z.enum(['all', 'longest_idle']),
+    ringTimeoutSec: z.number().int().min(10).max(120),
+    timezone,
+    businessHours: z
+      .partialRecord(z.enum(['1', '2', '3', '4', '5', '6', '7']), z.array(range).max(4))
+      .nullable(),
+    voicemailEnabled: z.boolean(),
+    recordCalls: z.boolean(),
+    menu: z.array(menuOption).max(10).nullable(),
+    memberIds: z.array(id).max(500),
+    teamIds: z.array(id).max(100),
+  })
+  .partial();
+export type UpdateNumberInput = z.infer<typeof updateNumberInput>;
+export const promptTextInput = z.object({
+  text: z.string().trim().min(2).max(600),
+  voice: z.enum(['fr', 'en']),
+});
+
+export const contactInput = z.object({
+  firstName: z.string().trim().max(80).default(''),
+  lastName: z.string().trim().max(80).default(''),
+  company: z.string().trim().max(120).default(''),
+  email: z.union([z.email(), z.literal('')]).default(''),
+  phones: z.array(z.string().max(40)).min(1).max(10),
+  notes: z.string().max(4000).default(''),
+});
+export type ContactInput = z.input<typeof contactInput>;
+
+export const dialInput = z.object({ numberId: id, to: z.string().max(40) });
+export const holdInput = z.object({ hold: z.boolean() });
+export const transferInput = z.object({ memberId: id, mode: z.enum(['warm', 'blind']) });
+export const updateCallInput = z
+  .object({ archived: z.boolean(), assigneeId: id.nullable(), tagIds: z.array(id).max(20) })
+  .partial();
+export const noteInput = z.object({ body: z.string().trim().min(1).max(4000) });
+export const tagInput = z.object({ name, color: z.string().regex(/^#[0-9a-f]{6}$/i) });
+export const listCallsInput = z.object({
+  view: z.enum(['todo', 'all', 'missed', 'voicemail', 'archived']).default('todo'),
+  mine: z.stringbool().default(false),
+  search: z.string().trim().max(80).optional(),
+  numberId: id.optional(),
+  contactId: id.optional(),
+  before: id.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+});
+
+export const webhookInput = z.object({
+  url: z.url({ protocol: /^https?$/ }),
+  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1),
+});
+export const apiKeyInput = z.object({ name });
+export const simulateCallInput = z.object({
+  numberId: id,
+  from: z
+    .string()
+    .regex(/^\+\d{6,15}$/)
+    .default('+33612345678'),
+  scenario: z
+    .string()
+    .regex(/^(talk|press\d)$/)
+    .default('talk'),
+});

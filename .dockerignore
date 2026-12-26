@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+.git
+.env
+docs
+**/test-results
+**/*.tsbuildinfo
+.env.*
+private
+.github

@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+/*
+ * Art direction: the phone directory. Yellow cover, ink on white paper, columns, dot leaders.
+ * One typeface, Archivo: wide for titles, condensed for numbers. See docs/features/design-system.md
+ */
+:root {
+  color-scheme: light;
+  --cover: #ffd500;
+  --cover-deep: #f2c500;
+  --on-cover: #14130f;
+  --paper: #ffffff;
+  --sheet: #f6f6f3;
+  --ink: #14130f;
+  --soft: #65645c;
+  --rule: #e0dfd8;
+  --field: #8b8a81;
+  --live: #0a7540;
+  --live-tint: #e3f3ea;
+  --stop: #c22f1c;
+  --stop-tint: #fbe9e6;
+  --wait: #8a5a00;
+  --wait-tint: #fdf1cf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #1b1a17;
+    --sheet: #131210;
+    --ink: #f4f2ea;
+    --soft: #a8a69b;
+    --rule: #35332d;
+    --field: #7a786e;
+    --live: #4cc587;
+    --live-tint: #17301f;
+    --stop: #ff8671;
+    --stop-tint: #3a1b15;
+    --wait: #f0bd4b;
+    --wait-tint: #35290f;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-cover: var(--cover);
+  --color-cover-deep: var(--cover-deep);
+  --color-on-cover: var(--on-cover);
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-rule: var(--rule);
+  --color-field: var(--field);
+  --color-live: var(--live);
+  --color-live-tint: var(--live-tint);
+  --color-stop: var(--stop);
+  --color-stop-tint: var(--stop-tint);
+  --color-wait: var(--wait);
+  --color-wait-tint: var(--wait-tint);
+  /* The handset is black in both themes. */
+  --color-set: #14130f;
+  --color-set-2: #26241e;
+  --color-set-3: #3a372e;
+  --color-on-set: #f7f5ec;
+  --color-on-set-soft: #aeab9e;
+  --color-go: #12a15a;
+  --color-end: #dc3a25;
+  --color-white: #ffffff;
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  html {
+    background: var(--sheet);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2 {
+    font-stretch: 118%;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  button,
+  [role="button"],
+  summary,
+  select,
+  label:has(input[type="checkbox"], input[type="radio"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .handset :focus-visible {
+    outline-color: var(--cover);
+  }
+  ::selection {
+    background: var(--cover);
+    color: var(--on-cover);
+  }
+  dialog {
+    margin: auto;
+  }
+  dialog::backdrop {
+    background: rgb(20 19 15 / 0.55);
+  }
+}
+
+/* Phone numbers and figures: narrow, aligned in columns, like a directory listing. */
+@utility num {
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums;
+}
+@utility wide {
+  font-stretch: 118%;
+}
+/* Dupont Marie ........ 06 12 34 56 78 */
+@utility leader {
+  flex: 1;
+  min-width: 1.5rem;
+  height: 0.9em;
+  align-self: baseline;
+  background: radial-gradient(circle, var(--field) 0.7px, transparent 1px) left bottom / 6px 3px repeat-x;
+  opacity: 0.7;
+}
+
+@keyframes ringing {
+  0%,
+  45%,
+  100% {
+    transform: rotate(0);
+  }
+  5%,
+  15%,
+  25%,
+  35% {
+    transform: rotate(-11deg);
+  }
+  10%,
+  20%,
+  30%,
+  40% {
+    transform: rotate(11deg);
+  }
+}
+@utility animate-ring {
+  animation: ringing 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

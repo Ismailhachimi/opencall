@@ -1,0 +1,31 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/.next",
+      "!**/node_modules",
+      "!packages/db/migrations",
+      "!**/next-env.d.ts",
+      "!**/.turbo",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!private"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
+  "javascript": {
+    "formatter": { "quoteStyle": "single" },
+    "parser": { "unsafeParameterDecoratorsEnabled": true }
+  },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "style": { "useImportType": "off", "noNonNullAssertion": "off" },
+      "suspicious": { "noExplicitAny": "warn", "noArrayIndexKey": "off" },
+      "complexity": { "noImportantStyles": "off" },
+      "a11y": { "useSemanticElements": "off", "useAriaPropsForRole": "off" }
+    }
+  }
+}

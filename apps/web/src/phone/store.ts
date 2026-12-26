@@ -1,0 +1,210 @@
+'use client';
+import type { JoinView, LiveState, TransferMode } from '@opencall/contracts';
+import { createLocalAudioTrack, type LocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client';
+import { create } from 'zustand';
+import { ApiError, api, post } from '@/lib/api';
+
+type Audio = 'off' | 'connecting' | 'on' | 'reconnecting';
+export type MicError = 'denied' | 'missing' | 'other';
+
+interface PhoneState {
+  /** False until the server has told us our state, or while the connection is lost. */
+  online: boolean;
+  live: LiveState;
+  /** The call whose audio is in this tab. */
+  audioCallId: string | null;
+  audio: Audio;
+  muted: boolean;
+  micError: MicError | null;
+  /** An action is on its way: buttons wait. */
+  busy: boolean;
+  listening: string | null;
+}
+
+const EMPTY: LiveState = { current: null, ringing: [] };
+export const usePhone = create<PhoneState>(() => ({
+  online: false,
+  live: EMPTY,
+  audioCallId: null,
+  audio: 'off',
+  muted: false,
+  micError: null,
+  busy: false,
+  listening: null,
+}));
+const set = usePhone.setState;
+const get = usePhone.getState;
+
+let room: Room | null = null;
+let mic: LocalAudioTrack | null = null;
+const TAB_CALL = 'opencall:call';
+
+// ---------------------------------------------------------------- Audio
+
+async function openMic(): Promise<LocalAudioTrack> {
+  set({ micError: null });
+  try {
+    return await createLocalAudioTrack({
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    });
+  } catch (error) {
+    const name = (error as DOMException).name;
+    set({ micError: name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing' : 'other' });
+    throw new MicFailure();
+  }
+}
+/** Already explained on the handset: no need for a message on top. */
+export class MicFailure extends Error {}
+
+function newRoom(): Room {
+  const r = new Room({ disconnectOnPageLeave: true });
+  r.on(RoomEvent.TrackSubscribed, (track) => {
+    if (track.kind === Track.Kind.Audio) document.body.append(track.attach());
+  });
+  r.on(RoomEvent.TrackUnsubscribed, (track) => {
+    for (const element of track.detach()) element.remove();
+  });
+  r.on(RoomEvent.Reconnecting, () => set({ audio: 'reconnecting' }));
+  r.on(RoomEvent.Reconnected, () => set({ audio: 'on' }));
+  r.on(RoomEvent.Disconnected, () => {
+    if (room === r) leave();
+  });
+  return r;
+}
+
+/** Enters the room of a call. On hold, the microphone stays muted until the server has isolated the caller. */
+async function enter(join: JoinView, track: LocalAudioTrack, isolated: boolean) {
+  leave();
+  const r = newRoom();
+  room = r;
+  mic = track;
+  sessionStorage.setItem(TAB_CALL, join.callId);
+  set({ audioCallId: join.callId, audio: 'connecting', muted: false });
+  try {
+    await r.connect(join.url, join.token);
+    if (isolated) await track.mute();
+    await r.localParticipant.publishTrack(track, { source: Track.Source.Microphone });
+    if (isolated) {
+      await post(`/calls/${join.callId}/sync`);
+      await track.unmute();
+    }
+    if (room === r) set({ audio: 'on' });
+  } catch (error) {
+    if (room === r) leave();
+    throw error;
+  }
+}
+
+function leave() {
+  const old = room;
+  room = null;
+  mic?.stop();
+  mic = null;
+  for (const p of old?.remoteParticipants.values() ?? []) {
+    for (const publication of p.trackPublications.values()) {
+      for (const element of publication.track?.detach() ?? []) element.remove();
+    }
+  }
+  void old?.disconnect();
+  set({ audioCallId: null, audio: 'off', muted: false, listening: null });
+}
+
+// ---------------------------------------------------------------- State pushed by the server
+
+export function receiveLive(live: LiveState) {
+  set({ live, online: true });
+  const { audioCallId, listening, busy } = get();
+  if (audioCallId && !listening && live.current?.id !== audioCallId && !busy) {
+    sessionStorage.removeItem(TAB_CALL);
+    leave();
+  }
+  // This tab had the call before a reload: take it back.
+  const mine = live.current && sessionStorage.getItem(TAB_CALL) === live.current.id;
+  if (mine && !audioCallId && !busy) void takeOver().catch(() => undefined);
+}
+export const setOffline = () => set({ online: false });
+
+// ---------------------------------------------------------------- Actions
+
+async function act<R>(action: () => Promise<R>): Promise<R> {
+  set({ busy: true });
+  try {
+    return await action();
+  } finally {
+    set({ busy: false });
+    // What the server said meanwhile was put aside.
+    receiveLive(await api<LiveState>('/calls/live').catch(() => get().live));
+  }
+}
+
+/** The microphone opens first: never answer a customer without a voice. */
+async function withMic(request: () => Promise<JoinView>, isolated: () => boolean) {
+  await act(async () => {
+    const track = await openMic();
+    try {
+      await enter(await request(), track, isolated());
+    } catch (error) {
+      track.stop();
+      throw error;
+    }
+  });
+}
+
+export const dial = (numberId: string, to: string) => {
+  localStorage.setItem('opencall:number', numberId);
+  return withMic(
+    () => post<JoinView>('/calls', { numberId, to }),
+    () => false,
+  );
+};
+export const answer = (id: string) => {
+  const call = get().live.ringing.find((c) => c.id === id);
+  return withMic(
+    () => post<JoinView>(`/calls/${id}/answer`),
+    () => call?.ring.kind === 'transfer' && call.onHold,
+  );
+};
+export const takeOver = () => {
+  const current = get().live.current;
+  if (!current) return Promise.resolve();
+  return withMic(
+    () => post<JoinView>(`/calls/${current.id}/token`),
+    () => current.onHold,
+  );
+};
+export const decline = (id: string) => post(`/calls/${id}/decline`);
+export const hangup = () => act(() => post(`/calls/${get().live.current?.id}/hangup`));
+export const hold = (on: boolean) => act(() => post(`/calls/${get().live.current?.id}/hold`, { hold: on }));
+export const transfer = (memberId: string, mode: TransferMode) =>
+  act(() => post(`/calls/${get().live.current?.id}/transfer`, { memberId, mode }));
+export const finishTransfer = (action: 'complete' | 'cancel') =>
+  act(() => post(`/calls/${get().live.current?.id}/transfer/${action}`));
+
+export async function toggleMute() {
+  const muted = !get().muted;
+  await (muted ? mic?.mute() : mic?.unmute());
+  set({ muted });
+}
+
+const DTMF = '0123456789*#';
+export async function sendDigit(digit: string) {
+  const code = DTMF.indexOf(digit);
+  if (code >= 0) await room?.localParticipant.publishDtmf(code, digit);
+}
+
+/** Supervision: hear a call without a microphone. */
+export async function listen(callId: string) {
+  if (get().audioCallId) throw new ApiError(409, 'Finish your current call first');
+  const join = await post<JoinView>(`/calls/${callId}/listen`);
+  const r = newRoom();
+  room = r;
+  set({ audioCallId: callId, audio: 'connecting', listening: callId });
+  await r.connect(join.url, join.token).catch((error) => {
+    leave();
+    throw error;
+  });
+  set({ audio: 'on' });
+}
+export const stopListening = () => leave();

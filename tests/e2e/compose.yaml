@@ -1,0 +1,4 @@
+# Added by e2e.env. The tests play Twilio and the mail server on the host: on Linux, containers need this to reach it.
+services:
+  api:
+    extra_hosts: ["host.docker.internal:host-gateway"]

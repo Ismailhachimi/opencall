@@ -1,0 +1,70 @@
+'use client';
+import {
+  atLeast,
+  type CallDetailView,
+  type CallView,
+  type ContactView,
+  type MemberView,
+  type MeView,
+  type NumberView,
+  type PlanView,
+  type Role,
+  type ServerView,
+  type TagView,
+  type TeamView,
+} from '@opencall/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { api } from './api';
+import { useT } from './i18n';
+
+// The first part of each key is the topic that the server announces when it changes.
+export const useMe = () => useQuery({ queryKey: ['settings', 'me'], queryFn: () => api<MeView>('/me') });
+/** Whether the person may do what this role does. Only hides buttons: the API decides. */
+export const useCan = (needed: Role) => atLeast(useMe().data?.member?.role, needed);
+export function useRoleNames(): Record<Role, string> {
+  const t = useT();
+  return {
+    owner: t('Owner', 'Propriétaire'),
+    admin: 'Admin',
+    supervisor: t('Supervisor', 'Superviseur'),
+    agent: 'Agent',
+  };
+}
+export const useServer = () => useQuery({ queryKey: ['server'], queryFn: () => api<ServerView>('/server') });
+/** What this server includes. Null when it provides no numbers, or for people who cannot see it. */
+export const usePlan = () => {
+  const admin = useCan('admin');
+  return useQuery({
+    queryKey: ['numbers', 'plan'],
+    queryFn: async () => (await api<{ plan: PlanView | null }>('/plan')).plan,
+    enabled: admin,
+  });
+};
+export const useMembers = () =>
+  useQuery({ queryKey: ['members'], queryFn: () => api<MemberView[]>('/members') });
+export const useTeams = () =>
+  useQuery({ queryKey: ['members', 'teams'], queryFn: () => api<TeamView[]>('/teams') });
+export const useNumbers = () =>
+  useQuery({ queryKey: ['numbers'], queryFn: () => api<NumberView[]>('/numbers') });
+export const useTags = () =>
+  useQuery({ queryKey: ['settings', 'tags'], queryFn: () => api<TagView[]>('/tags') });
+export const useContacts = (search: string) =>
+  useQuery({
+    queryKey: ['contacts', search],
+    queryFn: () => api<ContactView[]>(`/contacts?search=${encodeURIComponent(search)}`),
+    placeholderData: (previous) => previous,
+  });
+export const useActiveCalls = () =>
+  useQuery({ queryKey: ['calls', 'active'], queryFn: () => api<CallView[]>('/calls/active') });
+export const useCall = (id: string | null) =>
+  useQuery({
+    queryKey: ['calls', 'detail', id],
+    queryFn: () => api<CallDetailView>(`/calls/${id}`),
+    enabled: !!id,
+  });
+export const useCalls = (query: string) =>
+  useQuery({
+    queryKey: ['calls', 'list', query],
+    queryFn: () => api<CallView[]>(`/calls?${query}`),
+    placeholderData: (previous) => previous,
+  });

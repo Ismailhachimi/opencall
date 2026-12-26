@@ -1,0 +1,957 @@
+import { randomUUID } from 'node:crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
+import {
+  type CallOutcome,
+  isOpen,
+  type JoinView,
+  type MediaEvent,
+  type MediaStep,
+  type PromptKind,
+  type RingKind,
+  type TransferMode,
+  toE164,
+} from '@opencall/contracts';
+import { type Db, schema, type Tx } from '@opencall/db';
+import { and, desc, eq, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm';
+import type { Context } from '../auth/context.js';
+import { CONFIG, type Config } from '../common/config.js';
+import { DB } from '../common/infra.module.js';
+import { agentIdentity, LiveKit, memberOf } from '../common/livekit.js';
+import { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
+import { Presence } from '../realtime/presence.js';
+import { Realtime } from '../realtime/realtime.js';
+import { Allowance } from '../telephony/allowance.js';
+import { Directory } from '../workspace/directory.js';
+import { Media, newVersion } from './media.js';
+import { MIN_VOICEMAIL_MS, Recorder } from './recorder.js';
+import { type Candidate, pickRings } from './routing.js';
+import { type Timer, Timers } from './timers.js';
+import { CallViews } from './views.js';
+
+const {
+  calls,
+  callRings,
+  callTransfers,
+  callEvents,
+  numbers,
+  numberAssignees,
+  teamMembers,
+  members,
+  prompts,
+  contactPhones,
+  connections,
+  workspaces,
+  recordings,
+} = schema;
+
+type Call = typeof calls.$inferSelect;
+type Number_ = typeof numbers.$inferSelect;
+type Transfer = typeof callTransfers.$inferSelect;
+
+const TRANSFER_RING_SEC = 25;
+/** Time to come back after a page reload, or to enter the room after answering. */
+const AGENT_GRACE_MS = 12_000;
+/** LiveKit already waited about 15 seconds before it declares a connection dead. */
+const AGENT_DEAD_MS = 3_000;
+const VOICEMAIL_LIMIT_MS = 180_000;
+const OUTBOUND_RING_SEC = 45;
+export const INBOUND_PREFIX = 'in-';
+
+/** What to do once the transaction is committed, and who must see the result. */
+class Effects {
+  readonly after: (() => Promise<unknown>)[] = [];
+  readonly memberIds = new Set<string>();
+  /** Members who may now take a waiting call. */
+  someoneIsFree = false;
+  run(effect: () => Promise<unknown>) {
+    this.after.push(effect);
+  }
+  tell(...ids: (string | null | undefined)[]) {
+    for (const id of ids) if (id) this.memberIds.add(id);
+  }
+}
+
+/**
+ * The only place that changes the state of a call.
+ *
+ * Every change locks the call row, so two agents pressing "answer" at the same time are served one after the
+ * other and only the first wins. LiveKit, Redis and timers are touched after the commit. All handlers may run
+ * twice or late: each one checks the state it expects first. See docs/architecture/call-engine.md.
+ */
+@Injectable()
+export class CallEngine implements OnApplicationBootstrap {
+  private readonly log = new Logger(CallEngine.name);
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(CONFIG) private readonly config: Config,
+    private readonly livekit: LiveKit,
+    private readonly timers: Timers,
+    private readonly media: Media,
+    private readonly recorder: Recorder,
+    private readonly realtime: Realtime,
+    private readonly presence: Presence,
+    private readonly directory: Directory,
+    private readonly views: CallViews,
+    private readonly webhooks: WebhookDispatcher,
+    private readonly allowance: Allowance,
+  ) {}
+
+  onApplicationBootstrap() {
+    this.timers.start((timer) => this.onTimer(timer));
+    this.media.listen((event) => this.onMediaEvent(event));
+    this.realtime.onPresence(async (ctx, online) => {
+      this.realtime.changed(ctx.workspaceId, 'members');
+      if (!online) return;
+      await this.pushLive([ctx.memberId]);
+      await this.offerWaitingCalls(ctx.workspaceId);
+    });
+  }
+
+  // ================================================================ Inbound
+
+  /** Somebody is calling one of our numbers. LiveKit already put them in a room; they hear ringback. */
+  async inboundArrived(room: string, identity: string, from: string, to: string) {
+    const [number] = await this.db.select().from(numbers).where(eq(numbers.e164, to));
+    if (!number) {
+      this.log.warn(`Call to unknown number ${to}`);
+      await this.livekit.rooms.deleteRoom(room);
+      return;
+    }
+    const remote = toE164(from) ?? (from || 'anonymous');
+    const [call] = await this.db
+      .insert(calls)
+      .values({
+        workspaceId: number.workspaceId,
+        numberId: number.id,
+        contactId: await this.contactFor(number.workspaceId, remote),
+        direction: 'inbound',
+        remote,
+        room,
+        remoteIdentity: identity,
+      })
+      .onConflictDoNothing({ target: calls.room })
+      .returning();
+    if (!call) return; // LiveKit told us twice.
+    this.webhooks.emit('call.started', call.id);
+
+    await this.change(call.id, async (tx, call, fx) => {
+      if (call.status === 'ended') return;
+      await this.event(tx, call, 'started');
+      if (!isOpen(number.businessHours, number.timezone)) {
+        return this.leaveToVoicemail(tx, call, number, fx, 'out_of_hours');
+      }
+      const menu = number.menu?.length ? (await this.promptFiles(tx, number.id)).menu : undefined;
+      if (menu && number.menu) {
+        const digits = number.menu.map((o) => o.digit);
+        return this.playPhase(tx, call, fx, 'menu', [
+          { type: 'gather', file: menu, digits, timeoutMs: 6000, repeat: 2 },
+        ]);
+      }
+      await this.enterQueue(tx, call, number, null, fx);
+    });
+  }
+
+  private async contactFor(workspaceId: string, e164: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ id: contactPhones.contactId })
+      .from(contactPhones)
+      .where(and(eq(contactPhones.workspaceId, workspaceId), eq(contactPhones.e164, e164)));
+    return row?.id ?? null;
+  }
+
+  /** Start ringing people. `teamId` comes from the menu; null means everyone on the number. */
+  private async enterQueue(tx: Tx, call: Call, number: Number_, teamId: string | null, fx: Effects) {
+    const deadline = new Date(Date.now() + number.ringTimeoutSec * 1000);
+    const wasAnswered = call.mediaPhase === 'menu';
+    const files = await this.promptFiles(tx, number.id);
+    const next = { queueTeamId: teamId, queueDeadline: deadline, mediaPhase: null, mediaVersion: null };
+    await tx.update(calls).set(next).where(eq(calls.id, call.id));
+    Object.assign(call, next);
+
+    const outcome = await this.ringNext(tx, call, number, fx);
+    if (outcome === 'nobody') return this.leaveToVoicemail(tx, call, number, fx, 'no_agent');
+    // Without a welcome message we stay silent: the caller hears the carrier's ringback and pays nothing.
+    if (files.welcome || wasAnswered || outcome === 'waiting') {
+      const steps: MediaStep[] = files.welcome && !wasAnswered ? [{ type: 'play', file: files.welcome }] : [];
+      this.playAfter(fx, call, newVersion(), [...steps, { type: 'music', file: files.hold }]);
+    }
+  }
+
+  /**
+   * Rings whoever should ring now.
+   * - `ringing`: at least one person is ringing.
+   * - `waiting`: everyone is busy on another call. The first to finish will be offered this one.
+   * - `nobody`: no one can take this call.
+   */
+  private async ringNext(tx: Tx, call: Call, number: Number_, fx: Effects) {
+    const now = new Date();
+    const deadline = call.queueDeadline!;
+    const audience = await this.audience(tx, number.id, call.queueTeamId);
+    const online = await this.presence.online(audience.map((m) => m.id));
+    const reachable = audience.filter((m) => m.availability === 'available' && online.has(m.id));
+    const busy = await this.directory.onCall(
+      tx,
+      reachable.map((m) => m.id),
+    );
+    const rings = await tx.select().from(callRings).where(eq(callRings.callId, call.id));
+    const live = rings.filter((r) => r.state === 'ringing' && r.expiresAt > now);
+    const rung = new Set(rings.map((r) => r.memberId));
+    const free: Candidate[] = reachable.filter((m) => !busy.has(m.id));
+
+    if (deadline > now) {
+      const pick = pickRings(number.ringStrategy, free, rung, live.length > 0, now, deadline);
+      if (pick.memberIds.length) {
+        await this.ring(tx, call, pick.memberIds, 'queue', pick.expiresAt, fx);
+        return 'ringing' as const;
+      }
+      if (live.length) return 'ringing' as const;
+      if (reachable.some((m) => busy.has(m.id) && !rung.has(m.id))) {
+        fx.run(() => this.timers.schedule({ type: 'ring', callId: call.id }, deadline));
+        return 'waiting' as const;
+      }
+    }
+    return live.length ? ('ringing' as const) : ('nobody' as const);
+  }
+
+  private async audience(tx: Tx, numberId: string, teamId: string | null) {
+    const columns = { id: members.id, availability: members.availability, lastCallAt: members.lastCallAt };
+    const inTeams = (ids: string[]) =>
+      ids.length
+        ? tx
+            .select(columns)
+            .from(members)
+            .innerJoin(teamMembers, eq(teamMembers.memberId, members.id))
+            .where(and(inArray(teamMembers.teamId, ids), isNull(members.removedAt)))
+        : [];
+    if (teamId) return inTeams([teamId]);
+    const assignees = await tx.select().from(numberAssignees).where(eq(numberAssignees.numberId, numberId));
+    const direct = assignees.flatMap((a) => a.memberId ?? []);
+    const people = [
+      ...(direct.length
+        ? await tx
+            .select(columns)
+            .from(members)
+            .where(and(inArray(members.id, direct), isNull(members.removedAt)))
+        : []),
+      ...(await inTeams(assignees.flatMap((a) => a.teamId ?? []))),
+    ];
+    return [...new Map(people.map((p) => [p.id, p])).values()];
+  }
+
+  private async ring(tx: Tx, call: Call, memberIds: string[], kind: RingKind, expiresAt: Date, fx: Effects) {
+    await tx
+      .insert(callRings)
+      .values(memberIds.map((memberId) => ({ callId: call.id, memberId, kind, expiresAt })));
+    fx.tell(...memberIds);
+    fx.run(() => this.timers.schedule({ type: 'ring', callId: call.id }, expiresAt));
+  }
+
+  /** Someone became free or came online: waiting calls may ring them. */
+  async offerWaitingCalls(workspaceId: string) {
+    const waiting = await this.db
+      .select({ id: calls.id })
+      .from(calls)
+      .where(
+        and(eq(calls.workspaceId, workspaceId), eq(calls.status, 'ringing'), eq(calls.direction, 'inbound')),
+      )
+      .orderBy(calls.id);
+    for (const { id } of waiting) {
+      await this.change(id, async (tx, call, fx) => {
+        if (call.status !== 'ringing' || call.mediaPhase || !call.queueDeadline) return;
+        const number = await this.numberOf(tx, call);
+        if (number) await this.ringNext(tx, call, number, fx);
+      }).catch((e) => this.log.error(e));
+    }
+  }
+
+  // ================================================================ Voicemail and prompts
+
+  private async leaveToVoicemail(
+    tx: Tx,
+    call: Call,
+    number: Number_ | null,
+    fx: Effects,
+    reason: Call['missedReason'],
+  ) {
+    await this.stopRings(tx, call, fx);
+    const missedReason = call.missedReason ?? reason;
+    await tx.update(calls).set({ missedReason, agentId: null, onHold: false }).where(eq(calls.id, call.id));
+    Object.assign(call, { missedReason, agentId: null, onHold: false });
+    const files: Partial<Record<PromptKind, string>> = number ? await this.promptFiles(tx, number.id) : {};
+    const closed = reason === 'out_of_hours' ? files.closed : undefined;
+
+    if (!number?.voicemailEnabled) {
+      if (!closed) return this.end(tx, call, fx);
+      return this.playPhase(tx, call, fx, 'closed', [{ type: 'play', file: closed }]);
+    }
+    const greeting = closed ?? files.voicemail;
+    const steps: MediaStep[] = greeting ? [{ type: 'play', file: greeting }] : [];
+    await this.playPhase(tx, call, fx, 'voicemail', [...steps, { type: 'beep' }]);
+    // The recorder needs a second or two to start, so it starts with the greeting. The greeting is cut later.
+    fx.run(() => this.recorder.start(call, 'voicemail'));
+  }
+
+  private async playPhase(
+    tx: Tx,
+    call: Call,
+    fx: Effects,
+    phase: NonNullable<Call['mediaPhase']>,
+    steps: MediaStep[],
+  ) {
+    const mediaVersion = newVersion();
+    await tx.update(calls).set({ mediaPhase: phase, mediaVersion }).where(eq(calls.id, call.id));
+    Object.assign(call, { mediaPhase: phase, mediaVersion });
+    this.playAfter(fx, call, mediaVersion, steps);
+  }
+
+  private playAfter(fx: Effects, call: Call, version: string, steps: MediaStep[]) {
+    fx.run(() => this.media.play(call.id, call.room, version, steps));
+  }
+
+  private async onMediaEvent(event: MediaEvent) {
+    await this.change(event.callId, async (tx, call, fx) => {
+      if (call.status === 'ended' || call.mediaVersion !== event.version) return;
+      const number = await this.numberOf(tx, call);
+      if (call.mediaPhase === 'menu' && number) {
+        const option = event.type === 'digit' ? number.menu?.find((o) => o.digit === event.digit) : undefined;
+        await this.event(tx, call, 'menu', null, {
+          digit: option?.digit ?? null,
+          label: option?.label ?? null,
+        });
+        return this.enterQueue(tx, call, number, option?.teamId ?? null, fx);
+      }
+      if (event.type !== 'done') return;
+      if (call.mediaPhase === 'closed') return this.end(tx, call, fx);
+      if (call.mediaPhase === 'voicemail') {
+        await tx.update(calls).set({ status: 'voicemail', mediaVersion: null }).where(eq(calls.id, call.id));
+        await this.event(tx, call, 'voicemail');
+        fx.run(() => this.recorder.markSpeech(call.id));
+        fx.run(() => this.timers.schedule({ type: 'voicemail-limit', callId: call.id }, VOICEMAIL_LIMIT_MS));
+      }
+    });
+  }
+
+  private async promptFiles(tx: Tx, numberId: string): Promise<Partial<Record<PromptKind, string>>> {
+    const rows = await tx.select().from(prompts).where(eq(prompts.numberId, numberId));
+    return Object.fromEntries(rows.map((r) => [r.kind, r.file]));
+  }
+
+  // ================================================================ Agent actions
+
+  async answer(ctx: Context, callId: string): Promise<JoinView> {
+    const call = await this.change(callId, async (tx, call, fx) => {
+      this.sameWorkspace(ctx, call);
+      const [ring] = await tx
+        .select()
+        .from(callRings)
+        .where(
+          and(
+            eq(callRings.callId, callId),
+            eq(callRings.memberId, ctx.memberId),
+            eq(callRings.state, 'ringing'),
+          ),
+        );
+      if (!ring || call.status === 'ended' || call.status === 'voicemail' || call.mediaPhase) {
+        throw new ConflictException('This call is no longer ringing for you');
+      }
+      if ((await this.directory.onCall(tx, [ctx.memberId])).size) {
+        throw new ConflictException('Finish your current call first');
+      }
+      await tx.update(callRings).set({ state: 'answered' }).where(eq(callRings.id, ring.id));
+      await this.stopRings(tx, call, fx);
+      fx.tell(ctx.memberId);
+      const grace = { type: 'agent-check' as const, callId, memberId: ctx.memberId };
+      fx.run(() => this.timers.schedule(grace, AGENT_GRACE_MS));
+
+      const transfer = await this.openTransfer(tx, callId);
+      if (ring.kind === 'transfer' && transfer?.mode === 'warm') {
+        // Consultation: the caller stays on hold, the two agents talk.
+        await this.setTransfer(tx, transfer, 'accepted');
+        await this.event(tx, call, 'transfer.accepted', ctx.memberId);
+        fx.tell(transfer.fromId);
+        return call;
+      }
+      if (transfer)
+        await this.setTransfer(tx, transfer, ring.kind === 'transfer' ? 'completed' : 'cancelled');
+      const first = !call.answeredAt;
+      const next = {
+        status: 'in_progress' as const,
+        agentId: ctx.memberId,
+        assigneeId: call.assigneeId ?? ctx.memberId,
+        answeredAt: call.answeredAt ?? new Date(),
+        onHold: false,
+        queueDeadline: null,
+      };
+      await tx.update(calls).set(next).where(eq(calls.id, callId));
+      Object.assign(call, next);
+      await this.event(tx, call, first ? 'answered' : 'transferred', ctx.memberId);
+      fx.run(() => this.media.stop(call.room));
+      if (first) await this.onConversationStart(tx, call, fx);
+      return call;
+    });
+    return this.joinView(ctx, call);
+  }
+
+  async decline(ctx: Context, callId: string) {
+    await this.change(callId, async (tx, call, fx) => {
+      this.sameWorkspace(ctx, call);
+      const mine = and(
+        eq(callRings.callId, callId),
+        eq(callRings.memberId, ctx.memberId),
+        eq(callRings.state, 'ringing'),
+      );
+      const declined = await tx.update(callRings).set({ state: 'declined' }).where(mine).returning();
+      if (!declined.length) return;
+      fx.tell(ctx.memberId);
+      await this.event(tx, call, 'declined', ctx.memberId);
+      await this.afterRingStopped(tx, call, fx);
+    });
+  }
+
+  async dial(ctx: Context, numberId: string, to: string): Promise<JoinView> {
+    const [row] = await this.db
+      .select({ number: numbers, connection: connections, country: workspaces.country })
+      .from(numbers)
+      .innerJoin(connections, eq(connections.id, numbers.connectionId))
+      .innerJoin(workspaces, eq(workspaces.id, numbers.workspaceId))
+      .where(and(eq(numbers.id, numberId), eq(numbers.workspaceId, ctx.workspaceId)));
+    if (!row) throw new NotFoundException('Unknown number');
+    const trunkId = row.connection.outboundTrunkId;
+    if (!trunkId) throw new BadRequestException('This number cannot place calls yet');
+    const remote = toE164(to, row.country);
+    if (!remote) throw new BadRequestException('This is not a valid phone number');
+
+    const { managed } = row.connection;
+    if (managed) await this.allowance.assertMayCall(ctx.workspaceId, remote);
+
+    const id = randomUUID();
+    const call = await this.db.transaction(async (tx) => {
+      // Locks the member, so a double click cannot start two calls.
+      await tx.select().from(members).where(eq(members.id, ctx.memberId)).for('update');
+      if ((await this.directory.onCall(tx, [ctx.memberId])).size) {
+        throw new ConflictException('Finish your current call first');
+      }
+      const [call] = await tx
+        .insert(calls)
+        .values({
+          workspaceId: ctx.workspaceId,
+          numberId,
+          contactId: await this.contactFor(ctx.workspaceId, remote),
+          direction: 'outbound',
+          remote,
+          room: `out-${id}`,
+          remoteIdentity: 'callee',
+          agentId: ctx.memberId,
+          assigneeId: ctx.memberId,
+          managed,
+        })
+        .returning();
+      await this.event(tx, call!, 'started', ctx.memberId);
+      return call!;
+    });
+    this.webhooks.emit('call.started', call.id);
+    await this.publish(call.workspaceId, [ctx.memberId]);
+    void this.placeCall(call, trunkId, row.number.e164);
+    return this.joinView(ctx, call);
+  }
+
+  /** Runs for as long as the other phone rings. If the API dies meanwhile, `reconcile` takes over. */
+  private async placeCall(call: Call, trunkId: string, fromNumber: string) {
+    try {
+      await this.livekit.sip.createSipParticipant(trunkId, call.remote, call.room, {
+        participantIdentity: call.remoteIdentity,
+        fromNumber,
+        playDialtone: true,
+        waitUntilAnswered: true,
+        ringingTimeout: OUTBOUND_RING_SEC,
+        timeout: OUTBOUND_RING_SEC + 15,
+      });
+      await this.remoteAnswered(call.id);
+    } catch (error) {
+      const { outcome, detail } = explainSipFailure(error);
+      await this.change(call.id, async (tx, call, fx) => {
+        if (call.status !== 'ringing') return;
+        await this.event(tx, call, 'failed', null, { detail });
+        await this.end(tx, call, fx, outcome);
+      }).catch((e) => this.log.error(e));
+    }
+  }
+
+  private async remoteAnswered(callId: string) {
+    await this.change(callId, async (tx, call, fx) => {
+      if (call.status !== 'ringing' || call.direction !== 'outbound') return;
+      const next = { status: 'in_progress' as const, answeredAt: new Date() };
+      await tx.update(calls).set(next).where(eq(calls.id, callId));
+      Object.assign(call, next);
+      await this.event(tx, call, 'answered');
+      fx.tell(call.agentId);
+      await this.onConversationStart(tx, call, fx);
+    });
+  }
+
+  private async onConversationStart(tx: Tx, call: Call, fx: Effects) {
+    fx.run(async () => this.webhooks.emit('call.answered', call.id));
+    const number = await this.numberOf(tx, call);
+    if (number?.recordCalls) fx.run(() => this.recorder.start(call, 'call'));
+  }
+
+  async hangup(ctx: Context, callId: string) {
+    await this.change(callId, async (tx, call, fx) => {
+      this.sameWorkspace(ctx, call);
+      if (call.status === 'ended') return;
+      const transfer = await this.openTransfer(tx, callId);
+      if (transfer?.status === 'accepted') {
+        // During a consultation, hanging up means leaving it. The caller is never dropped.
+        if (ctx.memberId === transfer.toId) return this.cancelTransfer(tx, call, transfer, fx);
+        if (ctx.memberId === transfer.fromId) return this.completeTransfer(tx, call, transfer, fx);
+      }
+      this.myCall(ctx, call);
+      await this.event(tx, call, 'hangup', ctx.memberId);
+      await this.end(tx, call, fx);
+    });
+  }
+
+  async hold(ctx: Context, callId: string, onHold: boolean) {
+    await this.change(callId, async (tx, call, fx) => {
+      this.myCall(ctx, call);
+      if (call.status !== 'in_progress') throw new ConflictException('Nobody to put on hold');
+      if (await this.openTransfer(tx, callId)) throw new ConflictException('Finish the transfer first');
+      if (call.onHold === onHold) return;
+      await this.setHold(tx, call, onHold, fx);
+      await this.event(tx, call, onHold ? 'hold' : 'resume', ctx.memberId);
+    });
+  }
+
+  private async setHold(tx: Tx, call: Call, onHold: boolean, fx: Effects) {
+    await tx.update(calls).set({ onHold }).where(eq(calls.id, call.id));
+    call.onHold = onHold;
+    fx.tell(call.agentId);
+    const music = call.numberId ? (await this.promptFiles(tx, call.numberId)).hold : undefined;
+    fx.run(async () => {
+      // Order matters: first make sure nobody overhears, then start the music.
+      await this.media.applyHold(call.room, call.remoteIdentity, onHold);
+      if (onHold) await this.media.play(call.id, call.room, newVersion(), [{ type: 'music', file: music }]);
+      else await this.media.stop(call.room);
+    });
+  }
+
+  /** A track appeared in the room: put it in line with the hold state. Browsers wait for this before unmuting. */
+  async syncAudio(ctx: Context | null, callId: string) {
+    const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
+    if (!call) throw new NotFoundException();
+    if (ctx) this.sameWorkspace(ctx, call);
+    if (call.status !== 'ended') await this.media.applyHold(call.room, call.remoteIdentity, call.onHold);
+  }
+
+  // ================================================================ Transfer
+
+  async transfer(ctx: Context, callId: string, toId: string, mode: TransferMode) {
+    if (toId === ctx.memberId) throw new BadRequestException('Pick someone else');
+    await this.directory.assertMembers(ctx.workspaceId, [toId]);
+    if (!(await this.presence.online([toId])).size) throw new ConflictException('This person is offline');
+    await this.change(callId, async (tx, call, fx) => {
+      this.myCall(ctx, call);
+      if (call.status !== 'in_progress') throw new ConflictException('This call cannot be transferred yet');
+      if (await this.openTransfer(tx, callId))
+        throw new ConflictException('A transfer is already in progress');
+      if ((await this.directory.onCall(tx, [toId])).size)
+        throw new ConflictException('This person is on a call');
+      await tx.insert(callTransfers).values({ callId, fromId: ctx.memberId, toId, mode });
+      await this.event(tx, call, 'transfer.started', ctx.memberId, { toId, mode });
+      await this.setHold(tx, call, true, fx);
+      await this.ring(tx, call, [toId], 'transfer', new Date(Date.now() + TRANSFER_RING_SEC * 1000), fx);
+      fx.tell(ctx.memberId);
+      if (mode === 'blind') await this.releaseAgent(tx, call, ctx.memberId, fx);
+    });
+  }
+
+  async finishTransfer(ctx: Context, callId: string, action: 'complete' | 'cancel') {
+    await this.change(callId, async (tx, call, fx) => {
+      this.sameWorkspace(ctx, call);
+      const transfer = await this.openTransfer(tx, callId);
+      if (!transfer || ![transfer.fromId, transfer.toId].includes(ctx.memberId)) {
+        throw new ConflictException('No transfer in progress');
+      }
+      if (action === 'cancel') return this.cancelTransfer(tx, call, transfer, fx);
+      if (transfer.status !== 'accepted') throw new ConflictException('Nobody picked up yet');
+      await this.completeTransfer(tx, call, transfer, fx);
+    });
+  }
+
+  private async completeTransfer(tx: Tx, call: Call, transfer: Transfer, fx: Effects) {
+    await this.setTransfer(tx, transfer, 'completed');
+    await this.event(tx, call, 'transferred', transfer.toId);
+    await this.releaseAgent(tx, call, transfer.fromId, fx);
+    await tx.update(calls).set({ agentId: transfer.toId }).where(eq(calls.id, call.id));
+    call.agentId = transfer.toId;
+    await this.setHold(tx, call, false, fx);
+  }
+
+  /** Back to the first agent, who still holds the caller. */
+  private async cancelTransfer(tx: Tx, call: Call, transfer: Transfer, fx: Effects) {
+    await this.setTransfer(tx, transfer, 'cancelled');
+    await this.event(tx, call, 'transfer.cancelled');
+    await this.stopRings(tx, call, fx);
+    fx.tell(transfer.fromId, transfer.toId);
+    if (transfer.status === 'accepted') {
+      fx.run(() => this.removeFromRoom(call.room, transfer.toId));
+      fx.someoneIsFree = true;
+    }
+    if (call.agentId) return this.setHold(tx, call, false, fx);
+    // Blind transfer: the first agent has left. Ring them back, once.
+    await this.ring(
+      tx,
+      call,
+      [transfer.fromId],
+      'transfer_return',
+      new Date(Date.now() + TRANSFER_RING_SEC * 1000),
+      fx,
+    );
+  }
+
+  private async releaseAgent(tx: Tx, call: Call, memberId: string, fx: Effects) {
+    await tx.update(calls).set({ agentId: null }).where(eq(calls.id, call.id));
+    await tx.update(members).set({ lastCallAt: new Date() }).where(eq(members.id, memberId));
+    call.agentId = null;
+    fx.tell(memberId);
+    fx.someoneIsFree = true;
+    fx.run(() => this.removeFromRoom(call.room, memberId));
+  }
+
+  private async openTransfer(tx: Tx, callId: string): Promise<Transfer | undefined> {
+    const [row] = await tx
+      .select()
+      .from(callTransfers)
+      .where(and(eq(callTransfers.callId, callId), inArray(callTransfers.status, ['pending', 'accepted'])));
+    return row;
+  }
+
+  private async setTransfer(tx: Tx, transfer: Transfer, status: Transfer['status']) {
+    await tx.update(callTransfers).set({ status }).where(eq(callTransfers.id, transfer.id));
+  }
+
+  // ================================================================ Joining a room
+
+  /** A new token for a call the member already holds, after a page reload for instance. */
+  async rejoin(ctx: Context, callId: string): Promise<JoinView> {
+    const live = await this.views.live(ctx.memberId);
+    if (live.current?.id !== callId) throw new ConflictException('You are not on this call');
+    const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
+    return this.joinView(ctx, call!);
+  }
+
+  /** Supervision: hear a call without being seen or heard. */
+  async listen(ctx: Context, callId: string): Promise<JoinView> {
+    const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
+    if (!call) throw new NotFoundException();
+    this.sameWorkspace(ctx, call);
+    if (call.status !== 'in_progress') throw new ConflictException('This call is not in progress');
+    await this.db.transaction((tx) => this.event(tx, call, 'listened', ctx.memberId));
+    const token = await this.livekit.listenerToken(call.room, ctx.memberId, ctx.user.name);
+    return { callId, url: this.config.LIVEKIT_PUBLIC_URL, token };
+  }
+
+  private async joinView(ctx: Context, call: Call): Promise<JoinView> {
+    const token = await this.livekit.agentToken(call.room, ctx.memberId, ctx.user.name);
+    return { callId: call.id, url: this.config.LIVEKIT_PUBLIC_URL, token };
+  }
+
+  // ================================================================ What LiveKit and the clock tell us
+
+  async participantLeft(room: string, identity: string, onPurpose: boolean) {
+    const [call] = await this.db.select().from(calls).where(eq(calls.room, room));
+    if (!call || call.status === 'ended') return;
+    if (identity === call.remoteIdentity) {
+      // While an outbound call rings, placeCall knows better why it stopped.
+      if (call.direction === 'outbound' && call.status === 'ringing') return;
+      await this.change(call.id, async (tx, call, fx) => {
+        if (call.status !== 'ended') await this.end(tx, call, fx);
+      });
+      return;
+    }
+    const memberId = memberOf(identity);
+    // A reload or a network drop: give them a moment to come back.
+    if (!memberId) return;
+    const delay = onPurpose ? AGENT_GRACE_MS : AGENT_DEAD_MS;
+    await this.timers.schedule({ type: 'agent-check', callId: call.id, memberId }, delay);
+  }
+
+  private async onTimer(timer: Timer) {
+    if (timer.type === 'agent-check') return this.checkAgent(timer.callId, timer.memberId);
+    await this.change(timer.callId, async (tx, call, fx) => {
+      if (call.status === 'ended') return;
+      if (timer.type === 'voicemail-limit') return this.end(tx, call, fx);
+      const expired = await tx
+        .update(callRings)
+        .set({ state: 'stopped' })
+        .where(
+          and(
+            eq(callRings.callId, call.id),
+            eq(callRings.state, 'ringing'),
+            lte(callRings.expiresAt, new Date()),
+          ),
+        )
+        .returning();
+      fx.tell(...expired.map((r) => r.memberId));
+      await this.afterRingStopped(tx, call, fx);
+    });
+  }
+
+  /** One ring stopped without an answer. Is anybody else ringing, or what happens next? */
+  private async afterRingStopped(tx: Tx, call: Call, fx: Effects) {
+    if (call.status === 'ended') return;
+    const live = await tx
+      .select()
+      .from(callRings)
+      .where(and(eq(callRings.callId, call.id), eq(callRings.state, 'ringing')));
+    const number = await this.numberOf(tx, call);
+    if (call.status === 'ringing' && call.direction === 'inbound') {
+      if (call.mediaPhase || !call.queueDeadline || !number) return;
+      const outcome = await this.ringNext(tx, call, number, fx);
+      if (outcome === 'nobody') await this.leaveToVoicemail(tx, call, number, fx, 'timeout');
+      return;
+    }
+    if (live.length || call.status !== 'in_progress') return;
+    const transfer = await this.openTransfer(tx, call.id);
+    if (transfer?.status === 'pending') return this.cancelTransfer(tx, call, transfer, fx);
+    // The agent who transferred blindly did not take the call back either.
+    if (!call.agentId && !transfer) {
+      if (call.direction === 'inbound') await this.leaveToVoicemail(tx, call, number, fx, 'timeout');
+      else await this.end(tx, call, fx);
+    }
+  }
+
+  private async checkAgent(callId: string, memberId: string) {
+    const [current] = await this.db.select().from(calls).where(eq(calls.id, callId));
+    if (!current || current.status === 'ended') return;
+    const people = await this.livekit.rooms.listParticipants(current.room).catch(() => []);
+    if (people.some((p) => p.identity === agentIdentity(memberId))) return;
+    await this.change(callId, async (tx, call, fx) => {
+      if (call.status === 'ended') return;
+      const transfer = await this.openTransfer(tx, callId);
+      if (transfer?.status === 'accepted') {
+        if (transfer.toId === memberId) return this.cancelTransfer(tx, call, transfer, fx);
+        if (transfer.fromId === memberId) return this.completeTransfer(tx, call, transfer, fx);
+      }
+      if (call.agentId !== memberId) return;
+      await this.event(tx, call, 'agent.lost', memberId);
+      await this.end(tx, call, fx);
+    });
+  }
+
+  /**
+   * Compares our calls with LiveKit's rooms, to repair what a lost webhook or a restart left behind.
+   * Runs every 20 seconds.
+   */
+  async reconcile() {
+    const settled = new Date(Date.now() - 15_000);
+    const active = await this.db.select().from(calls).where(ne(calls.status, 'ended'));
+    const rooms = new Set((await this.livekit.rooms.listRooms()).map((r) => r.name));
+    for (const call of active) {
+      if (call.startedAt > settled) continue;
+      const remote = rooms.has(call.room)
+        ? (await this.livekit.rooms.listParticipants(call.room).catch(() => [])).find(
+            (p) => p.identity === call.remoteIdentity,
+          )
+        : undefined;
+      if (remote && call.status === 'ringing' && call.direction === 'outbound') {
+        if (remote.attributes['sip.callStatus'] === 'active') await this.remoteAnswered(call.id);
+        continue;
+      }
+      if (remote) continue;
+      this.log.warn(`Call ${call.id} is gone from LiveKit: closing it`);
+      await this.change(call.id, async (tx, call, fx) => {
+        if (call.status !== 'ended') await this.end(tx, call, fx);
+      });
+    }
+    const known = new Set(active.map((c) => c.room));
+    for (const room of rooms) {
+      if (known.has(room) || !room.startsWith(INBOUND_PREFIX)) continue;
+      const caller = (await this.livekit.rooms.listParticipants(room).catch(() => [])).find(
+        (p) => p.attributes['sip.trunkPhoneNumber'],
+      );
+      if (!caller) continue;
+      const [ended] = await this.db.select({ id: calls.id }).from(calls).where(eq(calls.room, room));
+      if (ended) await this.livekit.rooms.deleteRoom(room).catch(() => undefined);
+      else {
+        await this.inboundArrived(
+          room,
+          caller.identity,
+          caller.attributes['sip.phoneNumber'] ?? '',
+          caller.attributes['sip.trunkPhoneNumber']!,
+        );
+      }
+    }
+  }
+
+  /** Ends outgoing calls that went past the minutes this server pays for. */
+  async stopCallsOverLimit() {
+    const live = await this.db
+      .select({ id: calls.id, workspaceId: calls.workspaceId })
+      .from(calls)
+      .where(and(eq(calls.managed, true), eq(calls.status, 'in_progress'), isNotNull(calls.answeredAt)));
+    for (const workspaceId of new Set(live.map((c) => c.workspaceId))) {
+      const { minutes } = await this.allowance.plan(workspaceId);
+      if (minutes.used <= minutes.included) continue;
+      for (const { id } of live.filter((c) => c.workspaceId === workspaceId)) {
+        await this.change(id, async (tx, call, fx) => {
+          if (call.status !== 'in_progress') return;
+          await this.event(tx, call, 'limit_reached');
+          await this.end(tx, call, fx);
+        });
+      }
+    }
+  }
+
+  // ================================================================ The end
+
+  private async end(tx: Tx, call: Call, fx: Effects, forced?: CallOutcome) {
+    const now = new Date();
+    let outcome: CallOutcome;
+    if (forced) outcome = forced;
+    else if (call.answeredAt && call.status !== 'voicemail') outcome = 'answered';
+    else if (call.direction === 'outbound') outcome = call.answeredAt ? 'answered' : 'cancelled';
+    else
+      outcome = (await this.leftMessage(tx, call, now))
+        ? 'voicemail'
+        : call.answeredAt
+          ? 'answered'
+          : 'missed';
+
+    const next = {
+      status: 'ended' as const,
+      outcome,
+      endedAt: now,
+      onHold: false,
+      missedReason: outcome === 'missed' ? (call.missedReason ?? 'abandoned') : call.missedReason,
+    };
+    await this.stopRings(tx, call, fx);
+    const transfer = await this.openTransfer(tx, call.id);
+    if (transfer) {
+      await this.setTransfer(tx, transfer, 'cancelled');
+      fx.tell(transfer.fromId, transfer.toId);
+    }
+    if (call.agentId) await tx.update(members).set({ lastCallAt: now }).where(eq(members.id, call.agentId));
+    await tx.update(calls).set(next).where(eq(calls.id, call.id));
+    await this.event(tx, call, 'ended', null, { outcome });
+    fx.tell(call.agentId);
+    fx.someoneIsFree = true;
+    Object.assign(call, next);
+    fx.run(() => this.media.stop(call.room));
+    // Closing the room hangs up the phone and ends the recording.
+    fx.run(() => this.livekit.rooms.deleteRoom(call.room).catch(() => undefined));
+    fx.run(async () => this.webhooks.emit('call.ended', call.id));
+  }
+
+  private async leftMessage(tx: Tx, call: Call, now: Date): Promise<boolean> {
+    if (call.status !== 'voicemail') return false;
+    const [row] = await tx
+      .select({ at: recordings.speechAt })
+      .from(recordings)
+      .where(
+        and(
+          eq(recordings.callId, call.id),
+          eq(recordings.kind, 'voicemail'),
+          ne(recordings.status, 'failed'),
+        ),
+      )
+      .orderBy(desc(recordings.id));
+    return !!row?.at && now.getTime() - row.at.getTime() >= MIN_VOICEMAIL_MS;
+  }
+
+  /** The recording file is ready, or turned out to be empty. */
+  async recordingFinished(callId: string, kind: 'call' | 'voicemail', ready: boolean) {
+    const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
+    if (!call) return;
+    if (kind === 'voicemail') {
+      if (ready) this.webhooks.emit('voicemail.received', callId);
+      else if (call.outcome === 'voicemail') {
+        await this.db.update(calls).set({ outcome: 'missed' }).where(eq(calls.id, callId));
+      }
+    }
+    this.realtime.changed(call.workspaceId, 'calls');
+  }
+
+  // ================================================================ Plumbing
+
+  /** Locks the call, applies `fn`, commits, then runs the effects and tells the browsers. */
+  private async change<T>(callId: string, fn: (tx: Tx, call: Call, fx: Effects) => Promise<T>): Promise<T> {
+    const fx = new Effects();
+    let workspaceId = '';
+    const result = await this.db.transaction(async (tx) => {
+      const [call] = await tx.select().from(calls).where(eq(calls.id, callId)).for('update');
+      if (!call) throw new NotFoundException('Unknown call');
+      workspaceId = call.workspaceId;
+      return fn(tx, call, fx);
+    });
+    for (const effect of fx.after) {
+      await effect().catch((error) => this.log.error(`After call ${callId}: ${error?.stack ?? error}`));
+    }
+    await this.publish(workspaceId, [...fx.memberIds]);
+    if (fx.someoneIsFree) void this.offerWaitingCalls(workspaceId).catch((e) => this.log.error(e));
+    return result;
+  }
+
+  private async publish(workspaceId: string, memberIds: string[]) {
+    await this.pushLive(memberIds);
+    this.realtime.changed(workspaceId, 'calls', 'members');
+  }
+
+  private async pushLive(memberIds: string[]) {
+    await Promise.all(memberIds.map(async (id) => this.realtime.live(id, await this.views.live(id))));
+  }
+
+  private async event(tx: Tx, call: Call, type: string, actorId: string | null = null, data = {}) {
+    await tx.insert(callEvents).values({ callId: call.id, type, actorId, data });
+  }
+
+  private async stopRings(tx: Tx, call: Call, fx: Effects) {
+    const stopped = await tx
+      .update(callRings)
+      .set({ state: 'stopped' })
+      .where(and(eq(callRings.callId, call.id), eq(callRings.state, 'ringing')))
+      .returning({ memberId: callRings.memberId });
+    fx.tell(...stopped.map((r) => r.memberId));
+  }
+
+  private async numberOf(tx: Tx, call: Call): Promise<Number_ | null> {
+    if (!call.numberId) return null;
+    const [row] = await tx.select().from(numbers).where(eq(numbers.id, call.numberId));
+    return row ?? null;
+  }
+
+  private async removeFromRoom(room: string, memberId: string) {
+    await this.livekit.rooms.removeParticipant(room, agentIdentity(memberId)).catch(() => undefined);
+  }
+
+  private sameWorkspace(ctx: Context, call: Call) {
+    if (call.workspaceId !== ctx.workspaceId) throw new NotFoundException('Unknown call');
+  }
+
+  private myCall(ctx: Context, call: Call) {
+    this.sameWorkspace(ctx, call);
+    if (call.agentId !== ctx.memberId) throw new ForbiddenException('This is not your call');
+  }
+}
+
+/** Turns LiveKit's SIP errors into something a person understands. */
+export function explainSipFailure(error: unknown): { outcome: CallOutcome; detail: string } {
+  const e = error as { message?: string; metadata?: Record<string, string> };
+  const code = Number(e.metadata?.sip_status_code ?? 0);
+  const detail = code ? `SIP ${code} ${e.metadata?.sip_status ?? ''}`.trim() : (e.message ?? 'unknown');
+  if ([486, 600].includes(code)) return { outcome: 'busy', detail };
+  if ([408, 480, 487, 603].includes(code) || /timed? ?out/i.test(detail))
+    return { outcome: 'no_answer', detail };
+  if ([404, 410, 484, 604].includes(code)) return { outcome: 'invalid_number', detail };
+  return { outcome: 'failed', detail };
+}

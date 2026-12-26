@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests/*
+# Install scripts are blocked by default. Only these packages may run one.
+allowBuilds:
+  esbuild: true
+  msgpackr-extract: false
+  sharp: false
+minimumReleaseAgeExclude:
+  - bullmq@6.9.2
+  - "@fontsource-variable/archivo@6.0.0"
+  - "@tanstack/query-core@5.108.10"
+  - "@tanstack/react-query@5.108.10"
+  - nodemailer@11.3.0

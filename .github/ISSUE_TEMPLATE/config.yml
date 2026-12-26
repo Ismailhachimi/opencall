@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/Ismailhachimi/opencall/security/advisories/new
+    about: Please report it privately
+  - name: Documentation
+    url: https://github.com/Ismailhachimi/opencall/blob/main/docs/README.md
+    about: Installing, connecting a carrier, how it works

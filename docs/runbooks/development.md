@@ -1,0 +1,45 @@
+# Development
+
+Needs Docker, Node 24 or later, pnpm 11.
+
+| Need                             | Command         |
+| -------------------------------- | --------------- |
+| Start everything on port 8080    | `make up`       |
+| Same, rebuilds when code changes | `make dev`      |
+| Types, lint, unit tests          | `make check`    |
+| End-to-end tests with real calls | `make e2e`      |
+| Delete the test stack            | `make e2e-down` |
+| Logs                             | `make logs`     |
+
+First time: `pnpm install`, and `pnpm --filter @opencall/e2e exec playwright install chromium` for the end-to-end tests.
+
+## Making test calls
+
+Connect the **Simulator** in Settings, add any number, press **Test call**. To call out, the last two digits decide what happens:
+
+| Ends with | The other phone                   |
+| --------- | --------------------------------- |
+| 00        | Answers and hums                  |
+| 01        | Busy                              |
+| 02        | Rings for ever                    |
+| 03        | Does not exist                    |
+| 04        | Answers, hangs up after 5 seconds |
+
+## How the end-to-end tests work
+
+They run on their own stack (`opencall-e2e`, port 8180): your data on port 8080 is never touched. Each test creates its own workspace and number, so 8 run at once.
+
+The simulated customer speaks at 440 Hz and the browser's microphone at 1000 Hz. The simulator records what the customer hears. So a test does not ask the app whether the call works: it listens to both ends.
+
+Twilio and the mail server are played by `fake-twilio.ts` (port 8190) and `fake-mail.ts` (port 8191), started by the tests that need them.
+
+`resilience.spec.ts` restarts services in the middle of calls. It runs last, alone.
+
+## When something fails
+
+| Symptom                                 | Cause                                                                        |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| No sound in the browser, call connected | UDP port 7882 blocked, or `PUBLIC_IP` is wrong                               |
+| Simulated calls never arrive            | The simulator remembers an old address: `docker compose restart carrier-sim` |
+| Calls fail after `redis-cli flushall`   | LiveKit lost its registration: restart everything                            |
+| Recording marked failed                 | `docker compose logs egress`                                                 |

@@ -1,0 +1,22 @@
+# What Dokploy needs to be different. `make dokploy` merges it with compose.yaml into compose.dokploy.yaml, because
+# Dokploy reads one file only.
+# Dokploy's own Traefik has ports 80 and 443 and the certificate: our gateway only listens on the Docker network.
+services:
+  gateway:
+    ports: !reset []
+    expose: ["80"]
+  sip:
+    ports:
+      # Written as variables so that the merge keeps them on one line. The script puts the numbers back.
+      - "${SIP}/udp"
+      - "${SIP}/tcp"
+      - "${RTP}/udp"
+  carrier-sim: !reset null
+  web: { develop: !reset null }
+  media: { develop: !reset null }
+  api:
+    develop: !reset null
+    environment:
+      # Never on a public server: anybody could use the simulated carrier.
+      SIMULATOR: "false"
+      WEBHOOKS_ALLOW_PRIVATE: "false"

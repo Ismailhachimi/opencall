@@ -1,0 +1,26 @@
+{
+  "name": "@opencall/media",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/main.js",
+    "dev": "tsc && (tsc -w --preserveWatchOutput & node --watch dist/main.js)",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "1.2.4",
+    "@opencall/contracts": "workspace:*",
+    "bullmq": "6.9.2",
+    "ioredis": "6.2.0",
+    "livekit-server-sdk": "2.21.0"
+  },
+  "devDependencies": {
+    "@opencall/tsconfig": "workspace:*",
+    "@types/node": "^24",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

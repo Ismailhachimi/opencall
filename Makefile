@@ -1,0 +1,29 @@
+.DEFAULT_GOAL := help
+.PHONY: help dokploy env up dev down logs ps check e2e e2e-up e2e-down
+help:      ## Show this list
+	@grep -E '^[a-z0-9-]+:.*##' Makefile | sed -E 's/^([a-z0-9-]+):.*## /\1\t/' | expand -t 14
+env:       ## Create .env with random secrets
+	@./scripts/make-env.sh
+up: env    ## Build and start everything
+	docker compose up -d --build --wait
+	@echo "OpenCall is ready: $$(grep '^APP_URL=' .env | cut -d= -f2-)"
+dev: env   ## Same, and rebuild an app when its code changes
+	docker compose up --build --watch
+down:      ## Stop. Data stays in Docker volumes
+	docker compose down
+logs:      ## Follow the logs of our three apps
+	docker compose logs -f --tail 100 api media web
+ps:        ## Show what is running
+	docker compose ps
+dokploy:   ## Rebuild compose.dokploy.yaml after a change in compose.yaml
+	@./scripts/make-dokploy.sh
+check:     ## Types, lint and unit tests
+	pnpm turbo run typecheck test && pnpm lint
+	@cp compose.dokploy.yaml .dokploy.before && ./scripts/make-dokploy.sh >/dev/null && cmp -s .dokploy.before compose.dokploy.yaml; r=$$?; rm -f .dokploy.before; [ $$r -eq 0 ] || { echo "compose.dokploy.yaml was out of date: it is rebuilt now"; exit 1; }
+E2E = docker compose -p opencall-e2e --env-file tests/e2e/e2e.env
+e2e-up:    ## Start the isolated test stack
+	$(E2E) up -d --build --wait
+e2e: e2e-up ## Real calls through the carrier simulator
+	pnpm e2e
+e2e-down:  ## Delete the test stack and its data
+	$(E2E) down -v

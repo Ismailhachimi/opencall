@@ -1,0 +1,126 @@
+import {
+  Controller,
+  Get,
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import type { Db } from '@opencall/db';
+import { sql } from 'drizzle-orm';
+import { AnalyticsController } from './analytics/analytics.controller.js';
+import { AUTH, createAuth } from './auth/auth.js';
+import { AccessGuard, Identity, Public } from './auth/context.js';
+import { CallsController } from './calls/calls.controller.js';
+import { CallEngine } from './calls/engine.js';
+import { LiveKitController } from './calls/livekit.controller.js';
+import { Media } from './calls/media.js';
+import { Recorder } from './calls/recorder.js';
+import { RoomCalls } from './calls/room-calls.js';
+import { Timers } from './calls/timers.js';
+import { CallViews } from './calls/views.js';
+import { CONFIG } from './common/config.js';
+import { DB, InfraModule } from './common/infra.module.js';
+import { Mailer } from './common/mailer.js';
+import { ContactsController } from './contacts/contacts.controller.js';
+import { IntegrationsController } from './integrations/integrations.controller.js';
+import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Presence } from './realtime/presence.js';
+import { Realtime } from './realtime/realtime.js';
+import { Allowance } from './telephony/allowance.js';
+import { NumberShop } from './telephony/number-shop.js';
+import { TelephonyController } from './telephony/telephony.controller.js';
+import { Telephony } from './telephony/telephony.service.js';
+import { Twilio } from './telephony/twilio.js';
+import { Directory } from './workspace/directory.js';
+import { InvitationsController } from './workspace/invitations.controller.js';
+import { MembersController } from './workspace/members.controller.js';
+import { Memberships } from './workspace/memberships.js';
+import { TagsController } from './workspace/tags.controller.js';
+import { TeamsController } from './workspace/teams.controller.js';
+import { WorkspaceController } from './workspace/workspace.controller.js';
+
+@Controller('api/health')
+class HealthController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get()
+  @Public()
+  async check() {
+    await this.db.execute(sql`select 1`);
+    return { ok: true };
+  }
+}
+
+/** Repeats the jobs that keep us in line with LiveKit, and calls within the monthly allowance. */
+@Injectable()
+class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly log = new Logger('Housekeeping');
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    private readonly engine: CallEngine,
+    private readonly telephony: Telephony,
+  ) {}
+
+  onApplicationBootstrap() {
+    const tick = async () => {
+      try {
+        if (this.telephony.outOfSync) await this.telephony.syncTrunks();
+        await this.engine.reconcile();
+        await this.engine.stopCallsOverLimit();
+      } catch (error) {
+        this.log.warn(`LiveKit is not reachable: ${(error as Error).message}`);
+      }
+      this.timer = setTimeout(tick, this.telephony.outOfSync ? 2_000 : 20_000);
+    };
+    void tick();
+  }
+
+  onApplicationShutdown() {
+    clearTimeout(this.timer);
+  }
+}
+
+@Module({
+  imports: [InfraModule],
+  controllers: [
+    HealthController,
+    WorkspaceController,
+    MembersController,
+    InvitationsController,
+    TeamsController,
+    TagsController,
+    TelephonyController,
+    CallsController,
+    LiveKitController,
+    ContactsController,
+    AnalyticsController,
+    IntegrationsController,
+  ],
+  providers: [
+    { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
+    { provide: APP_GUARD, useClass: AccessGuard },
+    Identity,
+    Presence,
+    Realtime,
+    Directory,
+    Memberships,
+    Twilio,
+    Telephony,
+    Allowance,
+    NumberShop,
+    CallViews,
+    Timers,
+    Media,
+    Recorder,
+    RoomCalls,
+    WebhookDispatcher,
+    CallEngine,
+    Housekeeping,
+  ],
+})
+export class AppModule {}

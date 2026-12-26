@@ -1,0 +1,52 @@
+# Call engine
+
+`apps/api/src/calls/engine.ts`. The only code that changes the state of a call.
+
+## States
+
+```mermaid
+stateDiagram-v2
+  [*] --> ringing
+  ringing --> in_progress: someone answers
+  ringing --> voicemail: nobody answers, closed
+  ringing --> ended: hang-up, busy, invalid number
+  voicemail --> ended
+  in_progress --> ended
+  ended --> [*]
+```
+
+Hold and transfer are not states: they are `calls.on_hold` and an open row in `call_transfers`.
+
+## How a change happens
+
+`change(callId, fn)` does the same thing every time:
+
+1. Open a transaction and lock the call row (`FOR UPDATE`).
+2. `fn` checks the state it expects, writes, and lists side effects.
+3. Commit.
+4. Run the side effects: LiveKit, Redis, timers, webhooks.
+5. Push the new `LiveState` to everyone concerned.
+
+So two agents who press Answer together are served one after the other. The first wins, the second gets a 409. Every handler may run twice or late without harm.
+
+## An incoming call
+
+1. LiveKit SIP puts the caller in a room and sends `participant_joined`. The caller hears ringing, and is not billed, until someone publishes audio.
+2. Welcome message or menu if there is one, then opening hours, then the queue.
+3. The queue rings everyone, or the person idle for longest (15 seconds each, then the next).
+4. Everyone busy: the caller waits with music. When someone becomes free, `offerWaitingCalls` rings them.
+5. Nobody online, or time is up: voicemail if enabled, otherwise the call ends as missed.
+
+## When things break
+
+| Event                       | What happens                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| Agent reloads the page      | 12 seconds to come back. The page rejoins by itself                                               |
+| Agent's browser dies        | LiveKit notices after about 15 seconds, we check 3 seconds later. The call ends if nobody is left |
+| API restarts                | Timers are in Redis. `reconcile` compares open calls with real rooms every 20 seconds             |
+| Media worker dies           | Its lock expires within 15 seconds and another worker takes the room                              |
+| Recording refused or failed | The call goes on. The recording is marked failed                                                  |
+
+## Adding a behaviour
+
+Change the engine inside `change`, add the step to `describe` in `apps/web/src/app/(app)/inbox/call-detail.tsx`, and write a scenario in `tests/e2e`.

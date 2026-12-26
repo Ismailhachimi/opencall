@@ -1,0 +1,46 @@
+# Security
+
+## Who can do what
+
+| Role       | Can                                                                                |
+| ---------- | ---------------------------------------------------------------------------------- |
+| Agent      | Calls, inbox, contacts, voicemails, recordings of their own conversations          |
+| Supervisor | Also every recording, analytics, silent listening                                  |
+| Admin      | Also numbers (buying included), people, teams, integrations, organization settings |
+| Owner      | Also carriers, other owners, deleting the organization                             |
+
+- One person can belong to several organizations. The current one is a cookie, only a preference: membership is checked on every request.
+- Nobody changes their own role. An admin cannot touch an owner. One owner always remains.
+- Being put in charge of a call does not open its recording.
+- The first account is free. After it, an invitation is needed, unless `OPEN_SIGNUP=true`.
+- A guard (`apps/api/src/auth/context.ts`) protects every route by default. Public routes say so with `@Public()`.
+- A removed member loses access at once: their open pages stop ringing and every request is refused.
+- An API key acts as the admin who created it. Only its hash is stored.
+- A password reset closes every open session of that person.
+
+## Secrets
+
+- Carrier credentials are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
+- `.env` holds the server secrets, readable by its owner only. **Losing `APP_SECRET` means connecting carriers again.**
+
+## Edges
+
+| Entry            | Protection                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| Passwords        | 30 attempts a minute per address, sign-in form cannot be sent before the page is ready |
+| WebSocket        | Session cookie and origin check                                                        |
+| LiveKit events   | Signed, and not reachable from outside: the gateway does not route `/internal`         |
+| Webhooks we send | Private addresses refused, no redirects. Signed with HMAC-SHA256                       |
+| SIP port         | Allowed addresses per carrier. Also close it in the firewall                           |
+| Uploaded audio   | Always converted by FFmpeg, never served as received                                   |
+
+## Toll fraud
+
+Whoever can place calls can cost you money.
+
+- **Your own carrier**: OpenCall sets no limit. Set a spending limit and allowed countries at the carrier.
+- **Numbers included in the plan**, paid by the server: a number of minutes per organization and per month, chosen countries only, no premium numbers. A call in progress is cut at the limit. `MANAGED_MAX_WORKSPACES` bounds the total. Received minutes are not capped. See [0005](../decisions/0005-organizations-and-numbers.md).
+
+## Recording and the law
+
+Most countries require telling callers they are recorded, and a limit on how long you keep it. OpenCall warns admins when recording is on without a welcome message. It does **not** delete old recordings by itself yet.

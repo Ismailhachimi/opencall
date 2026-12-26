@@ -1,0 +1,10 @@
+{
+  "extends": "@opencall/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom"]
+  },
+  "include": ["."]
+}

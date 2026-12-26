@@ -1,0 +1,37 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Remove phone numbers, names, tokens and the content of `.env`.
+        For a security problem, use [a private report](https://github.com/Ismailhachimi/opencall/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: "1. Call the number from a mobile\n2. Answer in the browser\n3. ..."
+    validations: { required: true }
+  - type: dropdown
+    id: carrier
+    attributes:
+      label: Carrier
+      options: [Simulator, Twilio, Another SIP trunk, Not about calls]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The result of `git rev-parse --short HEAD`, your browser and your system
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`make logs`, without personal data"
+      render: text

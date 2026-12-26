@@ -1,0 +1,34 @@
+{
+  "name": "@opencall/db",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "generate": "drizzle-kit generate --dialect postgresql --casing snake_case --schema ./dist/schema.js --out ./migrations",
+    "migrate": "node dist/migrate.js"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "@opencall/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@opencall/tsconfig": "workspace:*",
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "drizzle-kit": "0.31.11",
+    "typescript": "7.1.2"
+  }
+}
