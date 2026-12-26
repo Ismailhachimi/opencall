@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import {
   expect,
   heardByAgent,
@@ -18,6 +19,20 @@ import { inStorage, voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Hangs up as the API does, for when the API is stopped. The key is the one of e2e.env. */
+function closeRoom(room: string) {
+  const part = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url');
+  const claims = { iss: 'e2e', exp: Math.floor(Date.now() / 1000) + 60, video: { roomCreate: true } };
+  const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part(claims)}`;
+  const signature = createHmac('sha256', 'e2e-only-secret-e2e-only-secret-e2e').update(token);
+  const headers = [
+    `Authorization: Bearer ${token}.${signature.digest('base64url')}`,
+    'Content-Type: application/json',
+  ];
+  const service = 'http://127.0.0.1:7880/twirp/livekit.RoomService/DeleteRoom';
+  const request = ['wget', '-qO-', ...headers.map((h) => `--header=${h}`), `--post-data={"room":"${room}"}`];
+  docker('exec', 'opencall-e2e-livekit-1', ...request, service);
+}
 
 test('the API restarts during a call: nobody notices', async ({ world }) => {
   await world.addNumber();
@@ -37,6 +52,28 @@ test('the API restarts during a call: nobody notices', async ({ world }) => {
   await page.getByRole('button', { name: 'Hang up' }).click();
   await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
   expect(await world.lastCall()).toMatchObject({ outcome: 'answered' });
+});
+
+test('a voicemail ends while the API is down for long: it can be played', async ({ world }) => {
+  test.setTimeout(120_000);
+  await world.addNumber();
+  await world.ring();
+  await expect.poll(async () => (await world.active())[0]?.status, { timeout: 20_000 }).toBe('voicemail');
+  await wait(4000);
+  const id = (await world.active())[0]!.id;
+  docker('stop', '-t', '5', 'opencall-e2e-api-1');
+  closeRoom(sql(`select room from calls where id = '${id}'`));
+  // LiveKit tells the end of a file for about 15 seconds, then no more.
+  await wait(25_000);
+  const row = () => sql(`select status from recordings where call_id = '${id}'`);
+  expect(row()).toBe('recording');
+  docker('start', 'opencall-e2e-api-1');
+  await expect.poll(row, { timeout: 40_000 }).toBe('ready');
+  const call = await world.lastCall();
+  expect(call).toMatchObject({ id, outcome: 'voicemail' });
+  expect(call.recordings[0]!.durationMs).toBeGreaterThan(3000);
+  const file = await world.owner.api.get(`/api/calls/${id}/recordings/${call.recordings[0]!.id}`);
+  expect(file.status()).toBe(200);
 });
 
 test('the media worker crashes: the music comes back', async ({ world }) => {

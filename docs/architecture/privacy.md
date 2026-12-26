@@ -34,11 +34,13 @@ A prompt of kind `notice`, played after the welcome message. The ready-made text
 
 ## Deleting
 
-`Retention` runs at start and every hour. Files go first, then rows. With S3 down, the row goes and `Storage` remembers to delete the file. Calls kept for a dispute (`hold_until`, with a reason, five years at most) are skipped. Work that writes something about a conversation must go through `ifKept` (`apps/api/src/privacy/kept.ts`): it writes nothing once the person has refused or was erased.
+`Retention` runs at start and every hour. Files go first, then rows. With S3 down, the row goes and `Storage` remembers to delete the file. Calls kept for a dispute (`hold_until`, with a reason, five years at most) are skipped. The calls are locked while their files are deleted: a hold that comes at that moment is either respected or refused. Work that writes something about a conversation must go through `ifKept` (`apps/api/src/privacy/kept.ts`): it writes nothing once the person has refused or was erased.
+
+After an update from a version that kept everything, `privacy_settings.expire_from` holds the date before which nothing is deleted for its age: 30 days after the update, or as soon as somebody saves the periods. Refusals and erasures do not wait.
 
 A question without an answer in the knowledge base goes with its last call, unless a colleague had noted it before that call. The quote always goes.
 
-**Erasing a person** starts from a phone number and covers every number of the same contact:
+**Erasing a person** starts from a phone number and covers every number of the same contact, also those it had before:
 
 | Deleted                                                                                 | Kept                                                                |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |

@@ -5,16 +5,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDb, schema } from '@opencall/db';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Context } from '../auth/context.js';
+import { CallsController } from '../calls/calls.controller.js';
+import type { CallEngine } from '../calls/engine.js';
+import type { CallViews } from '../calls/views.js';
 import type { Config } from '../common/config.js';
 import { Storage } from '../common/storage.js';
 import type { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import type { Realtime } from '../realtime/realtime.js';
+import type { Directory } from '../workspace/directory.js';
 import { AccessLog } from './access-log.js';
 import { Eraser } from './eraser.js';
 import { Erasure } from './erasure.js';
 import { ErasureJournal } from './erasure-journal.js';
+import { expiresAt } from './expiry.js';
 import { Retention } from './retention.js';
 import { PhoneRules } from './rules.js';
 import { PrivacySettings } from './settings.js';
@@ -34,6 +39,9 @@ describe.skipIf(!url)('deleting, on a real database', () => {
   let erasure: Erasure;
   let retention: Retention;
   let accessLog: AccessLog;
+  let settings: PrivacySettings;
+  let controller: CallsController;
+  const told = vi.fn(async (_workspace: string, _numbers: string[]) => {});
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'opencall-privacy-'));
@@ -51,10 +59,13 @@ describe.skipIf(!url)('deleting, on a real database', () => {
     rules = new PhoneRules(db, { APP_SECRET: 'x'.repeat(40) } as Config);
     eraser = new Eraser(db, storage);
     accessLog = new AccessLog(db);
-    const webhooks = { personErased: async () => {} } as unknown as WebhookDispatcher;
+    const webhooks = { personErased: told } as unknown as WebhookDispatcher;
     const realtime = { changed: () => {} } as unknown as Realtime;
     erasure = new Erasure(db, rules, eraser, accessLog, webhooks, realtime, new ErasureJournal(storage));
-    retention = new Retention(db, new PrivacySettings(db), eraser, erasure);
+    settings = new PrivacySettings(db);
+    retention = new Retention(db, settings, eraser, erasure);
+    const [engine, views, directory] = [{} as CallEngine, {} as CallViews, {} as Directory];
+    controller = new CallsController(db, engine, views, directory, realtime, storage, accessLog);
   });
   afterAll(async () => {
     if (ctx) await db.delete(schema.workspaces).where(eq(schema.workspaces.id, ctx.workspaceId));
@@ -246,6 +257,142 @@ describe.skipIf(!url)('deleting, on a real database', () => {
       false,
       true,
     ]);
+  });
+
+  // ---------------------------------------------------------------- Kept for a dispute, at the last moment
+
+  const inAWeek = () => new Date(Date.now() + 7 * DAY).toISOString().slice(0, 10);
+  const keep = (id: string) => controller.holdForDispute(ctx, id, { until: inAWeek(), reason: 'Claim' });
+  /** Runs `work` while somebody is putting this call on hold: written, not yet committed when `work` begins. */
+  async function whileKeeping(id: string, work: () => Promise<unknown>) {
+    let running: Promise<unknown> | undefined;
+    await db.transaction(async (tx) => {
+      const held = { holdUntil: new Date(Date.now() + 7 * DAY), holdReason: 'Claim' };
+      await tx.update(schema.calls).set(held).where(eq(schema.calls.id, id));
+      running = work();
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await running;
+  }
+
+  it('a call put on hold while the old ones are being deleted is kept', async () => {
+    for (const days of [31, 366]) {
+      const { id, file, mark } = await call(phone(), ago(days));
+      await whileKeeping(id, () => retention.sweep(ctx.workspaceId, new Date()));
+      expect(existsSync(join(dir, file))).toBe(true);
+      expect(await tablesWith(mark)).toEqual(expect.arrayContaining(['recordings', 'transcripts', 'notes']));
+    }
+  });
+
+  it('a hold that comes too late is refused', async () => {
+    const { id, file } = await call(phone(), ago(366));
+    // Young enough to go with its call, and not before.
+    await db
+      .update(schema.recordings)
+      .set({ createdAt: ago(1) })
+      .where(eq(schema.recordings.callId, id));
+    let answer: Promise<unknown> | undefined;
+    const remove = vi.spyOn(storage, 'remove').mockImplementationOnce(async (files) => {
+      answer = keep(id).then(
+        () => 'kept',
+        (error) => error.status,
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      remove.mockRestore();
+      return storage.remove(files);
+    });
+    await retention.sweep(ctx.workspaceId, new Date());
+    expect(await answer).toBe(404);
+    expect(await db.select().from(schema.calls).where(eq(schema.calls.id, id))).toEqual([]);
+    expect(existsSync(join(dir, file))).toBe(false);
+    await expect(keep(randomUUID())).rejects.toThrow('Not Found');
+  });
+
+  it('an erasure waits for a call put on hold at the same moment', async () => {
+    const jean = phone();
+    const { id, file } = await call(jean, ago(1));
+    await whileKeeping(id, () => erasure.run(ctx, jean));
+    const read = async () => (await db.select().from(schema.calls).where(eq(schema.calls.id, id)))[0]!;
+    expect(await read()).toMatchObject({ remote: jean, holdReason: 'Claim' });
+    expect(existsSync(join(dir, file))).toBe(true);
+    // Erased by itself when the date passes.
+    await erasure.finish(ctx.workspaceId, new Date(Date.now() + 9 * DAY));
+    expect(await read()).toMatchObject({ remote: 'anonymous', holdReason: null });
+    expect(existsSync(join(dir, file))).toBe(false);
+  });
+
+  // ---------------------------------------------------------------- The numbers a person had before
+
+  it('forgets the numbers this person had before', async () => {
+    const [before, now] = [phone(), phone()];
+    const [contact] = await db
+      .insert(schema.contacts)
+      .values({ workspaceId: ctx.workspaceId, firstName: 'Jean' })
+      .returning();
+    const ids = { workspaceId: ctx.workspaceId, contactId: contact!.id };
+    await db.insert(schema.contactPhones).values({ ...ids, e164: now });
+    await rules.set(ctx.workspaceId, before, { neverRecord: true }, ctx.memberId);
+    await call(before, ago(2), { contactId: contact!.id });
+    told.mockClear();
+    await erasure.run(ctx, now);
+    expect([await tablesWith(before), await tablesWith(now)]).toEqual([[], []]);
+    expect((await rules.of(ctx.workspaceId, before)).neverRecord).toBe(true);
+    // Their messages are removed too, and other tools forget both.
+    expect(told.mock.calls[0]![1].sort()).toEqual([before, now].sort());
+  });
+
+  // ---------------------------------------------------------------- The first month after an update
+
+  it('deletes nothing for its age until the owner had time to choose, or has chosen', async () => {
+    const expireFrom = new Date(Date.now() + 30 * DAY);
+    await settings.settings(ctx.workspaceId);
+    const mine = eq(schema.privacySettings.workspaceId, ctx.workspaceId);
+    await db.update(schema.privacySettings).set({ expireFrom }).where(mine);
+    const jean = phone();
+    const [old, refused, erased] = [
+      await call(phone(), ago(400)),
+      await call(phone(), ago(1), { capture: 'refused' }),
+      await call(jean, ago(400), { holdUntil: ago(1) }),
+    ];
+    const request = { workspaceId: ctx.workspaceId, hash: rules.hash(ctx.workspaceId, jean) };
+    await db.insert(schema.erasures).values(request);
+    await retention.sweep(ctx.workspaceId, new Date());
+    expect(await tablesWith(old.mark)).toEqual(EVERYWHERE);
+    expect(existsSync(join(dir, old.file))).toBe(true);
+    // What people asked for does not wait.
+    expect(await tablesWith(refused.mark)).toEqual(['call_reviews', 'notes']);
+    expect(await tablesWith(erased.mark)).toEqual([]);
+
+    // The date shown is the real one.
+    const row = await settings.settings(ctx.workspaceId);
+    expect((await settings.view(ctx.workspaceId)).expireFrom).toBe(expireFrom.toISOString());
+    const recording = { kind: 'call' as const, createdAt: ago(400) };
+    const past = { startedAt: ago(400), holdUntil: null };
+    expect(expiresAt(recording, past, row)).toEqual(expireFrom);
+    expect(expiresAt({ ...recording, createdAt: ago(-10) }, { ...past, startedAt: ago(-10) }, row)).toEqual(
+      new Date(ago(-10).getTime() + 30 * DAY),
+    );
+
+    // Another setting changes nothing to it. The periods, even the same ones, end the wait.
+    await settings.save(settings.preview(row, { privacyContact: 'Jean' }, ctx));
+    expect((await settings.view(ctx.workspaceId)).expireFrom).not.toBeNull();
+    await settings.save(settings.preview(row, { recordingDays: 30 }, ctx));
+    expect((await settings.view(ctx.workspaceId)).expireFrom).toBeNull();
+    await retention.sweep(ctx.workspaceId, new Date());
+    expect(await tablesWith(old.mark)).toEqual([]);
+    expect(existsSync(join(dir, old.file))).toBe(false);
+  });
+
+  it('starts deleting by itself when the month is over', async () => {
+    const mine = eq(schema.privacySettings.workspaceId, ctx.workspaceId);
+    await db
+      .update(schema.privacySettings)
+      .set({ expireFrom: ago(0.01) })
+      .where(mine);
+    const old = await call(phone(), ago(400));
+    expect((await settings.view(ctx.workspaceId)).expireFrom).toBeNull();
+    await retention.sweep(ctx.workspaceId, new Date());
+    expect(await tablesWith(old.mark)).toEqual([]);
   });
 
   it('a listening is one line, even when the player opens several requests at once', async () => {

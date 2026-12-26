@@ -7,7 +7,7 @@ import { DB } from '../common/infra.module.js';
 import { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import { Realtime } from '../realtime/realtime.js';
 import { AccessLog } from './access-log.js';
-import { Eraser } from './eraser.js';
+import { AT_ONCE, Eraser } from './eraser.js';
 import { ErasureJournal } from './erasure-journal.js';
 import { PhoneRules } from './rules.js';
 
@@ -44,7 +44,7 @@ export class Erasure {
     const view = await this.count(person);
     // Written first: if the server stops in the middle, `finish` does the rest.
     const requests = await this.db.transaction(async (tx) => {
-      await this.rules.forget(tx, workspaceId, person.numbers);
+      await this.rules.forget(tx, workspaceId, person.remotes);
       if (person.contactIds.length) {
         await tx
           .delete(contacts)
@@ -74,13 +74,13 @@ export class Erasure {
       );
       return requests;
     });
-    await this.forgetCalls(person.free);
+    const left = await this.forgetCalls(person.free, new Date());
     // Calls kept for a dispute leave this open. See `finish`.
-    if (!view.held) {
+    if (!view.held && !left.length) {
       const ids = requests.map((r) => r.id);
       await this.db.update(erasures).set({ doneAt: new Date() }).where(inArray(erasures.id, ids));
     }
-    await this.webhooks.personErased(workspaceId, person.numbers);
+    await this.webhooks.personErased(workspaceId, person.remotes);
     this.realtime.changed(workspaceId, 'calls', 'contacts');
     return view;
   }
@@ -155,21 +155,30 @@ export class Erasure {
       return at && r.startedAt < at;
     });
     const waiting = theirs.filter((r) => r.status !== 'ended' || (r.holdUntil && r.holdUntil > now));
-    await this.forgetCalls(theirs.filter((r) => !waiting.includes(r)).map((r) => r.id));
+    const free = theirs.filter((r) => !waiting.includes(r)).map((r) => r.id);
+    const left = new Set(await this.forgetCalls(free, now));
+    waiting.push(...theirs.filter((r) => left.has(r.id)));
     const still = new Set(waiting.map((r) => hashes.get(r.remote)));
     const done = open.filter((e) => !still.has(e.hash)).map((e) => e.id);
     if (done.length) await this.db.update(erasures).set({ doneAt: now }).where(inArray(erasures.id, done));
   }
 
-  /** The call stays for the statistics, without the person. */
-  private async forgetCalls(ids: string[]) {
-    for (let i = 0; i < ids.length; i += 200) {
-      const batch = ids.slice(i, i + 200);
-      const files = await this.eraser.recordingsOf(batch);
-      if ((await this.eraser.recordings(files)) < files.length) {
-        throw new ConflictException('Some recordings could not be deleted. Try again');
-      }
+  /**
+   * The call stays for the statistics, without the person. Returns those that were not touched, because somebody has
+   * just put them on hold for a dispute.
+   */
+  private async forgetCalls(ids: string[], now: Date): Promise<string[]> {
+    const left: string[] = [];
+    for (let i = 0; i < ids.length; i += AT_ONCE) {
       await this.db.transaction(async (tx) => {
+        const rows = await this.eraser.lock(tx, inArray(calls.id, ids.slice(i, i + AT_ONCE)));
+        const isHeld = (r: (typeof rows)[number]) => !!r.holdUntil && r.holdUntil > now;
+        left.push(...rows.filter(isHeld).map((r) => r.id));
+        const batch = rows.filter((r) => !isHeld(r)).map((r) => r.id);
+        const files = await this.eraser.recordingsOf(batch);
+        if ((await this.eraser.recordings(files)) < files.length) {
+          throw new ConflictException('Some recordings could not be deleted. Try again');
+        }
         for (const id of batch) {
           const erased = { remote: NOBODY, room: `erased-${id}`, remoteIdentity: '', contactId: null };
           await tx
@@ -182,6 +191,7 @@ export class Erasure {
         await this.eraser.written(tx, batch);
       });
     }
+    return left;
   }
 
   private async find(workspaceId: string, input: string) {

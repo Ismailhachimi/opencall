@@ -51,6 +51,8 @@ export interface PrivacyView {
   coachingDays: number;
   voicemailDays: number;
   callDays: number;
+  /** Nothing is deleted for its age before this moment. Null: the periods apply. */
+  expireFrom: string | null;
   noticeUrl: string | null;
   privacyContact: string | null;
   staffInformedAt: string | null;

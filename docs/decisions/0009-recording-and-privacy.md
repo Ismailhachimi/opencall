@@ -31,6 +31,7 @@ The other way is to ring at once and connect only when the notice ends. The pers
 ## Consequences
 
 - A number set to record before this version has no notice and no reason: it stops recording until an owner writes one. Nobody is recorded unaware in the meantime.
+- An organization that used an earlier version, which deleted nothing, gets 30 days after the update before the first deletion. The settings page says the date. Waiting for somebody to confirm would have kept everything for ever where nobody does.
 - The recorder cannot pause a file. A pause ends one and resuming starts another, so a call can have several recordings, and the first 0.7 to 0.9 seconds after each start are missing.
 - Holds and the talk between colleagues before a transfer are no longer recorded.
 - **Wrong choice** for a business that must prove every word by law: the start of each part is missing.

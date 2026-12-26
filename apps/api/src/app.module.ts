@@ -95,6 +95,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Housekeeping');
   private timer?: NodeJS.Timeout;
   private registrationsTimer?: NodeJS.Timeout;
+  private recordingsTimer?: NodeJS.Timeout;
 
   constructor(
     private readonly engine: CallEngine,
@@ -118,11 +119,18 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
       this.registrationsTimer = setTimeout(follow, 5_000);
     };
     void follow();
+    // Apart: finishing a long file takes seconds, and calls do not wait for it.
+    const finish = async () => {
+      await this.engine.finishLostRecordings().catch((e) => this.log.warn(`Recordings: ${e.message}`));
+      this.recordingsTimer = setTimeout(finish, 20_000);
+    };
+    void finish();
   }
 
   onApplicationShutdown() {
     clearTimeout(this.timer);
     clearTimeout(this.registrationsTimer);
+    clearTimeout(this.recordingsTimer);
   }
 }
 

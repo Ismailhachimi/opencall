@@ -44,10 +44,12 @@ So two agents who press Answer together are served one after the other. The firs
 | Agent reloads the page             | 12 seconds to come back. The page rejoins by itself                                               |
 | Agent's browser dies               | LiveKit notices after about 15 seconds, we check 3 seconds later. The call ends if nobody is left |
 | API restarts                       | Timers are in Redis. `reconcile` compares open calls with real rooms every 20 seconds             |
+| API dies between commit and effect | A timer or an order to the media worker is never sent. `reconcile` finds what is late and does it |
 | Media worker dies                  | Its lock expires within 15 seconds and another worker takes the room                              |
 | The recorder is full or down       | The call goes on. The recording is marked failed                                                  |
 | The notice cannot be played        | The call goes on, 15 seconds late at most, and is not recorded                                    |
 | An order to stop recording is lost | `reconcile` gives it again within 20 seconds                                                      |
+| The end of a recording is lost     | We ask LiveKit about files open for more than 30 seconds, every 20 seconds                        |
 
 ## Adding a behaviour
 
