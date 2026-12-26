@@ -480,6 +480,11 @@ export const privacySettings = pgTable('privacy_settings', {
   coachingDays: integer().notNull().default(90),
   voicemailDays: integer().notNull().default(90),
   callDays: integer().notNull().default(365),
+  /**
+   * Nothing is deleted for its age before this moment. Set when an older version, which kept everything, is updated:
+   * the owner has time to choose the periods. Null: they apply.
+   */
+  expireFrom: at(),
   /** Shown on the public page and in the notices. */
   noticeUrl: text(),
   privacyContact: text(),
@@ -592,6 +597,8 @@ export const callInsights = pgTable(
     model: text(),
     promptVersion: integer(),
     updatedAt: createdAt(),
+    /** When the present series of tries began. Null: at `createdAt`. We give up three days after it. */
+    tryingSince: at(),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.workspaceId), index().on(t.topicId)],
@@ -611,6 +618,8 @@ export const coachingNotes = pgTable(
     advice: jsonb().$type<CoachingAdvice[]>().notNull().default([]),
     model: text(),
     promptVersion: integer(),
+    /** Same as in `call_insights`. */
+    tryingSince: at(),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.callId, t.memberId), index().on(t.memberId)],
@@ -658,8 +667,11 @@ export const aiUsage = pgTable(
   'ai_usage',
   {
     id: id(),
-    workspaceId: workspaceId(),
+    /** Null: that organization was deleted. What it spent on the key of the server still counts. */
+    workspaceId: uuid().references(() => workspaces.id, { onDelete: 'set null' }),
     callId: uuid().references(() => calls.id, { onDelete: 'set null' }),
+    /** Paid by whoever runs the server, and not by the organization with its own key. */
+    paidByServer: boolean().notNull().default(false),
     purpose: text().$type<'insight' | 'coaching' | 'answer' | 'draft'>().notNull(),
     provider: text().$type<AiProvider>().notNull(),
     model: text().notNull(),
@@ -672,7 +684,7 @@ export const aiUsage = pgTable(
     settledAt: at(),
     createdAt: createdAt(),
   },
-  (t) => [index().on(t.workspaceId, t.createdAt)],
+  (t) => [index().on(t.workspaceId, t.createdAt), index().on(t.createdAt), index().on(t.callId)],
 );
 
 // --- Knowledge base ---------------------------------------------------------------------------------
@@ -766,7 +778,7 @@ export const kbGapCalls = pgTable(
     recordingId: uuid().references(() => recordings.id, { onDelete: 'set null' }),
     atMs: integer().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.gapId, t.callId] }), index().on(t.callId)],
+  (t) => [primaryKey({ columns: [t.gapId, t.callId] }), index().on(t.callId), index().on(t.recordingId)],
 );
 
 // --- Integrations -------------------------------------------------------------------------------

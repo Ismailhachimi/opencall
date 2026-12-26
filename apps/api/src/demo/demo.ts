@@ -723,13 +723,14 @@ async function fill(db: Db) {
   await Promise.all([
     insert(schema.callEvents, rows.events),
     insert(schema.callTransfers, rows.transfers),
-    insert(schema.recordings, rows.recordings).then(() => insert(schema.transcripts, rows.transcripts)),
+    insert(schema.recordings, rows.recordings).then(() =>
+      Promise.all([insert(schema.transcripts, rows.transcripts), insert(schema.kbGapCalls, rows.gapCalls)]),
+    ),
     insert(schema.callInsights, rows.insights),
     insert(schema.notes, rows.notes),
     insert(schema.callTags, rows.callTags),
     insert(schema.callMetrics, rows.metrics),
     insert(schema.coachingNotes, rows.coaching),
-    insert(schema.kbGapCalls, rows.gapCalls),
     insert(schema.callReviews, rows.reviews),
   ]);
   await db.execute(sql`analyze`);

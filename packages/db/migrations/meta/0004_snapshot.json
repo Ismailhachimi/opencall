@@ -1,5 +1,5 @@
 {
-  "id": "920c978f-386c-48d7-9edc-1616e012e58a",
+  "id": "a5e5496d-64d5-476f-b41f-1078eac532c5",
   "prevId": "6835d219-27c1-4a7d-ba4a-abc3c0a101b4",
   "version": "7",
   "dialect": "postgresql",
@@ -373,13 +373,20 @@
           "name": "workspace_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "call_id": {
           "name": "call_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "paid_by_server": {
+          "name": "paid_by_server",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "purpose": {
           "name": "purpose",
@@ -468,6 +475,36 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "ai_usage_created_at_index": {
+          "name": "ai_usage_created_at_index",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_usage_call_id_index": {
+          "name": "ai_usage_call_id_index",
+          "columns": [
+            {
+              "expression": "call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -481,7 +518,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "ai_usage_call_id_calls_id_fk": {
@@ -792,6 +829,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "trying_since": {
+          "name": "trying_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1834,6 +1877,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "trying_since": {
+          "name": "trying_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2634,6 +2683,21 @@
           "columns": [
             {
               "expression": "call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "kb_gap_calls_recording_id_index": {
+          "name": "kb_gap_calls_recording_id_index",
+          "columns": [
+            {
+              "expression": "recording_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3835,6 +3899,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 365
+        },
+        "expire_from": {
+          "name": "expire_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "notice_url": {
           "name": "notice_url",
