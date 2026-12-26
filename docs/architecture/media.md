@@ -45,7 +45,7 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 4. Card numbers are removed, first from the recording, then from the text. Only then is the text saved.
 5. When every recording of the call is done, `call_metrics` is computed and the next step is called.
 
-What was said on hold, or between two agents before a transfer, is **never sent nor written**, for the recordings made when it was still recorded and the second it takes to stop.
+What was said on hold, or between two agents before a transfer, is **never sent nor written**. New recordings hold none of it, except the second it takes to stop.
 
 The rows are the truth, the queue in Redis only makes it quick. Every minute, and when the API starts, forgotten rows are found again. When the service does not answer, the next try comes after 1 minute, then 2, 4... up to 1 hour, for a day.
 

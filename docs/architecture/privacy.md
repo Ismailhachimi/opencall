@@ -34,7 +34,7 @@ A prompt of kind `notice`, played after the welcome message. The ready-made text
 
 ## Deleting
 
-`Retention` runs at start and every hour. Files go first, then rows. With S3 down, the row goes and `Storage` remembers to delete the file. Calls kept for a dispute (`hold_until`, with a reason, five years at most) are skipped. It also removes what an analysis wrote after its call was refused or erased.
+`Retention` runs at start and every hour. Files go first, then rows. With S3 down, the row goes and `Storage` remembers to delete the file. Calls kept for a dispute (`hold_until`, with a reason, five years at most) are skipped. Work that writes something about a conversation must go through `ifKept` (`apps/api/src/privacy/kept.ts`): it writes nothing once the person has refused or was erased.
 
 A question without an answer in the knowledge base goes with its last call, unless a colleague had noted it before that call. The quote always goes.
 
