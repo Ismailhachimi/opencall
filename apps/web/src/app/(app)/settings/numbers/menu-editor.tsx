@@ -86,7 +86,7 @@ export function MenuEditor({
             onChange([...value, { digit, label: teams[0]!.name, teamId: teams[0]!.id }]);
           }}
         >
-          <Plus size={15} /> {t('Another key', 'Une autre touche')}
+          <Plus size={16} /> {t('Another key', 'Une autre touche')}
         </Button>
       )}
       {value && (

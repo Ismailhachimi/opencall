@@ -106,14 +106,14 @@ function Remove({ name }: { name: string }) {
   });
   return (
     <form
-      className="grid gap-4 border-t border-rule pt-7"
+      className="grid gap-4 border-t border-ink pt-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         remove.mutate();
       }}
     >
       <div>
-        <h2 className="text-lg">{t('Delete this organization', 'Supprimer cette organisation')}</h2>
+        <h2 className="text-md">{t('Delete this organization', 'Supprimer cette organisation')}</h2>
         <p className="mt-1 text-soft">
           {t(
             'Its people, contacts, calls and recordings are erased. This cannot be undone. Remove its phone numbers first.',

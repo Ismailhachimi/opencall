@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe, useNumbers, usePlan } from '@/lib/queries';
-import { run } from '@/phone/handset';
+import { run } from '@/phone/run';
 import { Button, Dialog, IconButton, Loading } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { AddNumber } from './add-number';
@@ -47,28 +47,27 @@ export default function NumbersPage() {
   return (
     <div className="grid grid-cols-1 gap-12">
       <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg">{t('Phone numbers', 'Numéros de téléphone')}</h2>
+        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
+          <h2 className="text-md">{t('Phone numbers', 'Numéros de téléphone')}</h2>
           {canAdd && !!numbers?.length && (
             <Button onClick={() => setDialog('add')}>
-              <Plus size={17} /> {t('Add a number', 'Ajouter un numéro')}
+              <Plus size={16} /> {t('Add a number', 'Ajouter un numéro')}
             </Button>
           )}
         </div>
         {numbers?.length ? (
-          <ul className="border-t border-rule">
+          <ul>
             {numbers.map((n) => (
               <li
                 key={n.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule py-3"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule py-2"
               >
-                <span className="flex min-w-60 flex-1 items-baseline gap-2">
-                  <span className="font-semibold">{n.label}</span>
+                <span className="grid min-w-60 flex-1 grid-cols-[minmax(0,1fr)_4rem_10rem] max-sm:basis-full max-sm:grid-cols-[minmax(0,1fr)_4rem_auto] items-baseline gap-3">
+                  <span className="truncate font-semibold">{n.label}</span>
                   <span className={`text-sm ${n.openNow ? 'text-live' : 'text-soft'}`}>
                     {n.openNow ? t('Open', 'Ouvert') : t('Closed', 'Fermé')}
                   </span>
-                  <span aria-hidden className="leader" />
-                  <span className="num text-lg font-medium">{formatPhone(n.e164, country)}</span>
+                  <span className="num">{formatPhone(n.e164, country)}</span>
                 </span>
                 {simulated(n.connectionId) && (
                   <Button
@@ -85,14 +84,14 @@ export default function NumbersPage() {
                   </Button>
                 )}
                 <Button size="sm" variant="secondary" onClick={() => setEditing(n.id)}>
-                  <Settings2 size={15} /> {t('Set up', 'Configurer')}
+                  <Settings2 size={16} /> {t('Set up', 'Configurer')}
                 </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="rounded-lg border border-rule bg-paper p-6">
-            <p className="wide text-lg font-bold">
+          <div className="py-5">
+            <p className="text-lg font-semibold">
               {canAdd
                 ? t('Add your first number', 'Ajoutez votre premier numéro')
                 : t('Connect a carrier first', 'Connectez d’abord un opérateur')}
@@ -142,23 +141,22 @@ export default function NumbersPage() {
 
       {(carriers.length > 0 || (plan && owner && !!numbers?.length)) && (
         <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg">{t('Carriers', 'Opérateurs')}</h2>
+          <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
+            <h2 className="text-md">{t('Carriers', 'Opérateurs')}</h2>
             {owner && (
               <Button variant="secondary" onClick={() => setDialog('connect')}>
-                <Plus size={17} />{' '}
+                <Plus size={16} />{' '}
                 {carriers.length
                   ? t('Connect another', 'En connecter un autre')
                   : t('Connect a carrier', 'Connecter un opérateur')}
               </Button>
             )}
           </div>
-          <ul className="border-t border-rule">
+          <ul>
             {carriers.map((c) => (
               <li key={c.id} className="flex items-center gap-3 border-b border-rule py-2.5">
-                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="grid min-w-0 flex-1 grid-cols-2 items-baseline gap-3">
                   <span className="font-semibold">{c.label}</span>
-                  <span aria-hidden className="leader" />
                   <span className="num truncate text-soft">{c.detail}</span>
                 </span>
                 {owner && (

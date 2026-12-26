@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { Logo } from './logo';
 
-/** The cover of the directory, with a form on it. */
+/** One form, on the page. The same frame as inside: a line of 64 px at the top, then the work. */
 export function AuthPage({
   title,
   intro,
@@ -11,28 +12,16 @@ export function AuthPage({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <div className="flex flex-col justify-between bg-cover px-8 py-8 text-on-cover lg:px-14 lg:py-12">
-        <p className="wide text-2xl font-extrabold tracking-tight">OpenCall</p>
-        <div aria-hidden className="my-10 hidden w-fit grid-cols-3 gap-[2.6vw] lg:grid">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((k) => (
-            <span
-              key={k}
-              className="wide grid w-[1.1em] place-items-center text-[5.4vw] font-extrabold leading-none"
-            >
-              {k}
-            </span>
-          ))}
-        </div>
-        <span />
-      </div>
-      <div className="flex items-start bg-paper px-8 py-10 lg:items-center lg:px-16">
-        <div className="w-full max-w-sm">
-          <h1 className="text-3xl">{title}</h1>
-          {intro && <div className="mt-2 text-soft">{intro}</div>}
-          <div className="mt-8">{children}</div>
-        </div>
-      </div>
-    </main>
+    <div className="grid min-h-dvh grid-rows-[4rem_1fr] bg-paper">
+      <header className="flex items-center gap-3 border-b border-rule bg-sheet px-5">
+        <Logo />
+        <span className="text-xl font-semibold">OpenCall</span>
+      </header>
+      <main className="mx-auto w-full max-w-md px-6 pb-16 pt-10 sm:pt-24">
+        <h1 className="text-2xl">{title}</h1>
+        {intro && <div className="mt-2 text-md text-soft">{intro}</div>}
+        <div className="mt-6 border-t border-ink pt-6">{children}</div>
+      </main>
+    </div>
   );
 }

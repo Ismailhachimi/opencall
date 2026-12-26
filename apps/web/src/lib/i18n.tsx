@@ -1,5 +1,6 @@
 'use client';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { french } from './french';
 
 export type Language = 'en' | 'fr';
 const Context = createContext<{ language: Language; setLanguage: (l: Language) => void }>({
@@ -25,10 +26,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 export const useLanguage = () => useContext(Context);
 
-/** Both texts sit side by side in the code, so neither can be forgotten: `t('Hang up', 'Raccrocher')`. */
+/**
+ * Both texts sit side by side in the code, so neither can be forgotten: `t('Hang up', 'Raccrocher')`.
+ * Type ordinary spaces in French: the no-break ones are put in here.
+ */
 export function useT() {
   const { language } = useContext(Context);
-  return useCallback((en: string, fr: string) => (language === 'fr' ? fr : en), [language]);
+  return useCallback((en: string, fr: string) => (language === 'fr' ? french(fr) : en), [language]);
 }
 export type T = ReturnType<typeof useT>;
 

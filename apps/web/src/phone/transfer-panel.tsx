@@ -1,0 +1,90 @@
+'use client';
+import type { TransferMode } from '@opencall/contracts';
+import { useState } from 'react';
+import { useT } from '@/lib/i18n';
+import { useMe, useMembers, usePresenceNames } from '@/lib/queries';
+import { Button, moveInGroup, PresenceDot, SearchField } from '@/ui/kit';
+import { run } from './run';
+import { transfer, usePhone } from './store';
+
+/** One line per colleague, free ones first. Nothing in the bar moves while it is open. */
+export function TransferPanel({ onDone }: { onDone: () => void }) {
+  const t = useT();
+  const { data: me } = useMe();
+  const { data: members = [], isPending } = useMembers();
+  const busy = usePhone((s) => s.busy);
+  const presence = usePresenceNames();
+  const [search, setSearch] = useState('');
+  const free = (p: keyof typeof presence) => p === 'available' || p === 'away';
+  const others = members
+    .filter((m) => m.id !== me?.member?.id)
+    .sort((a, b) => Number(free(b.presence)) - Number(free(a.presence)) || a.name.localeCompare(b.name));
+  const shown = others.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const go = (id: string, mode: TransferMode) =>
+    run(async () => {
+      await transfer(id, mode);
+      onDone();
+    });
+  if (!isPending && !others.length) {
+    return (
+      <p className="p-4 text-soft">
+        {t('Nobody else in your organization yet.', 'Personne d’autre dans votre organisation.')}
+      </p>
+    );
+  }
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the arrows go from the field to the buttons
+    <div onKeyDown={(e) => moveInGroup(e, '[data-stop]')}>
+      <div className="p-3">
+        <SearchField
+          data-stop
+          value={search}
+          onChange={setSearch}
+          label={t('Colleague', 'Collègue')}
+          onKeyDown={(e) => {
+            const first = shown.find((m) => free(m.presence));
+            if (e.key === 'Enter' && search && first) go(first.id, 'warm');
+          }}
+        />
+      </div>
+      <ul className="max-h-72 overflow-y-auto border-t border-ink">
+        {shown.map((m) => (
+          <li
+            key={m.id}
+            className="flex min-h-11 items-center gap-2 border-b border-rule px-3 last:border-0 max-lg:min-h-14"
+          >
+            <PresenceDot presence={m.presence} />
+            <span className={`truncate ${free(m.presence) ? 'font-semibold' : 'text-soft'}`}>{m.name}</span>
+            <span className="ml-auto whitespace-nowrap text-sm text-soft">{presence[m.presence]}</span>
+            {free(m.presence) && (
+              <>
+                <Button
+                  size="sm"
+                  data-stop
+                  disabled={busy}
+                  aria-label={t(`Talk first, ${m.name}`, `Parler d’abord, ${m.name}`)}
+                  onClick={() => go(m.id, 'warm')}
+                >
+                  {t('Talk first', 'Parler d’abord')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-stop
+                  disabled={busy}
+                  aria-label={t(`Send now, ${m.name}`, `Envoyer, ${m.name}`)}
+                  onClick={() => go(m.id, 'blind')}
+                >
+                  {t('Send now', 'Envoyer')}
+                </Button>
+              </>
+            )}
+          </li>
+        ))}
+        {!isPending && !shown.length && (
+          <li className="px-3 py-3 text-soft">{t('Nobody by that name', 'Personne de ce nom')}</li>
+        )}
+      </ul>
+    </div>
+  );
+}

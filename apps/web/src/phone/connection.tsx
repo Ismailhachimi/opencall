@@ -1,10 +1,10 @@
 'use client';
 import type { LiveState } from '@opencall/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { useT } from '@/lib/i18n';
-import { startRinging, stopRinging, unlockSound } from './ringer';
+import { knock, startRinging, stopRinging, unlockSound } from './ringer';
 import { receiveLive, setOffline, usePhone } from './store';
 
 /** Keeps this browser in line with the server, and makes it ring. Draws nothing. */
@@ -42,6 +42,14 @@ export function PhoneConnection() {
     else stopRinging();
     return stopRinging;
   }, [first, onCall]);
+
+  // During a conversation: one soft knock per new caller, and no more.
+  const known = useRef(0);
+  const count = ringing.length;
+  useEffect(() => {
+    if (onCall && count > known.current) knock();
+    known.current = count;
+  }, [count, onCall]);
 
   const id = first?.id;
   const who = first ? (first.contact?.name ?? first.remote) : '';

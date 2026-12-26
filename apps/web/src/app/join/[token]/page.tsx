@@ -42,11 +42,7 @@ export default function Join() {
       ) : (
         <>
           <Credentials key={mode} mode={mode} email={email} onDone={() => join.mutateAsync()} />
-          <button
-            type="button"
-            onClick={() => setMode(mode === 'up' ? 'in' : 'up')}
-            className="mt-6 font-semibold underline underline-offset-4"
-          >
+          <button type="button" onClick={() => setMode(mode === 'up' ? 'in' : 'up')} className="mt-6 link">
             {mode === 'up'
               ? t('I already have an account', 'J’ai déjà un compte')
               : t('Create an account instead', 'Créer plutôt un compte')}

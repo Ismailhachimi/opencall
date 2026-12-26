@@ -1,4 +1,5 @@
-import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/source-sans-3/index.css';
+import '@fontsource/b612/700.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
@@ -7,8 +8,8 @@ import { Providers } from './providers';
 export const metadata: Metadata = { title: 'OpenCall', description: 'The open source business phone' };
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffd500' },
-    { media: '(prefers-color-scheme: dark)', color: '#14130f' },
+    { media: '(prefers-color-scheme: light)', color: '#ecefec' },
+    { media: '(prefers-color-scheme: dark)', color: '#131816' },
   ],
 };
 

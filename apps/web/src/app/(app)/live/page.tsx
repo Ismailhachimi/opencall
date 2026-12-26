@@ -1,14 +1,14 @@
 'use client';
 import { type CallView, formatPhone } from '@opencall/contracts';
 import { ArrowDownLeft, ArrowUpRight, Headphones, Square } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { clock } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { useActiveCalls, useCan, useMe, useMembers } from '@/lib/queries';
-import { run } from '@/phone/handset';
+import { secondsSince, useNow } from '@/lib/now';
+import { useActiveCalls, useCan, useMe, useMembers, usePresenceNames } from '@/lib/queries';
+import { run } from '@/phone/run';
 import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
-import { Button, Empty, Loading, PageHeader, PresenceDot } from '@/ui/kit';
+import { Button, Loading, PageHeader, PresenceDot, SectionTitle } from '@/ui/kit';
 
 /** What is happening right now: calls on the left, people on the right. */
 export default function LivePage() {
@@ -17,42 +17,35 @@ export default function LivePage() {
   const { data: members = [] } = useMembers();
   const order = { on_call: 0, available: 1, away: 2, offline: 3 };
   const people = [...members].sort((a, b) => order[a.presence] - order[b.presence]);
-  const label = {
-    available: t('Available', 'Disponible'),
-    away: t('Away', 'Absent'),
-    on_call: t('On a call', 'En ligne'),
-    offline: t('Offline', 'Hors ligne'),
-  };
+  const label = usePresenceNames();
   return (
     <>
-      <PageHeader title={t('Live', 'En direct')} />
-      <div className="grid gap-x-10 gap-y-8 px-6 py-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
+      <PageHeader title={t('Live', 'Direct')} />
+      <div className="grid gap-x-10 gap-y-8 px-6 py-5 max-lg:px-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <section>
-          <h2 className="mb-3 text-lg">{t('Calls in progress', 'Appels en cours')}</h2>
+          <SectionTitle under>{t('Calls in progress', 'Appels en cours')}</SectionTitle>
           {isPending ? (
             <Loading />
           ) : calls?.length ? (
-            <ul className="border-t border-rule">
+            <ul>
               {calls.map((call) => (
                 <LiveCall key={call.id} call={call} />
               ))}
             </ul>
           ) : (
-            <div className="-mx-6 border-y border-rule">
-              <Empty title={t('All quiet', 'Tout est calme')}>
-                {t(
-                  'Calls appear here the moment they start.',
-                  'Les appels apparaissent ici dès qu’ils commencent.',
-                )}
-              </Empty>
-            </div>
+            <p className="py-4 text-soft">
+              {t(
+                'Nobody is on the phone. Calls appear here the moment they start.',
+                'Personne n’est au téléphone. Les appels apparaissent ici dès qu’ils commencent.',
+              )}
+            </p>
           )}
         </section>
         <section>
-          <h2 className="mb-3 text-lg">{t('Team', 'Équipe')}</h2>
-          <ul className="border-t border-rule">
+          <SectionTitle under>{t('Team', 'Équipe')}</SectionTitle>
+          <ul>
             {people.map((m) => (
-              <li key={m.id} className="flex items-center gap-2.5 border-b border-rule py-2.5">
+              <li key={m.id} className="flex items-center gap-2.5 border-b border-rule py-2">
                 <PresenceDot presence={m.presence} />
                 <span className="truncate font-semibold">{m.name}</span>
                 <span className="ml-auto whitespace-nowrap text-sm text-soft">{label[m.presence]}</span>
@@ -71,18 +64,13 @@ function LiveCall({ call }: { call: CallView }) {
   const supervisor = useCan('supervisor');
   const listening = usePhone((s) => s.listening === call.id);
   const onCall = usePhone((s) => !!s.live.current);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const since = Date.parse(call.answeredAt ?? call.startedAt);
+  const now = useNow();
   const waiting = call.status === 'ringing' && call.direction === 'inbound';
   const Icon = call.direction === 'inbound' ? ArrowDownLeft : ArrowUpRight;
   const canListen = supervisor && call.status === 'in_progress' && call.agent?.id !== me?.member?.id;
   return (
-    <li className={`flex items-center gap-4 border-b border-rule px-3 py-3 ${waiting ? 'bg-wait-tint' : ''}`}>
-      <Icon size={19} className="shrink-0 text-soft" />
+    <li className="flex items-center min-h-12 gap-4 border-b border-rule py-1.5 pl-2">
+      <Icon size={20} className="shrink-0 text-soft" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">
           {call.contact?.name ?? formatPhone(call.remote, me?.workspace?.country)}
@@ -101,7 +89,7 @@ function LiveCall({ call }: { call: CallView }) {
       {canListen &&
         (listening ? (
           <Button size="sm" onClick={phone.stopListening}>
-            <Square size={14} /> {t('Stop', 'Arrêter')}
+            <Square size={16} /> {t('Stop', 'Arrêter')}
           </Button>
         ) : (
           <Button
@@ -110,10 +98,12 @@ function LiveCall({ call }: { call: CallView }) {
             disabled={onCall}
             onClick={() => run(() => phone.listen(call.id))}
           >
-            <Headphones size={15} /> {t('Listen', 'Écouter')}
+            <Headphones size={16} /> {t('Listen', 'Écouter')}
           </Button>
         ))}
-      <span className="num w-14 text-right text-lg font-semibold">{clock((now - since) / 1000)}</span>
+      <span className={`num w-14 text-right font-semibold ${waiting ? 'text-wait' : ''}`}>
+        {clock(secondsSince(call.answeredAt ?? call.startedAt, now))}
+      </span>
     </li>
   );
 }

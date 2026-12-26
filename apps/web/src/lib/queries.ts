@@ -1,9 +1,14 @@
 'use client';
 import {
   atLeast,
+  type CallbacksView,
   type CallDetailView,
   type CallView,
   type ContactView,
+  type KbDocumentView,
+  type KbSearchHit,
+  type KbTreeItem,
+  type MemberPresence,
   type MemberView,
   type MeView,
   type NumberView,
@@ -14,7 +19,7 @@ import {
   type TeamView,
 } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { api } from './api';
+import { ApiError, api } from './api';
 import { useT } from './i18n';
 
 // The first part of each key is the topic that the server announces when it changes.
@@ -28,6 +33,15 @@ export function useRoleNames(): Record<Role, string> {
     admin: 'Admin',
     supervisor: t('Supervisor', 'Superviseur'),
     agent: 'Agent',
+  };
+}
+export function usePresenceNames(): Record<MemberPresence, string> {
+  const t = useT();
+  return {
+    available: t('Available', 'Disponible'),
+    away: t('Away', 'Absent'),
+    on_call: t('On a call', 'En ligne'),
+    offline: t('Offline', 'Hors ligne'),
   };
 }
 export const useServer = () => useQuery({ queryKey: ['server'], queryFn: () => api<ServerView>('/server') });
@@ -67,4 +81,51 @@ export const useCalls = (query: string) =>
     queryKey: ['calls', 'list', query],
     queryFn: () => api<CallView[]>(`/calls?${query}`),
     placeholderData: (previous) => previous,
+  });
+/** The last calls with the same person, most recent first, without this one. */
+export function useEarlierCalls(call: Pick<CallView, 'id' | 'remote' | 'contact'> | undefined) {
+  const query = !call
+    ? ''
+    : call.contact
+      ? `view=all&limit=8&contactId=${call.contact.id}`
+      : `view=all&limit=8&search=${encodeURIComponent(call.remote)}`;
+  return useQuery({
+    queryKey: ['calls', 'list', query],
+    queryFn: () => api<CallView[]>(`/calls?${query}`),
+    enabled: !!call,
+    select: (calls) =>
+      calls.filter(
+        (c) =>
+          c.id !== call?.id &&
+          (c.remote === call?.remote || (!!c.contact && c.contact.id === call?.contact?.id)),
+      ),
+  });
+}
+/** A part of the server that this version may not have: no answer means nothing to show. */
+const unlessMissing = <R>(asked: Promise<R>): Promise<R | null> =>
+  asked.catch((error) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
+/** Who waits for a call from us, and what we promised. */
+export const useCallbacks = () =>
+  useQuery({
+    queryKey: ['calls', 'callbacks'],
+    queryFn: () => unlessMissing(api<CallbacksView>('/callbacks')),
+  });
+export const useKnowledge = () =>
+  useQuery({ queryKey: ['knowledge'], queryFn: () => unlessMissing(api<KbTreeItem[]>('/knowledge')) });
+export const useKnowledgeSearch = (search: string) =>
+  useQuery({
+    queryKey: ['knowledge', 'search', search],
+    queryFn: () => unlessMissing(api<KbSearchHit[]>(`/knowledge/search?q=${encodeURIComponent(search)}`)),
+    enabled: search.length > 1,
+    placeholderData: (previous) => previous,
+  });
+/** The page chosen for a number, to follow during the call. */
+export const useGuide = (path: string | null | undefined) =>
+  useQuery({
+    queryKey: ['knowledge', 'guide', path],
+    queryFn: () => unlessMissing(api<KbDocumentView>(`/knowledge/guide?path=${encodeURIComponent(path!)}`)),
+    enabled: !!path,
   });

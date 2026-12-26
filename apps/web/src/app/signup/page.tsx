@@ -29,7 +29,7 @@ export default function Signup() {
       <Credentials mode="up" onDone={() => window.location.assign('/setup')} />
       <p className="mt-6 text-soft">
         {t('Already have an account?', 'Déjà un compte ?')}{' '}
-        <Link href="/login" className="font-semibold text-ink underline underline-offset-4">
+        <Link href="/login" className="font-semibold text-ink link">
           {t('Sign in', 'Se connecter')}
         </Link>
       </p>

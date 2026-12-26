@@ -74,6 +74,7 @@ test('pictures for the docs', async ({ world }) => {
   const shot = (name: string) => page.screenshot({ path: `${folder}/${name}.png` });
   await world.ring();
   await expect(page.getByTestId('incoming')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Earlier calls' })).toBeVisible();
   await shot('ringing');
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
