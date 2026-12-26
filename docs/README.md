@@ -13,7 +13,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Know how access and secrets work                     | [architecture/security.md](architecture/security.md)       |
 | Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
 | Understand the knowledge base                        | [architecture/knowledge.md](architecture/knowledge.md)     |
-| Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
+| Know what the knowledge pages do                     | [features/knowledge.md](features/knowledge.md)             |
 | Know why X was chosen                                | [decisions/](decisions/)                                   |
 | See what the product does, against Aircall           | [features/README.md](features/README.md)                   |
 | Design a screen                                      | [features/design-system.md](features/design-system.md)     |
@@ -26,7 +26,6 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Connect Twilio or another carrier                    | [runbooks/carriers.md](runbooks/carriers.md)               |
 | Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
 | Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
-| Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
 | Know what is done and what is next                   | [progress/STATUS.md](progress/STATUS.md)                   |
 
 ## Where new documentation goes

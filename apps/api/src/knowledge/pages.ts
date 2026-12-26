@@ -455,7 +455,7 @@ function values(input: Input, fallback: 'fr' | 'en') {
 }
 
 /** The words of the pages, with how many pages have each. In the transaction that saves, so never out of date. */
-async function refreshWords(tx: Tx, workspaceId: string) {
+export async function refreshWords(tx: Tx, workspaceId: string) {
   await tx.execute(sql`
     with now as (
       select u.lexeme word, count(*)::int documents from kb_documents d, unnest(d.tsv) u

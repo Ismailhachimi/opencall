@@ -2,6 +2,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The whole answer: some refusals say more than their message. */
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -26,6 +28,7 @@ export async function api<T = void>(path: string, { method, body }: Options = {}
     throw new ApiError(
       response.status,
       (data as { message?: string })?.message ?? `Error ${response.status}`,
+      data,
     );
   }
   return data as T;
