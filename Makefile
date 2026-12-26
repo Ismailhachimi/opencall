@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help dokploy env up dev down logs ps check e2e e2e-up e2e-down
+.PHONY: help demo demo-remove dokploy env up dev down logs ps check e2e e2e-up e2e-down
 help:      ## Show this list
 	@grep -E '^[a-z0-9-]+:.*##' Makefile | sed -E 's/^([a-z0-9-]+):.*## /\1\t/' | expand -t 14
 env:       ## Create .env with random secrets
@@ -15,6 +15,10 @@ logs:      ## Follow the logs of our three apps
 	docker compose logs -f --tail 100 api media web
 ps:        ## Show what is running
 	docker compose ps
+demo:      ## Fill an invented organization on this machine, to see the screens with data
+	docker compose exec -T -e DEMO_PASSWORD="$$DEMO_PASSWORD" api node dist/demo/demo.js
+demo-remove: ## Delete that organization
+	docker compose exec -T api node dist/demo/demo.js --remove
 dokploy:   ## Rebuild compose.dokploy.yaml after a change in compose.yaml
 	@./scripts/make-dokploy.sh
 check:     ## Types, lint and unit tests

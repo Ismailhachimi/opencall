@@ -20,6 +20,7 @@ import { CallEngine } from './calls/engine.js';
 import { LiveKitController } from './calls/livekit.controller.js';
 import { Media } from './calls/media.js';
 import { Recorder } from './calls/recorder.js';
+import { RecordingMover } from './calls/recording-mover.js';
 import { RoomCalls } from './calls/room-calls.js';
 import { Timers } from './calls/timers.js';
 import { CallViews } from './calls/views.js';
@@ -30,9 +31,17 @@ import { ContactsController } from './contacts/contacts.controller.js';
 import { Pipeline } from './conversation/pipeline.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Gaps } from './knowledge/gaps.js';
+import { Imports } from './knowledge/imports.js';
+import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
+import { Pages } from './knowledge/pages.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
+import { Callbacks } from './reports/callbacks.js';
+import { Lists } from './reports/lists.js';
+import { CallbacksController, ReportsController } from './reports/reports.controller.js';
+import { Weekly } from './reports/weekly.js';
 import { Allowance } from './telephony/allowance.js';
 import { NumberShop } from './telephony/number-shop.js';
 import { TelephonyController } from './telephony/telephony.controller.js';
@@ -102,7 +111,10 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     LiveKitController,
     ContactsController,
     AnalyticsController,
+    ReportsController,
+    CallbacksController,
     IntegrationsController,
+    KnowledgeController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -117,14 +129,21 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Allowance,
     NumberShop,
     CallViews,
+    Callbacks,
+    Lists,
+    Weekly,
     Timers,
     Media,
     Recorder,
+    RecordingMover,
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
     Ai,
     Knowledge,
+    Pages,
+    Gaps,
+    Imports,
     CallEngine,
     Housekeeping,
   ],

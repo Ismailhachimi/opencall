@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CallDetailView, CallView, LiveState, PersonRef } from '@opencall/contracts';
+import {
+  atLeast,
+  type CallDetailView,
+  type CallView,
+  type LiveState,
+  type PersonRef,
+  type Role,
+} from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { aliasedTable, and, asc, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
@@ -27,13 +34,28 @@ const seconds = (from: Date | null, to: Date | null) =>
   from && to ? Math.max(0, Math.round((to.getTime() - from.getTime()) / 1000)) : 0;
 const ref = (p: { id: string | null; name: string | null } | null): PersonRef | null =>
   p?.id && p.name ? { id: p.id, name: p.name } : null;
+const oneLine = (text: string) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line;
+};
+
+export const contactName = (c: { firstName: string; lastName: string; company: string }, remote: string) =>
+  `${c.firstName} ${c.lastName}`.trim() || c.company || remote;
+
+/** Who is reading. A summary tells what was said: like a recording, it is for those who had the conversation. */
+export type Viewer = { memberId: string; role: Role };
+export interface Reason {
+  kind: 'note' | 'voicemail' | 'summary';
+  text: string;
+}
 
 /** Reads calls, shaped for the browser. */
 @Injectable()
 export class CallViews {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async find(where: SQL | undefined, limit = 100): Promise<CallView[]> {
+  /** Without a `viewer`, nothing that comes from a conversation is shown. */
+  async find(where: SQL | undefined, limit = 100, viewer?: Viewer): Promise<CallView[]> {
     const rows = await this.db
       .select({
         call: calls,
@@ -60,16 +82,15 @@ export class CallViews {
       .orderBy(desc(calls.id))
       .limit(limit);
     if (!rows.length) return [];
-    const tagRows = await this.db
-      .select({ callId: callTags.callId, id: tags.id, name: tags.name, color: tags.color })
-      .from(callTags)
-      .innerJoin(tags, eq(tags.id, callTags.tagId))
-      .where(
-        inArray(
-          callTags.callId,
-          rows.map((r) => r.call.id),
-        ),
-      );
+    const ids = rows.map((r) => r.call.id);
+    const [tagRows, reasons] = await Promise.all([
+      this.db
+        .select({ callId: callTags.callId, id: tags.id, name: tags.name, color: tags.color })
+        .from(callTags)
+        .innerJoin(tags, eq(tags.id, callTags.tagId))
+        .where(inArray(callTags.callId, ids)),
+      this.reasons(ids, viewer),
+    ]);
 
     return rows.map(({ call, contact, ...r }) => ({
       id: call.id,
@@ -82,7 +103,7 @@ export class CallViews {
       contact: contact?.id
         ? {
             id: contact.id,
-            name: `${contact.firstName} ${contact.lastName}`.trim() || contact.company || call.remote,
+            name: contactName(contact, call.remote),
             company: contact.company,
           }
         : null,
@@ -97,14 +118,45 @@ export class CallViews {
       waitSec: seconds(call.startedAt, call.answeredAt ?? call.endedAt),
       hasRecording: r.hasRecording,
       capture: call.capture,
-      why: null,
+      why: reasons.get(call.id)?.text ?? null,
       noteCount: r.noteCount,
       tags: tagRows.filter((t) => t.callId === call.id).map(({ id, name, color }) => ({ id, name, color })),
     }));
   }
 
-  async detail(workspaceId: string, id: string): Promise<CallDetailView | null> {
-    const [call] = await this.find(and(eq(calls.id, id), eq(calls.workspaceId, workspaceId)), 1);
+  /** Why these people called: our latest note, else the words of the voicemail, else the line of the summary. */
+  async reasons(callIds: string[], viewer?: Viewer): Promise<Map<string, Reason>> {
+    if (!callIds.length) return new Map();
+    const mayRead = !viewer
+      ? sql`c.answered_at is null`
+      : atLeast(viewer.role, 'supervisor')
+        ? sql`true`
+        : this.heardBy(viewer.memberId);
+    const { rows } = await this.db.execute<{ id: string } & Record<Reason['kind'], string | null>>(sql`
+      select c.id,
+        (select left(n.body, 300) from notes n where n.call_id = c.id order by n.id desc limit 1) as note,
+        (select left(t.body, 300) from transcripts t join recordings r on r.id = t.recording_id
+          where t.call_id = c.id and r.kind = 'voicemail' and t.status = 'done' order by r.id desc limit 1) as voicemail,
+        (select left(i.content->>'why', 300) from call_insights i
+          where i.call_id = c.id and i.status = 'done' and ${mayRead}) as summary
+      from calls c where c.id = any(${sql.param(callIds)}::uuid[])`);
+    const found = new Map<string, Reason>();
+    for (const row of rows) {
+      const kind = (['note', 'voicemail', 'summary'] as const).find((k) => row[k]?.trim());
+      if (kind) found.set(row.id, { kind, text: oneLine(row[kind]!) });
+    }
+    return found;
+  }
+
+  /** The person had this conversation, or nobody did: a voicemail is for the whole team. `c` is the call. */
+  heardBy(memberId: string): SQL {
+    return sql`(c.answered_at is null or c.agent_id = ${memberId}::uuid or exists (
+      select 1 from call_transfers t where t.call_id = c.id and (t.from_id = ${memberId}::uuid
+        or t.to_id = ${memberId}::uuid and t.status in ('accepted', 'completed'))))`;
+  }
+
+  async detail(workspaceId: string, id: string, viewer?: Viewer): Promise<CallDetailView | null> {
+    const [call] = await this.find(and(eq(calls.id, id), eq(calls.workspaceId, workspaceId)), 1, viewer);
     if (!call) return null;
     const [recordingRows, noteRows, eventRows] = await Promise.all([
       this.db.select().from(recordings).where(eq(recordings.callId, id)).orderBy(asc(recordings.id)),
@@ -206,6 +258,9 @@ export class CallViews {
       ),
       1,
     );
+    const [guide] = mine?.number
+      ? await this.db.select({ path: numbers.guidePath }).from(numbers).where(eq(numbers.id, mine.number.id))
+      : [];
     const ringing = await this.find(
       ringRows.length
         ? inArray(
@@ -221,7 +276,9 @@ export class CallViews {
       return { id, mode, from: t.from, to: t.to, status: status as 'pending' | 'accepted' };
     };
     return {
-      current: mine ? { ...mine, transfer: describe(mine.id), noticeGiven: true, guidePath: null } : null,
+      current: mine
+        ? { ...mine, transfer: describe(mine.id), noticeGiven: true, guidePath: guide?.path ?? null }
+        : null,
       ringing: ringing.map((call) => {
         const { ring } = ringRows.find((r) => r.ring.callId === call.id)!;
         return {

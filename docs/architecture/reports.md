@@ -1,0 +1,47 @@
+# Reports and people to call back
+
+Code: `apps/api/src/reports`. Types: `packages/contracts/src/reports.ts`.
+
+## A figure and its list cannot disagree
+
+Every group of calls has a name (`CallSet`) and **one SQL definition**, in `sets.ts`. The weekly report counts it, `GET /api/reports/calls?set=...` reads it, the file export writes it. To change what "missed" means, change it there, once.
+
+| Source, one row per...                  | Sets                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| call                                    | `open.answered`, `open.missed`, `conversations`                                    |
+| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                |
+| person we dialled                       | `reach.reached`, `reach.never`                                                     |
+| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date) |
+| promise not kept yet, whatever the week | `promises.late`                                                                    |
+
+When a row is a person, the call in the list is the one to open: the first unanswered call, or the last conversation.
+
+`reports.test.ts` draws six months of calls and checks that each figure is the length of its list, in four time zones, across a change of clock. It needs a database: `TEST_DATABASE_URL=postgres://... pnpm test`. Without it, it is skipped.
+
+## Words
+
+- **Week**: ISO week, Monday to Sunday, in the time zone of the organization. A running week is compared with the week before **up to the same moment**.
+- **Conversation**: an answered call of `workspaces.conversation_sec` or more, 60 seconds by default. Many shorter outgoing ones are voicemail boxes.
+- **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted.
+- **Missed while open**: the engine writes why a call was missed when it happens (`missed_reason`). Changing the opening hours does not change the past.
+- **Story**: from the first unanswered call of a person until somebody speaks with them, all their calls are one story. They called again and were answered, or we had a conversation with them. We look 30 days back. A person counts once a week, with their last story.
+- **Call of a team**: its members took it. If nobody did: the menu chose this team, or the number rings it.
+- **Call of a person**: they held the line, even if they handed it over. So a transferred call counts for both, and the column does not add up to the total.
+
+## To call back
+
+`GET /api/callbacks` is computed from the calls, there is no table to keep in line. A person leaves by themselves once we have spoken. `done` archives their unanswered calls: if they call again, they come back. The wait counts only the opening hours of the number they called.
+
+Everybody sees the people. An agent sees their own promises, supervisors see all of them.
+
+## What stays hidden
+
+- What a model found (topics, next steps, sentiment) is for the team. Under 4 people or 20 analysed conversations, neither the figure nor the list is given.
+- It is never cut by person. Next steps and sentiment are not cut by team or number either: two cuts that differ by one person would describe that person. These lists and files carry no name of the staff.
+- The summary's line in the list of calls (`why`) and the search in what was said follow the rule of recordings: for those who had the conversation, and supervisors.
+- Calls to hear are drawn at random, one for each past day of the week.
+- The export holds facts only, and is written in `access_log`. Texts that a spreadsheet would run as a formula get a quote in front.
+
+## Speed
+
+Measured on 116,857 calls of one organization in a database of 233,711, on a laptop: weekly report 74 ms (136 ms at worst for an older week), people to call back 43 ms, a list 7 to 40 ms. An index on the start of calls would gain about 15 ms on the report, and cost a little on every call: there is none.
