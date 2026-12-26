@@ -30,7 +30,11 @@ import { ContactsController } from './contacts/contacts.controller.js';
 import { Pipeline } from './conversation/pipeline.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Gaps } from './knowledge/gaps.js';
+import { Imports } from './knowledge/imports.js';
+import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
+import { Pages } from './knowledge/pages.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Callbacks } from './reports/callbacks.js';
@@ -108,6 +112,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     ReportsController,
     CallbacksController,
     IntegrationsController,
+    KnowledgeController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -134,6 +139,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Pipeline,
     Ai,
     Knowledge,
+    Pages,
+    Gaps,
+    Imports,
     CallEngine,
     Housekeeping,
   ],

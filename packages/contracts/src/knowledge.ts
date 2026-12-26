@@ -27,6 +27,29 @@ export const kbGapInput = z.object({
   documentId: z.uuid().nullable().optional(),
 });
 
+/** Folders are the beginning of a path: they have no row of their own. */
+export const kbFolder = z
+  .string()
+  .trim()
+  .max(230)
+  .regex(/^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\\/\0]+(?:\/[^\\/\0]+)*$/u, 'folder/folder');
+export const kbMoveFolderInput = z.object({ path: kbFolder, to: kbFolder });
+export const kbRemoveFolderInput = z.object({ path: kbFolder });
+export const kbStarterInput = z.object({ language: z.enum(['fr', 'en']) });
+/** The pages a person kept after reading the drafts of an import. All are saved, or none. */
+export const kbImportInput = z.object({
+  pages: z
+    .array(
+      kbDocumentInput.extend({
+        source: z.object({ kind: z.enum(['file', 'web']), from: z.string().max(2000) }).optional(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+  /** Whether pages that already have the same path get a new version. Otherwise they are a 409. */
+  replace: z.boolean().default(false),
+});
+
 export interface KbTreeItem {
   id: string;
   path: string;
@@ -66,14 +89,25 @@ export interface KbSearchHit {
 export interface KbDraft {
   path: string;
   title: string;
+  say: string;
   body: string;
+  questions: string;
+  kind: 'page' | 'method';
+  internal: boolean;
   source: { kind: 'file' | 'web'; from: string };
   /** A page already has this path. */
   exists: boolean;
 }
+export interface KbImportView {
+  drafts: KbDraft[];
+  /** Files we could not turn into a page, and why. */
+  skipped: { name: string; reason: string }[];
+}
 export interface KbAnswer {
   /** Null: not in the knowledge base. */
   answer: string | null;
+  /** Found only in pages marked internal: for the salesperson, never to be read to the customer. */
+  internal: boolean;
   sources: { documentId: string; path: string; title: string; quote: string }[];
 }
 export interface KbGapView {

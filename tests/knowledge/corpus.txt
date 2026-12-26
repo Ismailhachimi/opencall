@@ -1,0 +1,442 @@
+=== produits/caisse.md
+# Caisse Tablério
+? Est-ce que la caisse marche sans internet ? | Sur quel matériel la caisse fonctionne ? | On peut diviser une addition ?
+La caisse est le module central de Tablério. Elle fonctionne sur iPad (iPadOS 17 ou plus récent) et sur les tablettes Android de 10 pouces que nous fournissons.
+
+Le serveur prend la commande depuis le plan de salle, envoie les plats en cuisine par poste, et encaisse à table ou au comptoir. Une addition peut être divisée par personne, par article ou en parts égales. Les remises et les offerts demandent un code responsable au-delà de 10 %.
+
+En cas de coupure du réseau, la caisse continue de prendre les commandes et d'imprimer les tickets pendant 72 heures. Les ventes sont envoyées au serveur dès que la connexion revient. Les paiements par carte, eux, passent par la 4G du terminal.
+
+Limite connue : le mode dégradé ne synchronise pas deux tablettes entre elles. Chaque tablette garde ses tables.
+=== produits/reservations.md
+# Module Réservations
+? Comment les clients réservent en ligne ? | Vous prenez une commission sur les couverts ? | Peut-on demander une empreinte bancaire ?
+Le module Réservations affiche un widget sur le site du restaurant et sur sa fiche Google. Le client choisit la date, le service et le nombre de couverts, puis reçoit une confirmation par SMS et par e-mail.
+
+Tablério ne prend aucune commission par couvert. Les SMS sont compris jusqu'à 500 par mois, puis facturés 0,06 € pièce.
+
+Pour limiter les tables vides, le restaurateur peut demander une empreinte de carte à partir d'un certain nombre de personnes. Le montant prélevé en cas d'absence est libre, 20 € par personne en moyenne chez nos clients. Un rappel part automatiquement 24 heures avant.
+
+La liste d'attente propose les tables libérées aux clients dans l'ordre de leur demande.
+=== produits/commande-qr.md
+# Commande à table par QR code
+? Est-ce que le client peut commander avec son téléphone ? | Le paiement à table par QR est-il possible ? | Faut-il télécharger une application ?
+Chaque table porte un QR code. Le client le scanne avec son téléphone, voit la carte avec photos et allergènes, commande et peut payer. Aucune application à installer.
+
+La commande arrive directement en cuisine et sur la caisse, rattachée à la bonne table. Le pourboire est proposé au moment du paiement.
+
+Chez nos clients en restauration rapide et en brasserie, le panier moyen augmente de 12 % sur les commandes passées par QR code, surtout grâce aux boissons et aux desserts. Nous déconseillons ce module aux restaurants gastronomiques.
+
+La carte est traduite automatiquement en anglais, espagnol, italien et allemand. Le restaurateur peut corriger chaque traduction.
+=== produits/stocks.md
+# Module Stocks et recettes
+? Comment suivre mes stocks ? | Est-ce que ça calcule le coût matière ? | Comment enregistrer les factures fournisseurs ?
+Le module Stocks déduit les ingrédients à chaque vente, à partir des fiches recettes. Il calcule le coût matière et la marge de chaque plat, et alerte quand un produit passe sous le seuil choisi.
+
+Les factures des fournisseurs sont lues à partir d'une photo. Les prix d'achat sont mis à jour et un écart de plus de 5 % est signalé. Metro, Transgourmet et Pomona sont connectés directement, sans photo.
+
+L'inventaire se fait au téléphone, en marchant dans la réserve, même sans réseau.
+
+La mise en place demande de saisir les recettes : compter une demi-journée pour une carte de 40 plats. Nos équipes peuvent le faire contre 290 €.
+=== produits/planning.md
+# Module Planning du personnel
+? Peut-on faire les plannings des serveurs ? | Est-ce que ça calcule les heures sup ? | Comment les employés pointent ?
+Le module Planning construit les horaires de la semaine, avec le coût salarial en face du chiffre d'affaires prévu. Les employés voient leur planning sur leur téléphone et proposent des échanges.
+
+Ils pointent sur la caisse avec un code personnel. Les heures supplémentaires sont calculées selon la convention collective HCR (hôtels, cafés, restaurants), avec les majorations de 10, 20 et 50 %. Les repas et les coupures sont pris en compte.
+
+Chaque fin de mois, un fichier est envoyé au cabinet comptable ou au logiciel de paie : Silae, PayFit et Sage sont compatibles.
+
+Le module ne fait pas les fiches de paie ni les déclarations d'embauche.
+=== produits/livraison.md
+# Livraison et vente à emporter
+? Êtes-vous compatibles avec Uber Eats et Deliveroo ? | Peut-on vendre à emporter en ligne ?
+Les commandes Uber Eats, Deliveroo et Just Eat arrivent dans la caisse et sortent en cuisine comme les autres. Plus besoin d'une tablette par plateforme.
+
+La carte et les ruptures sont gérées à un seul endroit : un plat épuisé disparaît de toutes les plateformes en moins d'une minute.
+
+La boutique de vente à emporter Tablério permet aussi de vendre en direct depuis le site du restaurant, avec retrait sur place. Elle ne prend aucune commission, seulement les frais de paiement par carte.
+
+Tablério n'a pas de livreurs. Le restaurant livre lui-même ou passe par une plateforme.
+=== produits/fidelite.md
+# Programme de fidélité
+? Avez-vous une carte de fidélité ? | Comment faire revenir les clients ?
+Le programme de fidélité fonctionne sans carte plastique : le client donne son numéro de téléphone à l'encaissement et cumule des points. Le restaurateur choisit la règle, par exemple un dessert offert tous les 100 € dépensés.
+
+Des campagnes par SMS ou e-mail peuvent être envoyées à des groupes : clients absents depuis 60 jours, anniversaires, habitués du midi. Le client doit avoir donné son accord et peut se désinscrire à tout moment.
+
+En moyenne, un client inscrit revient 1,4 fois plus souvent qu'un client non inscrit.
+
+Le programme peut être partagé entre plusieurs établissements d'un même groupe.
+=== produits/statistiques.md
+# Statistiques et tableau de bord
+? Peut-on voir le chiffre d'affaires à distance ? | Quels rapports sont disponibles ?
+Le tableau de bord montre en direct le chiffre d'affaires, le nombre de couverts, le ticket moyen et les meilleures ventes. Il se consulte depuis un ordinateur ou un téléphone, de n'importe où.
+
+Chaque matin à 8 heures, un résumé de la veille est envoyé par e-mail, comparé au même jour de la semaine précédente et de l'année précédente.
+
+Les rapports peuvent être filtrés par serveur, par service, par famille de produits et par établissement. Tous s'exportent en Excel et en PDF.
+
+L'historique est conservé pendant toute la durée du contrat, et six ans pour les données fiscales.
+=== produits/integrations.md
+# Intégrations et API
+? Êtes-vous reliés à mon logiciel de comptabilité ? | Avez-vous une API ?
+Comptabilité : export automatique des écritures vers Pennylane, Sage, Cegid et Tiime, chaque nuit. Un fichier FEC est disponible à tout moment.
+
+Hôtels : les notes du restaurant peuvent être envoyées sur la chambre avec Mews, Opera et Medialog.
+
+Réservations : TheFork est synchronisé dans les deux sens. Les tables prises sur TheFork bloquent le plan de salle.
+
+Une API publique est ouverte aux clients Premium. La documentation est en ligne, avec un environnement d'essai. Les autres logiciels peuvent être reliés par Zapier.
+
+Nous ne développons pas de connecteur sur mesure en dessous de 20 établissements.
+=== produits/multi-etablissements.md
+# Gérer plusieurs établissements
+? J'ai trois restaurants, comment ça se passe ? | Peut-on avoir une carte commune ?
+Un compte peut réunir plusieurs établissements. La carte centrale est partagée, et chaque établissement peut changer ses prix ou retirer des plats.
+
+Les droits se règlent par personne : un directeur voit son restaurant, le siège voit tout. Les chiffres se comparent sur un seul écran.
+
+Les franchises disposent d'un mode verrouillé : le franchisé ne peut pas modifier les recettes ni les plats obligatoires, et les redevances sont calculées automatiquement sur le chiffre d'affaires.
+
+Le transfert de stock d'un restaurant à l'autre est suivi, avec un bon signé des deux côtés.
+=== produits/materiel.md
+# Matériel fourni
+? Quel matériel faut-il ? | Combien coûte une tablette ? | Mes imprimantes actuelles sont compatibles ?
+Matériel vendu ou loué :
+
+| Matériel | Achat HT | Location par mois |
+| --- | --- | --- |
+| Tablette 10 pouces et support | 390 € | 15 € |
+| Imprimante de tickets | 220 € | 9 € |
+| Imprimante cuisine renforcée | 310 € | 12 € |
+| Tiroir-caisse | 79 € | non proposé |
+| Écran de cuisine 21 pouces | 640 € | 25 € |
+
+Les imprimantes Epson TM et Star déjà en place sont en général compatibles. Les anciennes imprimantes en port série ne le sont pas.
+
+Le matériel loué est remplacé sous 24 heures ouvrées en cas de panne. Le matériel acheté est garanti deux ans, retour atelier.
+=== tarifs/abonnements.md
+# Tarifs des abonnements 2027
+? Combien ça coûte par mois ? | Quelle est la différence entre Essentiel et Pro ? | Qu'est-ce qui est compris dans Premium ?
+Prix par établissement et par mois, hors taxes :
+
+| Formule | Engagement 12 mois | Sans engagement | Comprend |
+| --- | --- | --- | --- |
+| Essentiel | 59 € | 75 € | caisse, 2 tablettes, statistiques |
+| Pro | 99 € | 125 € | Essentiel, réservations, QR code, livraison, 5 tablettes |
+| Premium | 169 € | 210 € | Pro, stocks, planning, fidélité, API, tablettes illimitées |
+
+Tablette supplémentaire : 9 € par mois. Module pris seul en plus d'une formule : 25 € par mois.
+
+Les mises à jour et l'assistance par téléphone sont comprises dans toutes les formules. Le matériel et les frais de paiement par carte sont en plus.
+=== tarifs/paiement-carte.md
+# Frais de paiement par carte
+? Quelle commission prenez-vous sur les cartes ? | Quand l'argent arrive sur mon compte ? | Acceptez-vous les tickets restaurant ?
+Tablério Paiement coûte 0,9 % par transaction pour les cartes européennes de particuliers, 1,9 % pour les cartes d'entreprise et 2,5 % pour les cartes hors Europe. Il n'y a pas de minimum ni d'abonnement pour le contrat monétique.
+
+Le terminal est loué 19 € par mois. Il accepte le sans contact, Apple Pay, Google Pay et les cartes titres-restaurant Swile, Edenred, Pluxee et Up.
+
+L'argent est versé sur le compte du restaurant le jour ouvré suivant. Le versement immédiat est possible pour 1 % de plus.
+
+Le restaurant peut garder sa banque et son terminal actuels : dans ce cas la caisse envoie le montant au terminal, si le modèle est compatible Concert ou Caisse-AP.
+=== tarifs/remises.md
+# Remises autorisées
+? Jusqu'où peut-on baisser le prix ? | Y a-t-il une remise pour plusieurs restaurants ?
+Document interne. Ne jamais lire ces plafonds au client.
+
+- Commercial : jusqu'à 10 % sur l'abonnement la première année, ou un mois offert.
+- Responsable des ventes : jusqu'à 20 %.
+- Au-delà : accord écrit de la direction commerciale.
+
+Remise par volume, sans accord à demander : 5 % dès 3 établissements, 10 % dès 6, 15 % dès 11.
+
+Paiement annuel d'avance : deux mois offerts. Cette offre ne se cumule pas avec une autre remise.
+
+On ne fait jamais de remise sur le matériel ni sur les frais de paiement. Si le client insiste, proposer la location plutôt que l'achat.
+=== tarifs/mise-en-service.md
+# Frais de mise en service
+? Combien coûte l'installation ? | La formation est-elle comprise ?
+La mise en service à distance est comprise dans l'abonnement : création de la carte jusqu'à 150 articles, plan de salle, réglage des imprimantes et une heure de formation en visio.
+
+L'installation sur place coûte 450 € HT par établissement en France métropolitaine. Un technicien installe le matériel, tire les câbles jusqu'à 20 mètres et forme l'équipe pendant une demi-journée. Il reste pendant le premier service.
+
+Corse et outre-mer : sur devis.
+
+Une formation supplémentaire est facturée 120 € l'heure en visio et 600 € la journée sur place. Des vidéos courtes sont disponibles gratuitement dans la caisse.
+=== tarifs/essai.md
+# Essai gratuit
+? Peut-on essayer avant d'acheter ? | Faut-il donner sa carte bancaire pour l'essai ?
+L'essai dure 30 jours, avec toutes les fonctions de Premium. Aucune carte bancaire n'est demandée et rien n'est facturé à la fin sans accord écrit.
+
+Le restaurateur utilise sa propre tablette ou emprunte un kit (tablette et imprimante) contre une caution de 200 €, rendue au retour du matériel.
+
+Pendant l'essai, la caisse est en mode école : les ventes ne comptent pas dans la comptabilité. Pour encaisser réellement, il faut activer le contrat ; les réglages et la carte sont conservés.
+
+Un conseiller appelle au troisième et au vingtième jour.
+=== tarifs/aides.md
+# Aides et financement
+? Y a-t-il des subventions ? | Peut-on payer en plusieurs fois ?
+Le matériel peut être payé en 3 ou 4 fois sans frais, ou en crédit-bail sur 36 mois avec notre partenaire Locam.
+
+Certaines régions soutiennent l'équipement numérique des petits commerces. Les montants et les conditions changent souvent : ne jamais promettre une aide. Orienter le client vers sa chambre de commerce et d'industrie, qui connaît les dispositifs ouverts.
+
+Nous fournissons gratuitement le devis détaillé et l'attestation demandés dans ces dossiers. Le délai est de deux jours ouvrés.
+
+La commande ne doit pas être signée avant l'accord de l'aide, sinon le dossier est en général refusé.
+=== objections/trop-cher.md
+# Objection : c'est trop cher
+? Que répondre quand le client trouve le prix trop élevé ? | Comment justifier notre prix ?
+Ne pas baisser le prix tout de suite. Demander d'abord : « Trop cher par rapport à quoi ? » Le client compare souvent avec une caisse seule, sans réservations ni livraison.
+
+Faire le calcul avec lui. Une table vide à cause d'une absence coûte environ 60 €. Deux par mois évitées par l'empreinte bancaire paient la formule Pro.
+
+Rappeler ce qui est compris : mises à jour, assistance 7 jours sur 7, conformité fiscale. Chez beaucoup de concurrents, ce sont des options.
+
+Si le budget est vraiment bloqué, proposer Essentiel et prévoir un point dans six mois. Ne parler de remise qu'en dernier, et contre un engagement.
+=== objections/deja-equipe.md
+# Objection : j'ai déjà une caisse
+? Le client a déjà un logiciel, que dire ? | Comment convaincre quelqu'un sous contrat ailleurs ?
+Féliciter, puis demander : « Si vous pouviez changer une seule chose à votre caisse actuelle, ce serait quoi ? » Laisser parler.
+
+Demander la date de fin du contrat. S'il reste moins de six mois, nous offrons l'abonnement jusqu'à l'échéance : le client ne paie jamais deux caisses.
+
+La carte, les prix et le fichier clients sont repris par nos équipes en 48 heures, à partir d'un export ou même de photos de la carte.
+
+Si le client est satisfait, ne pas insister. Noter l'échéance et rappeler trois mois avant.
+=== objections/pas-le-temps.md
+# Objection : je n'ai pas le temps
+? Que dire à un prospect pressé ? | Le client dit qu'il est en plein service
+Un restaurateur n'a pas le temps entre 11 h 30 et 14 h 30, ni après 18 h 30. S'il décroche dans ces moments, s'excuser et proposer un créneau : mardi ou mercredi entre 15 h et 17 h.
+
+Si l'objection porte sur le projet : « C'est justement ce que nos clients nous disaient. » Expliquer que la mise en service demande deux heures de son temps en tout, le reste est fait par nous.
+
+Proposer une démonstration de quinze minutes, pas plus, et tenir ce délai.
+
+Ne pas envoyer une brochure par e-mail pour se débarrasser de l'appel : elle n'est lue que dans 5 % des cas.
+=== objections/reflechir.md
+# Objection : je vais réfléchir
+? Comment relancer un client qui hésite ? | Que faire quand il dit qu'il va en parler à son associé ?
+« Je vais réfléchir » cache presque toujours une question non posée. Demander : « Bien sûr. Qu'est-ce qui vous ferait dire non aujourd'hui ? »
+
+Si un associé ou un conjoint décide aussi, proposer une démonstration à trois plutôt que de laisser le client expliquer le produit à notre place.
+
+Toujours finir par une date : « Je vous rappelle jeudi à 15 h, ça vous va ? » Envoyer un résumé écrit de trois lignes dans l'heure.
+
+Relances : à 2 jours, à 7 jours, à 21 jours. Ensuite, arrêter et passer le contact en suivi trimestriel.
+=== objections/peur-changement.md
+# Objection : mon équipe ne saura pas s'en servir
+? Mes serveurs ne sont pas à l'aise avec l'informatique | Est-ce difficile à apprendre ?
+Un serveur prend sa première commande seul après vingt minutes. Le proposer comme un test : « Prenez votre serveur le moins à l'aise, on fait l'essai avec lui. »
+
+Le mode école permet de s'entraîner sans toucher à la comptabilité.
+
+Le premier vendredi et le premier samedi, un conseiller reste joignable en direct jusqu'à minuit, sur un numéro dédié.
+
+Raconter un cas proche : une brasserie de 14 salariés à Tours, dont le chef de rang a 61 ans, a basculé un lundi et fait son premier service complet le mardi midi.
+=== objections/engagement.md
+# Objection : je ne veux pas m'engager
+? Peut-on partir quand on veut ? | L'engagement est de combien de temps ?
+Deux choix existent : 12 mois d'engagement au prix réduit, ou sans engagement avec un mois de préavis. L'écart est d'environ 20 %.
+
+Pour rassurer : pendant les 60 premiers jours d'un contrat annuel, le client peut arrêter sans frais si la caisse ne convient pas. Le matériel loué est repris à nos frais.
+
+Les données restent à lui : export complet des ventes, clients et recettes en un clic, à tout moment.
+
+Ne jamais présenter l'engagement comme obligatoire. Un client qui découvre la formule libre après avoir signé ne nous fait plus confiance.
+=== objections/panne.md
+# Objection : et si ça tombe en panne un samedi soir ?
+? Que se passe-t-il si tout plante pendant le service ? | Quel est votre taux de disponibilité ?
+Répondre avec des faits, pas avec « ça n'arrive jamais ».
+
+- La caisse continue sans internet pendant trois jours.
+- L'assistance répond 7 jours sur 7 de 8 h à minuit, en 90 secondes en moyenne le samedi soir.
+- Si une tablette casse, n'importe quel téléphone ou iPad prend le relais en entrant le code du restaurant.
+- Sur les 12 derniers mois, le service a été disponible 99,97 % du temps. La plus longue interruption a duré 41 minutes, un mardi matin.
+
+L'historique des incidents est public sur statut.tablerio.example.
+=== concurrence/comptoria.md
+# Face à Comptoria
+? Quelle différence avec Comptoria ? | Pourquoi vous plutôt que Comptoria ?
+Comptoria est une solution internationale solide, forte sur les grandes cartes et les groupes.
+
+Nos différences : assistance en français basée à Nantes, export comptable français sans option, planning selon la convention HCR, et pas de commission sur les réservations. Notre prix est fixe, sans palier selon le chiffre d'affaires.
+
+Leurs avantages, à reconnaître : plus d'intégrations hôtelières, et une présence dans d'autres pays.
+
+Bonne question à poser : « Quand vous appelez le support un samedi à 21 heures, qui vous répond ? » Ne jamais critiquer le concurrent ni citer un de ses clients.
+=== concurrence/caisse-traditionnelle.md
+# Face à une caisse traditionnelle
+? Pourquoi remplacer ma vieille caisse enregistreuse ? | Ma caisse achetée comptant ne me coûte rien
+La caisse achetée une fois semble gratuite. Demander ce que coûtent le contrat d'entretien, les mises à jour fiscales et chaque changement de carte fait par l'installateur : 600 à 900 € par an en moyenne.
+
+Elle ne permet pas de voir les ventes à distance, de prendre des réservations ni de recevoir les livraisons.
+
+Point sensible : le matériel ancien peut ne plus avoir de certificat valable. Conseiller au client de demander son attestation à l'éditeur. Ne pas faire peur, donner l'information.
+
+L'ancienne caisse peut être reprise 100 € pour toute formule annuelle.
+=== concurrence/gratuit.md
+# Face aux caisses gratuites
+? Pourquoi payer alors qu'il existe des logiciels gratuits ? | Que répondre face à Kaspio ou Payzy ?
+Les caisses gratuites de Kaspio, Payzy ou Monneo se paient sur chaque transaction : 1,65 à 1,75 % contre 0,9 % chez nous.
+
+Calcul à faire avec le client : avec 25 000 € encaissés par carte chaque mois, l'écart de 0,8 point représente environ 200 € par mois. C'est plus que la formule Pro.
+
+En dessous de 8 000 € par carte et par mois, la caisse gratuite est moins chère. Le dire honnêtement : un food truck qui débute n'est pas notre client, il le sera peut-être dans deux ans.
+
+Autres limites du gratuit : pas de plan de salle complet, pas d'envoi par poste en cuisine.
+=== juridique/conformite-fiscale.md
+# Conformité fiscale de la caisse
+? Êtes-vous certifiés NF525 ? | Que faut-il montrer en cas de contrôle ? | Est-ce conforme à la loi anti-fraude ?
+La caisse Tablério est certifiée NF525. Le certificat est disponible dans Réglages, puis Conformité, et peut être imprimé en cas de contrôle fiscal.
+
+Les ventes sont inaltérables : une erreur se corrige par une annulation tracée, jamais par un effacement. Une clôture est faite chaque jour, chaque mois et chaque année.
+
+Les données sont conservées six ans, même après la fin du contrat. Le contrôleur peut recevoir une archive complète signée.
+
+La facturation électronique est prise en charge : réception et émission passent par notre plateforme partenaire. Le client n'a rien à installer.
+=== juridique/donnees-personnelles.md
+# Données personnelles et RGPD
+? Où sont hébergées les données ? | Êtes-vous conformes au RGPD ? | Vendez-vous les données des clients ?
+Les données sont hébergées en France, à Paris et à Marseille, chez deux hébergeurs différents. Aucune donnée ne sort de l'Union européenne.
+
+Le restaurant reste propriétaire de son fichier clients. Tablério est sous-traitant au sens du RGPD et ne vend ni n'utilise ces données.
+
+Un client du restaurant peut demander l'effacement de ses informations. La demande est traitée depuis sa fiche, bouton Anonymiser. Les tickets restent, sans son nom.
+
+L'accord de sous-traitance est joint au contrat. La personne à contacter est notre déléguée à la protection des données : dpo@tablerio.example.
+=== juridique/resiliation.md
+# Résiliation du contrat
+? Comment résilier ? | Quel est le préavis ? | Que deviennent mes données après la fermeture ?
+La résiliation se fait depuis l'espace client ou par lettre recommandée.
+
+- Formule sans engagement : préavis d'un mois.
+- Formule annuelle : préavis de deux mois avant la date anniversaire, sinon le contrat est renouvelé pour un an. Un rappel est envoyé trois mois avant.
+
+En cas de vente ou de fermeture définitive du restaurant, le contrat s'arrête sans pénalité sur présentation d'un justificatif. Il peut aussi être transféré au repreneur, gratuitement.
+
+Avant de confirmer une résiliation, l'agent propose toujours un appel avec l'équipe fidélisation, sans bloquer la demande.
+=== juridique/facturation.md
+# Factures et moyens de règlement
+? Où trouver mes factures ? | Pourquoi mon prélèvement a été refusé ? | Comment changer de RIB ?
+L'abonnement est prélevé le 5 de chaque mois par SEPA. Les factures sont dans l'espace client, rubrique Mon compte, et envoyées au comptable si son adresse est renseignée.
+
+Pour changer de coordonnées bancaires, le titulaire du compte signe un nouveau mandat depuis l'espace client. Aucun IBAN ne doit être pris par téléphone.
+
+Un prélèvement refusé est présenté de nouveau dix jours plus tard. Après deux refus, le compte passe en lecture seule, mais l'encaissement reste possible pendant 15 jours.
+
+Une erreur de facturation donne lieu à un avoir sous cinq jours ouvrés.
+=== support/horaires.md
+# Horaires et contacts de l'assistance
+? Quels sont vos horaires ? | Comment joindre le support ?
+L'assistance par téléphone est ouverte tous les jours de 8 h à minuit, jours fériés compris, sauf le 25 décembre et le 1er janvier où elle ferme à 18 h.
+
+Le chat dans la caisse répond aux mêmes heures. Les e-mails envoyés à aide@tablerio.example reçoivent une réponse en moins de quatre heures ouvrées.
+
+Les équipes sont à Nantes et parlent français et anglais. Les clients Premium ont un conseiller attitré, joignable du lundi au vendredi de 9 h à 18 h.
+
+Le service commercial répond du lundi au vendredi de 9 h à 18 h 30.
+=== support/imprimante.md
+# L'imprimante n'imprime plus
+? Les tickets ne sortent plus en cuisine | Que faire si l'imprimante clignote rouge ?
+Suivre ces étapes dans l'ordre :
+
+1. Vérifier le papier : le côté brillant doit être vers l'extérieur. Un voyant rouge fixe indique une fin de rouleau, un voyant rouge clignotant un capot mal fermé.
+2. Éteindre l'imprimante 10 secondes, puis la rallumer.
+3. Dans la caisse : Réglages, Imprimantes, Rechercher. Si elle n'apparaît pas, vérifier que la tablette est bien sur le wifi du restaurant et pas en 4G.
+4. En attendant, rediriger les tickets de cuisine vers l'imprimante du bar : bouton Rediriger.
+
+Si rien ne marche après cinq minutes, ouvrir un ticket de remplacement. Le matériel loué part le jour même avant 15 h.
+=== support/connexion.md
+# Impossible de se connecter
+? J'ai oublié mon mot de passe | Mon compte est bloqué, que faire ?
+Le code du serveur (4 chiffres) se change par un responsable, dans Équipe, puis la personne concernée.
+
+Le mot de passe du gérant se change par le lien « Mot de passe oublié » sur la page de connexion. Le message arrive en deux minutes ; vérifier les courriers indésirables.
+
+Après cinq essais faux, le compte est bloqué pendant 15 minutes. L'assistance ne peut pas lever ce blocage plus tôt.
+
+Si l'adresse e-mail n'existe plus, demander une pièce d'identité du gérant et un Kbis de moins de trois mois. Ne jamais donner un accès par téléphone sans ces documents.
+=== support/remboursement-client.md
+# Rembourser un client du restaurant
+? Comment annuler un paiement par carte ? | On s'est trompé de montant sur le terminal
+Depuis la caisse : Historique, choisir le ticket, puis Rembourser. Le remboursement peut être total ou partiel et demande un code responsable.
+
+Le client est crédité sur la même carte en 3 à 5 jours ouvrés. Un paiement fait le jour même est annulé tout de suite et n'apparaît pas sur son relevé.
+
+Pour un titre-restaurant, le remboursement n'est pas possible sur la carte : rendre la différence sous forme d'avoir.
+
+La commission de 0,9 % n'est pas rendue au restaurant pour un remboursement fait après 24 heures.
+=== support/panne-terminal.md
+# Le terminal de paiement ne répond pas
+? Le TPE ne marche plus | Le paiement par carte est refusé pour tout le monde
+Si une seule carte est refusée, c'est la banque du client. Proposer une autre carte.
+
+Si toutes les cartes sont refusées :
+
+1. Regarder l'icône réseau du terminal. Sans wifi, il doit passer en 4G tout seul en 30 secondes.
+2. Maintenir le bouton vert et la touche 0 pendant cinq secondes pour le redémarrer.
+3. Vérifier la page statut pour savoir si un incident est en cours.
+
+En secours, envoyer un lien de paiement par SMS depuis l'addition : bouton Lien. Le client paie sur son téléphone.
+
+Un terminal en panne est remplacé le lendemain avant midi en France métropolitaine.
+=== support/modifier-carte.md
+# Modifier la carte et les prix
+? Comment changer un prix ? | Comment ajouter le plat du jour ? | Comment changer la TVA d'un article ?
+Dans Carte, choisir l'article, changer le prix et valider. Toutes les tablettes, le QR code et les plateformes de livraison sont à jour en une minute.
+
+Le plat du jour se crée avec le bouton Ardoise : il disparaît seul à la fin du service.
+
+La TVA se règle par article : 10 % sur place et à emporter pour une consommation immédiate, 5,5 % pour les produits emballés à conserver, 20 % pour l'alcool. En cas de doute, le client doit demander à son comptable : nous ne donnons pas de conseil fiscal.
+
+Les changements peuvent être programmés, par exemple une nouvelle carte le lundi à 6 heures.
+=== playbooks/premier-appel.md
+# Playbook : premier appel à un prospect
+? Comment commencer un appel de prospection ? | Quelles questions poser au premier appel ?
+Objectif : obtenir une démonstration, pas vendre.
+
+1. Se présenter en une phrase et demander si le moment convient.
+2. Situer : combien de couverts, combien de salariés, quel type de service.
+3. Chercher la gêne : « Qu'est-ce qui vous fait perdre le plus de temps le soir après la fermeture ? »
+4. Reformuler avec ses mots.
+5. Proposer deux créneaux de démonstration, pas un.
+
+Le client doit parler plus que nous : viser 60 % du temps. Ne pas donner de prix avant d'avoir compris le besoin. S'il insiste, annoncer « à partir de 59 € par mois ».
+
+Noter dans la fiche : caisse actuelle, échéance, décideur.
+=== playbooks/demonstration.md
+# Playbook : démonstration
+? Comment réussir une démo ? | Dans quel ordre présenter le produit ?
+Durée : 25 minutes. Préparer la vraie carte du restaurant avant l'appel, au moins dix plats.
+
+- 3 minutes : rappeler ce que le client a dit au premier appel.
+- 12 minutes : montrer uniquement les deux fonctions qui répondent à sa gêne. Lui faire prendre une commande lui-même.
+- 5 minutes : prix, avec une seule formule recommandée.
+- 5 minutes : prochaine étape et date.
+
+Ne jamais montrer les réglages. Ne pas dépasser le temps annoncé.
+
+Les démonstrations où le client manipule la tablette se terminent par une signature dans 38 % des cas, contre 17 % quand il regarde seulement.
+=== playbooks/client-mecontent.md
+# Playbook : client mécontent
+? Comment gérer un client en colère ? | Quel geste commercial peut-on faire ?
+Laisser parler sans couper, jusqu'au bout. Puis reformuler : « Vous avez perdu une heure de service hier soir, et personne ne vous a rappelé. C'est bien ça ? »
+
+S'excuser pour les faits, une fois. Ne pas chercher un coupable, ne pas accuser un collègue.
+
+Dire ce qui va être fait, par qui, et quand. Rappeler soi-même à l'heure dite, même sans nouvelle.
+
+Geste commercial possible sans accord : jusqu'à 50 € d'avoir. Au-delà, un mois d'abonnement avec l'accord du responsable d'équipe.
+
+Transférer à un responsable si le client menace d'aller en justice ou de publier un avis.
+=== playbooks/rendez-vous-manque.md
+# Playbook : prospect absent à la démonstration
+? Le prospect n'est pas venu à la visio, que faire ? | Combien de fois rappeler ?
+Attendre cinq minutes, puis appeler. Dans la moitié des cas, le restaurateur est en cuisine et a oublié.
+
+Ton léger, sans reproche : « Je suis sûr que le service a débordé. On cale ça demain à 15 h 30 ? »
+
+S'il ne répond pas, envoyer un SMS avec un lien pour choisir un nouveau créneau. Un deuxième essai le lendemain, un troisième la semaine suivante.
+
+Après trois absences, passer le contact en suivi trimestriel et libérer le créneau. Pour les prochaines démonstrations, envoyer un rappel par SMS une heure avant : il divise les absences par deux.
