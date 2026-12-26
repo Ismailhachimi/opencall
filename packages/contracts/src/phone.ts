@@ -1,4 +1,5 @@
 import {
+  AsYouType,
   type CountryCode,
   getCountries,
   getCountryCallingCode,
@@ -43,6 +44,16 @@ export function readPhone(typed: string, chosen: string): { country: string; e16
   const country = own?.country ?? (code && own && `+${own.countryCallingCode}` === code ? chosen : null);
   return { country: country ?? chosen, e164 };
 }
+
+/**
+ * Whether the country knows such a number. `toE164` is less strict: a digit short can still be "possible". New ranges
+ * are missing here for a while, so this is a doubt and never a refusal.
+ */
+export const isLikelyPhone = (e164: string) => !!parsePhoneNumberFromString(e164)?.isValid();
+
+/** Digits pressed one by one, spaced as people of this country write them. */
+export const typePhone = (typed: string, country: string) =>
+  new AsYouType(country as CountryCode).input(typed) || typed;
 
 /** The number as it is written inside its own country: what goes next to a country that is already chosen. */
 export const nationalPhone = (e164: string) => parsePhoneNumberFromString(e164)?.formatNational() ?? e164;

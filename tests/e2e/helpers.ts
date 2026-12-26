@@ -101,7 +101,7 @@ export class World {
     await page.goto(path);
     // Without a number there is nothing to call with.
     const ready = this.number.id
-      ? page.getByRole('button', { name: 'Call', exact: true })
+      ? page.getByRole('button', { name: 'New call' })
       : page.getByText('No number yet');
     await expect(ready).toBeVisible();
     await expect(page.getByText('Connecting to the server…')).toBeHidden();
@@ -346,3 +346,13 @@ export const heardByAgent = (page: Page, ms = 1500) =>
       Math.max(...db.slice(Math.round((hz * 8192) / 48000) - 2, Math.round((hz * 8192) / 48000) + 3));
     return { sources: elements.length, caller: at(440) > -50, colleague: at(1000) > -50 };
   }, ms);
+
+/** Writes a number in the dialer and calls it. */
+export async function dial(page: Page, to: string) {
+  await page.getByRole('button', { name: 'New call' }).click();
+  await page.getByLabel('Number to call').fill(to);
+  await page
+    .getByRole('dialog', { name: 'New call' })
+    .getByRole('button', { name: /^Call / })
+    .click();
+}

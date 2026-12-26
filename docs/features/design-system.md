@@ -12,9 +12,9 @@ A **precision instrument**, for people who are on the phone all day: controls st
 | yellow, whole          | it rings and you can answer |
 | dark                   | you are on a call           |
 
-- **Nothing on screen that cannot serve now.** At rest there is a field, Call and the line. Mute, Keys and Hang up come with the call, Hold, Transfer and the recording key with the answer, Decline with the ringing.
-- **What stays keeps its place.** The green slot is Call, then Answer, then the timer. The red slot is Decline, then Hang up. The recording key comes first in its row, so that the others do not move.
-- **Call is never dimmed.** With nothing to call, it opens the last people, or says what is missing.
+- **Nothing on screen that cannot serve now.** At rest there is "New call" and the line. Mute, Keys and Hang up come with the call, Hold, Transfer and the recording key with the answer, Decline with the ringing.
+- **What stays keeps its place.** The green slot is Answer, then the timer. "New call" is elsewhere: a call can start to ring under the finger. The red slot is Decline, then Hang up. The recording key comes first in its row, so that the others do not move.
+- **A button says what it does now.** "Call" is only written where a click calls: on a person, or under a whole number. Before that the button says "New call", and opens the dialer. No main button is dimmed without its reason.
 - A number always has a country: `PhoneInput` to write one, `phonePlace` next to one.
 - One row under the bar, for the one thing that needs an answer. The order is in `context-row.tsx`.
 - Ringing never takes the focus. Single keys work outside fields only, and each person can turn them off.

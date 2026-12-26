@@ -22,10 +22,10 @@ import { useCan, useMe, useMembers } from '@/lib/queries';
 import { Panel, Tooltip } from '@/ui/kit';
 import { Logo } from '@/ui/logo';
 import { ContextRow, ringText } from './context-row';
-import { DIAL_FORM, DialField, useDialing } from './dial-field';
-import { focusField, useDialer } from './dialer';
+import { useDialer } from './dialer';
 import { Keypad } from './keypad';
 import { useRememberLastCall } from './last-call';
+import { Dialer, LineChoice, NewCall, useDialing } from './new-call';
 import { RecordingPanel, useCaptureName } from './recording-panel';
 import { run } from './run';
 import { justTyped, useShortcut } from './shortcuts';
@@ -38,7 +38,7 @@ type PanelName = 'keys' | 'transfer' | 'recording';
 
 /** Page colour: nothing happens. Yellow: it rings. Dark: a call. */
 const SURFACE: Record<Mode, string> = {
-  idle: 'border-b border-rule bg-sheet text-ink',
+  idle: 'bg-sheet text-ink lg:border-b lg:border-rule',
   ringing: 'bg-signal text-on-signal [--focus:var(--on-signal)]',
   calling: 'bg-bar text-on-bar [--focus:var(--on-bar)]',
   talking: 'bg-bar text-on-bar [--focus:var(--on-bar)]',
@@ -61,13 +61,18 @@ export function PhoneBar() {
   const callId = current?.id;
   const inTransfer = !!current?.transfer;
   useEffect(() => setPanel(null), [callId, inTransfer, mode === 'idle' || mode === 'ringing']);
+  // What was written waits for the next time.
+  const dialing = useDialer((s) => s.open);
+  useEffect(() => {
+    if (mode !== 'idle') useDialer.setState({ open: false });
+  }, [mode]);
 
   // The control that had the focus may be gone in the new state: the bar keeps it, so that Enter still answers.
   useLayoutEffect(() => {
     if (inside.current && document.activeElement === document.body) root.current?.focus();
   }, [mode]);
 
-  useShortcut('/', focusField, mode === 'idle');
+  useShortcut('/', () => useDialer.setState({ open: true }), mode === 'idle');
   useShortcut('A', () => ringing && run(() => phone.answer(ringing.id)), mode === 'ringing');
   useShortcut(
     'Shift+X',
@@ -106,6 +111,7 @@ export function PhoneBar() {
       >
         {desk ? <Desk keys={keys} /> : <Pocket keys={keys} />}
         {panel && <OpenPanel name={panel} onClose={() => setPanel(null)} />}
+        {mode === 'idle' && dialing && <Dialer />}
       </section>
       <ContextRow />
       <Announcer />
@@ -135,12 +141,19 @@ function Desk({ keys }: { keys: KeyView[] }) {
       <span className="grid w-18 shrink-0 place-items-center">
         <Logo plain={mode === 'ringing'} />
       </span>
-      <div className="flex w-60 shrink-0 items-center px-4 xl:w-79 xl:pr-6">
-        {call ? <Who call={call} dark={!!current} /> : <DialField className="w-full" />}
-      </div>
-      <div className="w-30 shrink-0">
-        <GreenSlot />
-      </div>
+      {call ? (
+        <>
+          <div className="flex w-60 shrink-0 items-center px-4 xl:w-79 xl:pr-6">
+            <Who call={call} dark={!!current} />
+          </div>
+          <div className="w-30 shrink-0">
+            <GreenSlot />
+          </div>
+        </>
+      ) : (
+        // Never where Answer will be: a call can start to ring under the finger.
+        <NewCall className="h-full w-44 shrink-0 gap-2.5 text-md" />
+      )}
       <div className="@container flex min-w-0 flex-1 items-center gap-6 px-5">
         <Middle />
       </div>
@@ -158,19 +171,8 @@ function Desk({ keys }: { keys: KeyView[] }) {
 function Pocket({ keys }: { keys: KeyView[] }) {
   const { ringing, current } = useCallState();
   if (ringing) return <FullRinging call={ringing} />;
-  if (!current) {
-    return (
-      <div className="px-4 py-2">
-        <div className="flex gap-2">
-          <DialField className="min-w-0 flex-1" />
-          <span className="flex w-24">
-            <GreenSlot />
-          </span>
-        </div>
-        <PocketLine />
-      </div>
-    );
-  }
+  // Without a call, the page has the whole screen. "New call" is in the menu, under the thumb.
+  if (!current) return null;
   return (
     <>
       <div className="grid h-16 grid-cols-[104px_minmax(0,1fr)_auto]">
@@ -208,23 +210,10 @@ function Who({ call, dark }: { call: Parameters<typeof useWho>[0]; dark: boolean
 const SLOT =
   'flex w-full items-center justify-center text-md font-semibold text-white max-lg:min-h-11 max-lg:rounded-md lg:h-full';
 
-/** Call, then Answer, then the timer: a second click on Answer cannot hang up. */
+/** Answer, then the timer: a second click on Answer cannot hang up. */
 function GreenSlot() {
   const t = useT();
   const { mode, ringing, busy } = useCallState();
-  if (mode === 'idle') {
-    return (
-      <button
-        key="call"
-        type="submit"
-        form={DIAL_FORM}
-        disabled={busy}
-        className={`${SLOT} bg-go [--focus:var(--white)]`}
-      >
-        {t('Call', 'Appeler')}
-      </button>
-    );
-  }
   if (mode === 'ringing') {
     return (
       <Tooltip label={t('Answer', 'Répondre')} shortcut="A">
@@ -506,50 +495,9 @@ function Idle() {
   }
   return (
     <>
-      <span className="block min-w-0">
-        <span aria-hidden className="block text-sm text-soft">
-          {t('Call from', 'Appeler depuis')}
-        </span>
-        <LineSelect className="-ml-1 block h-6 bg-sheet" />
-      </span>
+      <LineChoice />
       <Colleagues />
     </>
-  );
-}
-
-/** The number that the other person will see. */
-function LineSelect({ className }: { className: string }) {
-  const t = useT();
-  const { line, numbers = [], home } = useDialing();
-  return (
-    <select
-      aria-label={t('Call from', 'Appeler depuis')}
-      value={line?.id}
-      onChange={(e) => {
-        useDialer.setState({ from: e.target.value });
-        localStorage.setItem('opencall:number', e.target.value);
-      }}
-      className={`num max-w-full truncate rounded-md font-semibold [--focus-offset:0px] ${className}`}
-    >
-      {numbers.map((n) => (
-        <option key={n.id} value={n.id}>
-          {n.label} · {formatPhone(n.e164, home)}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** On a phone, only when there is a choice. */
-function PocketLine() {
-  const t = useT();
-  const { numbers = [] } = useDialing();
-  if (numbers.length < 2) return null;
-  return (
-    <span className="mt-1 flex items-center gap-1.5 text-sm">
-      <span className="shrink-0 text-soft">{t('Call from', 'Appeler depuis')}</span>
-      <LineSelect className="h-11 min-w-0 flex-1 bg-sheet" />
-    </span>
   );
 }
 

@@ -12,6 +12,7 @@ import {
   type MemberView,
   type MeView,
   type NumberView,
+  type PhoneRuleView,
   type PlanView,
   type PrivacyView,
   type Role,
@@ -87,6 +88,14 @@ export const useContacts = (search: string) =>
     queryFn: () => api<ContactView[]>(`/contacts?search=${encodeURIComponent(search)}`),
     placeholderData: (previous) => previous,
   });
+/** The numbers that somebody asked us not to call, or not to record. */
+export const usePhoneRules = () =>
+  useQuery({
+    // Three parts: two would be a search for these words.
+    queryKey: ['contacts', 'rules', 'all'],
+    queryFn: () => api<PhoneRuleView[]>('/phone-rules'),
+  });
+
 export const useActiveCalls = () =>
   useQuery({ queryKey: ['calls', 'active'], queryFn: () => api<CallView[]>('/calls/active') });
 export const useCall = (id: string | null) =>

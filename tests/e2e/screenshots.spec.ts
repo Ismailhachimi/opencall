@@ -143,7 +143,7 @@ test('pictures for the docs', async ({ browser }) => {
   try {
     await boss.goto('/inbox');
     for (const page of [seller, boss])
-      await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
     const data = { numberId: sales.id, from: known.remote, scenario: 'talk' };
     await ok(owner.post('/api/simulator/call', { data }));
     await expect(boss.getByTestId('incoming')).toBeVisible({ timeout: 40_000 });

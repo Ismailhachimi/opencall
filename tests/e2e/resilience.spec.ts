@@ -51,7 +51,7 @@ test('the API restarts during a call: nobody notices', async ({ world }) => {
   await expect(page.getByText('Connecting to the server…')).toBeHidden({ timeout: 15_000 });
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
   expect(await world.lastCall()).toMatchObject({ outcome: 'answered' });
 });
 

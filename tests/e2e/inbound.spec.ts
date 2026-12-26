@@ -11,7 +11,7 @@ test('a customer calls, an agent answers, both hear each other', async ({ world 
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   expect(await heardByAgent(page, 3000)).toMatchObject({ caller: true });
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
 
   const call = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   expect(call).toMatchObject({ outcome: 'answered', direction: 'inbound', remote: world.caller });
@@ -29,6 +29,6 @@ test('when the customer hangs up, nothing of the call stays in the page', async 
   await expect.poll(async () => (await heardByAgent(page)).caller).toBe(true);
   await expect(sounds).not.toHaveCount(0);
   world.hangUpPhone();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible({ timeout: 20_000 });
   await expect(sounds).toHaveCount(0);
 });

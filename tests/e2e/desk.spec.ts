@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { CallDetailView } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { expect, heardByAgent, national, ok, sql, test, transcribeCalls, type World } from './helpers';
+import { dial, expect, heardByAgent, national, ok, sql, test, transcribeCalls, type World } from './helpers';
 
 /** The simulator answers a number that ends with 00. */
 const answers = () => `+33199${String(randomInt(1e4)).padStart(4, '0')}00`;
@@ -159,8 +159,8 @@ test('Enter never picks somebody who does not match', async ({ world }) => {
     await wait(400);
     await route.continue();
   });
+  await page.getByRole('button', { name: 'New call' }).click();
   const field = page.getByLabel('Number to call');
-  await field.focus();
   // The whole address book has come: these are the answers to an empty field.
   await wait(700);
   for (const text of ['zzz', 'roche hugo']) {
@@ -171,29 +171,29 @@ test('Enter never picks somebody who does not match', async ({ world }) => {
     await expect(field).toHaveValue(text);
     await field.press('Escape');
   }
-  await field.pressSequentially('roche');
-  await page.getByRole('option', { name: /Roche/ }).waitFor();
-  await field.press('Enter');
-  await expect(field).toHaveValue('06 39 98 81 97');
   expect((await world.live()).current).toBeNull();
+  // Then the one that is chosen on screen is called.
+  await field.pressSequentially('roche');
+  await expect(page.getByRole('option', { name: /Roche/, selected: true })).toBeVisible();
+  await field.press('Enter');
+  await expect.poll(async () => (await world.live()).current?.remote).toBe('+33639988197');
 });
 
 test('the sentence to say tells that the call is written down', async ({ world }) => {
   await world.addNumber({ recordMode: 'manual' });
   await transcribeCalls(world);
   const page = await world.sit(world.owner);
-  const dial = async () => {
-    await page.getByLabel('Number to call').fill(answers());
-    await page.getByRole('button', { name: 'Call', exact: true }).click();
+  const talk = async () => {
+    await dial(page, answers());
     await expect(status(page)).toHaveText('In conversation');
   };
-  await dial();
+  await talk();
   // In the language of the customers of this organization, not in the one of the screen.
   await expect(page.getByText('cet appel peut être enregistré et transcrit pour former')).toBeVisible();
   await page.getByRole('button', { name: 'Hang up' }).click();
   await world.lastCall((c) => !!c.endedAt);
   await world.configure({ analyseCalls: false });
-  await dial();
+  await talk();
   await expect(page.getByText('cet appel peut être enregistré pour former')).toBeVisible();
 });
 
@@ -229,8 +229,7 @@ test('whoever listens sees it on every page, and it ends with their own call', a
 
   await boss.getByRole('button', { name: 'Listen' }).click();
   await expect(row).toBeVisible();
-  await boss.getByLabel('Number to call').fill(answers());
-  await boss.getByRole('button', { name: 'Call', exact: true }).click();
+  await dial(boss, answers());
   await expect(row).toBeHidden();
   await expect(status(boss)).toHaveText('In conversation');
   await expect.poll(() => heardByAgent(boss)).toMatchObject({ sources: 1, colleague: false });
@@ -309,7 +308,7 @@ test('a call that ends on another page asks why there, and is found again', asyn
   const page = await world.sit(world.owner, '/contacts');
   await page.getByTestId('contact-row').click();
   // It calls: nobody has to press twice.
-  await page.getByRole('region', { name: 'Léa' }).getByRole('button', { name: 'Call' }).click();
+  await page.getByRole('region', { name: 'Léa' }).getByRole('button', { name: 'Call', exact: true }).click();
   await expect(status(page)).toHaveText('In conversation');
   await page.getByRole('button', { name: 'Hang up' }).click();
   const ended = page.getByTestId('ended');

@@ -1,4 +1,4 @@
-import type { CallView, ContactView, PhoneRuleView } from '@opencall/contracts';
+import type { CallView, ContactView } from '@opencall/contracts';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
@@ -21,14 +21,6 @@ export const useContact = (id: string) =>
     queryKey: ['contacts', 'one', id],
     queryFn: () => api<ContactView>(`/contacts/${id}`),
     retry: false,
-  });
-
-/** The numbers that somebody asked us not to call, or not to record. */
-export const usePhoneRules = () =>
-  useQuery({
-    // Three parts: two would be a search for these words.
-    queryKey: ['contacts', 'rules', 'all'],
-    queryFn: () => api<PhoneRuleView[]>('/phone-rules'),
   });
 
 const PAGE = 20;

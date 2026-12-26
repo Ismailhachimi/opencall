@@ -5,6 +5,7 @@ import { expect, ok, test } from './helpers';
 const phone = () => `+3363998${String(randomInt(1e4)).padStart(4, '0')}`;
 
 test('a contact is written, corrected, marked and deleted', async ({ world }) => {
+  await world.addNumber();
   const agent = await world.hire('Adam Agent');
   const [first, second] = [phone(), phone()];
   await ok(
@@ -41,21 +42,40 @@ test('a contact is written, corrected, marked and deleted', async ({ world }) =>
   await page.getByLabel('Search contacts').fill('eluard elise');
   await expect(page.getByTestId('contact-row')).toHaveCount(1);
   await page.getByLabel('Search contacts').fill('');
+  await page.getByRole('button', { name: 'New call' }).click();
   const field = page.getByLabel('Number to call');
   await field.fill('eluard elise');
-  await expect(page.getByRole('option')).toContainText('Élise Éluard');
-  // Part of a number, and somebody has it: both are said.
+  await expect(page.getByRole('option', { name: /Élise Éluard/, selected: true })).toBeVisible();
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1);
+  // Part of a number, and somebody has it: both are said, and Enter calls nobody.
   await field.fill('0639');
-  await page.getByRole('button', { name: 'Call', exact: true }).first().click();
-  await expect(page.getByText('This number is not complete. Did you mean:')).toBeVisible();
+  await expect(page.getByText('This number is not complete yet.')).toBeVisible();
+  await expect(page.getByRole('option', { name: /Éluard/ })).toBeVisible();
+  await expect(page.getByRole('option', { selected: true, name: /06 39/ })).toHaveCount(0);
+  await field.press('Enter');
+  await expect(field).toHaveValue('0639');
   await field.fill('elise martin');
   await expect(page.getByText('No contact with this name.')).toBeVisible();
-  await field.fill('');
+  // Escape empties the field, then closes.
+  await field.press('Escape');
+  await expect(field).toHaveValue('');
+  await field.press('Escape');
+  await expect(field).toBeHidden();
 
   // An agent notes it. Only a supervisor goes back on it.
   await page.getByRole('switch', { name: /Do not call/ }).click();
   await expect(page.getByTestId('contact-row').filter({ hasText: 'Éluard' })).toContainText('do not call');
   await expect(page.getByRole('switch', { name: /Do not call/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'New call' }).click();
+  await field.fill('eluard');
+  const marked = page.getByRole('option', { name: /Éluard.*do not call/ });
+  await expect(marked).toBeVisible();
+  await field.press('Enter');
+  await expect(marked, 'nobody is called').toBeVisible();
+  await field.fill(first);
+  await expect(page.getByText('This person asked not to be called.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   await expect(
     page.getByRole('region', { name: 'Élise Éluard' }).getByRole('button', { name: 'Call', exact: true }),
   ).toHaveCount(0);

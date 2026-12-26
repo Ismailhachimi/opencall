@@ -40,23 +40,30 @@ export function Keypad() {
           </span>
         )}
       </p>
-      <div className="focus-inset grid grid-cols-3 gap-px bg-rule">
-        {KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => press(key)}
-            className="flex h-12 items-center justify-center gap-2 bg-paper hover:bg-well active:bg-select"
-          >
-            <span className="text-xl font-semibold">{key}</span>
-            {LETTERS[key] && (
-              <span aria-hidden className="w-9 text-xs text-soft">
-                {LETTERS[key]}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Digits onPress={press} />
+    </div>
+  );
+}
+
+/** The twelve keys of a telephone. */
+export function Digits({ onPress, className = '' }: { onPress: (key: string) => void; className?: string }) {
+  return (
+    <div className={`focus-inset grid shrink-0 grid-cols-3 gap-px bg-rule ${className}`}>
+      {KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onPress(key)}
+          className="flex h-12 items-center justify-center gap-2 bg-paper hover:bg-well active:bg-select"
+        >
+          <span className="text-xl font-semibold">{key}</span>
+          {LETTERS[key] && (
+            <span aria-hidden className="w-9 text-xs text-soft">
+              {LETTERS[key]}
+            </span>
+          )}
+        </button>
+      ))}
     </div>
   );
 }

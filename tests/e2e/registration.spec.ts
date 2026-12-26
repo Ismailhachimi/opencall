@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import type { NumberView } from '@opencall/contracts';
 import {
   carrier,
+  dial,
   expect,
   heardByAgent,
   heardByPhone,
@@ -46,8 +47,7 @@ for (const [account, format, prefix] of [
     await world.addRegisteredNumber(account, format);
     const page = await world.sit(world.owner);
     const digits = `199${String(randomInt(1e4)).padStart(4, '0')}`;
-    await page.getByLabel('Number to call').fill(`0${digits}00`);
-    await page.getByRole('button', { name: 'Call', exact: true }).click();
+    await dial(page, `0${digits}00`);
     await expect(page.getByTestId('call-status')).toHaveText('In conversation');
     expect(await heardByAgent(page, 3000)).toMatchObject({ caller: true });
     await page.getByRole('button', { name: 'Hang up' }).click();
@@ -57,8 +57,7 @@ for (const [account, format, prefix] of [
     expect(toneShare(heard.slice(-8000), 8000, 1000)).toBeGreaterThan(0.8);
 
     // A busy line is still told apart behind the gateway.
-    await page.getByLabel('Number to call').fill(`0${digits}01`);
-    await page.getByRole('button', { name: 'Call', exact: true }).click();
+    await dial(page, `0${digits}01`);
     expect(await world.lastCall((c) => c.remote.endsWith('01'))).toMatchObject({ outcome: 'busy' });
   });
 }
@@ -137,7 +136,7 @@ test('two registered trunks at once, and removing one leaves the calls of the ot
   for (const page of [mine, his]) expect(await heardByAgent(page, 2000)).toMatchObject({ caller: true });
   expect(toneShare(heardByPhone(otherCaller).slice(-8000), 8000, 1000)).toBeGreaterThan(0.8);
   await his.getByRole('button', { name: 'Hang up' }).click();
-  await expect(his.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(his.getByRole('button', { name: 'New call' })).toBeVisible();
 
   await ok(world.owner.api.delete(`/api/numbers/${other.numberId}`));
   await ok(world.owner.api.delete(`/api/connections/${other.connectionId}`));

@@ -25,6 +25,14 @@ When the call ends on another page, a line under the bar asks the question and l
 
 "Mark done" opens the next person at once. The message that says so offers to undo, and puts back every call it had filed (`POST /api/calls/done`).
 
+## Calling somebody
+
+"New call" opens the dialer (`phone/new-call.tsx`): under the button on a large screen, a whole screen with keys on a phone, where the button is in the menu at the bottom.
+
+- **Nothing says "Call" before it can.** The last people, the contacts that match and a whole number each have their own "Call", which calls at once. A number that is not whole says so. One that looks a digit short asks "Call anyway".
+- Enter calls the person who is highlighted. It never calls while the answer to other words is still on screen, and digits alone choose nobody.
+- The number of ours that the other person will see is always shown whole. A long name gives way.
+
 ## Rules
 
 - The main button is the next thing to do: Call back for somebody who waits, "It is done" for a promise. Reopen is never the main one.

@@ -9,16 +9,16 @@ import { ApiError, api } from '@/lib/api';
 import { dayName, duration, needsAttention, outcomeLabel, phonePlace, reasonText, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useSideBySide } from '@/lib/media';
-import { useCan, useMe } from '@/lib/queries';
+import { useCan, useMe, usePhoneRules } from '@/lib/queries';
 import { useUnsaved } from '@/lib/unsaved';
-import { CallButton } from '@/phone/call-back';
-import { fillDialer } from '@/phone/dialer';
+import { CallButton, useCallNow } from '@/phone/call-back';
+import { usePhone } from '@/phone/store';
 import { CallSign } from '@/ui/call-sign';
 import { Confirm } from '@/ui/confirm';
 import { Button, Dialog, Empty, Failure, SectionTitle, Skeleton, Textarea, Toggle } from '@/ui/kit';
 import { ActionsMenu } from '@/ui/menu';
 import { ContactForm, refusal } from './contact-form';
-import { contactAt, fullName, useContact, useHistory, usePhoneRules } from './data';
+import { contactAt, fullName, useContact, useHistory } from './data';
 import { Erase } from './erase';
 
 /** One person: how to reach them, what we noted, and every call. */
@@ -186,6 +186,8 @@ function NumberRow({ phone, rule, known }: { phone: string; rule?: PhoneRuleView
     onSettled: () => queries.invalidateQueries({ queryKey: ['contacts'] }),
   });
   const number = formatPhone(phone, country);
+  const call = useCallNow();
+  const onCall = usePhone((s) => !!s.live.current);
   const choices = [
     ['doNotCall', t('Do not call', 'Ne pas appeler')],
     ['neverRecord', t('Never record', 'Ne jamais enregistrer')],
@@ -195,10 +197,10 @@ function NumberRow({ phone, rule, known }: { phone: string; rule?: PhoneRuleView
     <li className="border-b border-rule py-2.5">
       <button
         type="button"
-        disabled={rule?.doNotCall}
-        onClick={() => fillDialer(phone)}
-        aria-label={t(`Put ${number} on the phone`, `Composer le ${number}`)}
-        className={`num text-md font-semibold max-lg:min-h-11 ${rule?.doNotCall ? '' : 'link'}`}
+        disabled={rule?.doNotCall || onCall}
+        onClick={() => call(phone)}
+        aria-label={t(`Call ${number}`, `Appeler le ${number}`)}
+        className={`num text-md font-semibold max-lg:min-h-11 ${rule?.doNotCall || onCall ? '' : 'link'}`}
       >
         {number}
       </button>

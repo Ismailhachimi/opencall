@@ -4,8 +4,8 @@ import type { ComponentProps } from 'react';
 import { isWithheld } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Button } from '@/ui/kit';
-import { useDialing } from './dial-field';
 import { fillDialer } from './dialer';
+import { useDialing } from './new-call';
 import { run } from './run';
 import { dial, usePhone } from './store';
 
@@ -14,7 +14,7 @@ export function useCallNow() {
   const { line } = useDialing();
   return (to: string, numberId?: string) => {
     const from = numberId ?? line?.id;
-    // The field says what is missing.
+    // The dialer says what is missing.
     if (!from) return fillDialer(to);
     run(() => dial(from, to));
   };

@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { expect, heardByAgent, heardByPhone, test, toneShare } from './helpers';
+import { dial, expect, heardByAgent, heardByPhone, test, toneShare } from './helpers';
 
 // The simulator reads the last two digits: 00 answers, 01 busy, 02 rings for ever, 03 does not exist, 04 hangs up.
 const callee = (behaviour: string) => `+33199${String(randomInt(1e4)).padStart(4, '0')}${behaviour}`;
@@ -8,8 +8,7 @@ test('an agent calls a customer', async ({ world }) => {
   await world.addNumber();
   const page = await world.sit(world.owner);
   const to = callee('00');
-  await page.getByLabel('Number to call').fill(to.replace('+33', '0'));
-  await page.getByRole('button', { name: 'Call', exact: true }).click();
+  await dial(page, to.replace('+33', '0'));
   await expect(page.getByTestId('call-status')).toHaveText('Calling…');
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await expect.poll(async () => (await heardByAgent(page)).caller).toBe(true);
@@ -25,32 +24,29 @@ for (const [behaviour, outcome] of [
   test(`calling a number that is ${outcome.replace('_', ' ')} frees the agent`, async ({ world }) => {
     await world.addNumber();
     const page = await world.sit(world.owner);
-    await page.getByLabel('Number to call').fill(callee(behaviour));
-    await page.getByRole('button', { name: 'Call', exact: true }).click();
+    await dial(page, callee(behaviour));
     expect(await world.lastCall()).toMatchObject({ outcome });
-    await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
   });
 }
 
 test('giving up while it rings cancels the call', async ({ world }) => {
   await world.addNumber();
   const page = await world.sit(world.owner);
-  await page.getByLabel('Number to call').fill(callee('02'));
-  await page.getByRole('button', { name: 'Call', exact: true }).click();
+  await dial(page, callee('02'));
   await expect(page.getByTestId('call-status')).toHaveText('Calling…');
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
   expect(await world.lastCall()).toMatchObject({ outcome: 'cancelled' });
 });
 
 test('the customer hangs up first', async ({ world }) => {
   await world.addNumber();
   const page = await world.sit(world.owner);
-  await page.getByLabel('Number to call').fill(callee('04'));
-  await page.getByRole('button', { name: 'Call', exact: true }).click();
+  await dial(page, callee('04'));
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
   expect(await world.lastCall()).toMatchObject({ outcome: 'answered' });
 });
 

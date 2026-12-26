@@ -4,9 +4,9 @@ import { UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
-import { useContacts, useMe } from '@/lib/queries';
+import { useContacts, useMe, usePhoneRules } from '@/lib/queries';
 import { Button, Empty, Failure, moveInGroup, SearchField, Skeleton } from '@/ui/kit';
-import { contactAt, fullName, letterOf, usePhoneRules } from './data';
+import { contactAt, fullName, letterOf } from './data';
 
 /** The server gives no more than this at once. */
 const LIMIT = 500;

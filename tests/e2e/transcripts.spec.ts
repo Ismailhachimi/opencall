@@ -146,7 +146,7 @@ test('after a transfer, the second agent is recorded on the right', async ({ wor
   await talking(world, olivia);
   await olivia.getByRole('button', { name: 'Transfer' }).click();
   await olivia.getByRole('button', { name: 'Send now' }).click();
-  await expect(olivia.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(olivia.getByRole('button', { name: 'New call' })).toBeVisible();
   await wait(3000);
   await bobPage.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');

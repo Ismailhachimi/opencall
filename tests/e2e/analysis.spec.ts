@@ -135,7 +135,7 @@ test('a real call becomes a record for the team and advice for one person', asyn
   ] as const) {
     p.on('websocket', (ws) => ws.on('framereceived', (f) => news[who]!.push(String(f.payload))));
     await p.reload();
-    await expect(p.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+    await expect(p.getByRole('button', { name: 'New call' })).toBeVisible();
   }
   await world.ring();
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();

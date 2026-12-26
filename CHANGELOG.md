@@ -33,6 +33,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 - A new organization starts with a short list of first steps. A pretend number tries everything in one click, without a carrier
 - Everyone chooses and tries their microphone and headset, changes their name and password, and can leave an organization
 - Settings: a page for the tags. The country gives the language of the messages and of the summaries, and proposes the time zone
+- A dialer behind "New call": the last people, the contacts and a whole number each call in one click. On a phone it has the whole screen, with keys
 - `make demo`: an invented company to look around
 
 ## First version, 2026-12-26

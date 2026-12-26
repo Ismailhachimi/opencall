@@ -132,7 +132,7 @@ test('the star key refuses, and the refusal is remembered', async ({ world }) =>
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
   expect(await world.lastCall((c) => c.id !== call.id)).toMatchObject({ capture: 'none', recordings: [] });
 });
 
@@ -298,7 +298,7 @@ test('a person who must never be recorded is not', async ({ world }) => {
   expect((await world.live(bob)).current).toMatchObject({ capture: 'none', noticeGiven: true });
   await wait(1500);
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
   expect(await world.lastCall()).toMatchObject({ capture: 'none', recordings: [] });
 
   const id = await world.call(bob);

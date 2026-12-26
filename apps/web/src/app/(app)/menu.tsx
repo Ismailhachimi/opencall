@@ -16,6 +16,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useMyReviews } from '@/lib/conversation';
 import { useT } from '@/lib/i18n';
 import { useActiveCalls, useCan, useMe } from '@/lib/queries';
+import { NewCall } from '@/phone/new-call';
+import { usePhone } from '@/phone/store';
 import { Tooltip } from '@/ui/kit';
 import { OrganizationSwitcher } from '@/ui/organizations';
 import { AccountDialog, AvailabilityToggle } from './account';
@@ -154,21 +156,26 @@ export function PocketMenu() {
   const path = usePathname();
   const { entry, supervisor } = useEntries();
   const [open, setOpen] = useState(false);
+  const onCall = usePhone((s) => !!s.live.current);
   useEffect(() => setOpen(false), [path]);
   const more: Entry[] = [
+    entry.knowledge,
     entry.progress,
     ...(supervisor ? [entry.report] : []),
     ...(supervisor ? [entry.settings] : []),
   ];
   const inMore = more.some((item) => isCurrent(path, item));
+  const link = (item: Entry) => <MenuLink entry={item} current={isCurrent(path, item)} />;
   return (
     <nav
       aria-label={t('Menu', 'Menu')}
       className="focus-inset grid grid-cols-5 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)]"
     >
-      {[entry.calls, entry.live, entry.contacts, entry.knowledge].map((item) => (
-        <MenuLink key={item.href} entry={item} current={isCurrent(path, item)} />
-      ))}
+      {link(entry.calls)}
+      {link(entry.contacts)}
+      {/* During a call its place stays empty: the others do not move. */}
+      {onCall ? <span /> : <NewCall className="h-14 flex-col gap-1 text-xs" />}
+      {link(entry.live)}
       <button type="button" onClick={() => setOpen(true)} className={`${ITEM} ${look(inMore)}`}>
         <span className="flex items-center gap-1">
           <Ellipsis size={20} />

@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { CallbacksView, CallSet, CallView, WeeklyReport } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { expect, ok, type Person, test, World } from './helpers';
+import { dial, expect, ok, type Person, test, World } from './helpers';
 
 const waiting = async (person: Person): Promise<CallbacksView['people']> =>
   (await ok(person.api.get('/api/callbacks'))).people;
@@ -14,7 +14,7 @@ async function talk(page: Page, ms: number) {
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await page.waitForTimeout(ms);
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
 }
 
 test('somebody nobody answered waits on the list until we speak with them', async ({ world, browser }) => {
@@ -44,8 +44,7 @@ test('somebody nobody answered waits on the list until we speak with them', asyn
   // Too short: it could be a voicemail box. The person stays, and everybody sees who tried.
   const page = await world.sit(emma);
   const callBack = async () => {
-    await page.getByLabel('Number to call').fill(world.caller);
-    await page.getByRole('button', { name: 'Call', exact: true }).click();
+    await dial(page, world.caller);
   };
   await callBack();
   await talk(page, 500);

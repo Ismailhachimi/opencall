@@ -58,7 +58,7 @@ test('warm transfer: agents talk in private, then the caller is handed over', as
   expect(await heardByAgent(olivia)).toMatchObject({ caller: false, colleague: true });
 
   await olivia.getByRole('button', { name: 'Hand over' }).click();
-  await expect(olivia.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(olivia.getByRole('button', { name: 'New call' })).toBeVisible();
   await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');
   await wait(3000);
   expect(phoneNow(world).agent).toBe(true);
@@ -77,7 +77,7 @@ test('blind transfer: the agent is free at once', async ({ world }) => {
   await talking(world, olivia);
   await olivia.getByRole('button', { name: 'Transfer' }).click();
   await olivia.getByRole('button', { name: 'Send now' }).click();
-  await expect(olivia.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(olivia.getByRole('button', { name: 'New call' })).toBeVisible();
   await bobPage.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');
   await expect.poll(async () => (await heardByAgent(bobPage)).caller).toBe(true);

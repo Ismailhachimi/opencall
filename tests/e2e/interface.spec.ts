@@ -1,6 +1,6 @@
-import type { CallbacksView, CallView, KbSearchHit } from '@opencall/contracts';
+import { type CallbacksView, type CallView, formatPhone, type KbSearchHit } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { expect, ok, test } from './helpers.js';
+import { dial, expect, ok, test } from './helpers.js';
 
 /** Where the controls of the bar are. Names change with the state, places do not. */
 const places = (page: Page) =>
@@ -64,37 +64,76 @@ test('a call without the mouse: controls come with the call, and none moves', as
   await bobPage.keyboard.press('Escape');
   await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');
   await bobPage.keyboard.press('Shift+X');
-  await expect(bobPage.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(bobPage.getByRole('button', { name: 'New call' })).toBeVisible();
 });
 
-test('Call always answers, and a number has a country', async ({ world }) => {
+test('nothing says Call before it can, and a number has a country', async ({ world }) => {
   await world.addNumber();
   const page = await world.sit(world.owner);
   const phone = page.getByRole('region', { name: 'Phone' });
   const field = page.getByLabel('Number to call');
-  const call = page.getByRole('button', { name: 'Call', exact: true });
-  await call.click();
+  const call = phone.getByRole('button', { name: /^Call / });
+  await page.getByRole('button', { name: 'New call' }).click();
   await expect(field).toBeFocused();
   await expect(phone.getByText('Write a name or a number.')).toBeVisible();
   await field.fill('06 12');
-  await call.click();
-  await expect(phone.getByText('This number is not complete.')).toBeVisible();
+  await expect(phone.getByText('This number is not complete yet.')).toBeVisible();
+  await expect(call).toHaveCount(0);
 
   // The same digits are another number in another country.
   await field.fill('020 7946 0123');
   await page.getByLabel('Country of the number').selectOption('GB');
+  await expect(phone.getByText('United Kingdom', { exact: true })).toBeVisible();
   await call.click();
   await expect.poll(async () => (await world.live()).current?.remote).toBe('+442079460123');
   await expect(page.getByTestId('current-call')).toContainText('United Kingdom');
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(call).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
+  await expect(field, 'it does not come back by itself').toHaveCount(0);
   // The bar has the focus and shows no frame.
   expect(await phone.evaluate((bar) => getComputedStyle(bar).outlineStyle)).toBe('none');
 
-  // Who we called last is proposed at once.
-  await call.click();
+  // Who we called last is proposed at once, and one click calls.
+  await page.getByRole('button', { name: 'New call' }).click();
   await page.getByRole('option', { name: /20 7946 0123/ }).click();
-  await expect(field).toHaveValue('+44 20 7946 0123');
+  await expect.poll(async () => (await world.live()).current?.remote).toBe('+442079460123');
+});
+
+test('the number that calls is always shown whole', async ({ world }) => {
+  await world.addNumber();
+  await world.configure({ label: 'Customer support for the whole of the south of France' });
+  const page = await world.sit(world.owner);
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const line = page.getByRole('region', { name: 'Phone' }).getByText(formatPhone(world.number.e164));
+    await expect(line).toBeVisible();
+    expect(await line.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await noOverflow(page);
+  }
+});
+
+test('on a phone, the dialer is a telephone', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('navigation').getByRole('button', { name: 'New call' }).click();
+  const dialer = page.getByRole('dialog', { name: 'New call' });
+  // The keyboard of the phone would hide the keys.
+  await expect(page.getByLabel('Number to call')).not.toBeFocused();
+  const five = dialer.getByRole('button', { name: '5', exact: true });
+  const before = await five.boundingBox();
+  for (const digit of '0199000100') await dialer.getByRole('button', { name: digit, exact: true }).click();
+  await expect(page.getByLabel('Number to call')).toHaveValue('01 99 00 01 00');
+  await dialer.getByRole('button', { name: 'Delete the last digit' }).click();
+  await expect(dialer.getByRole('button', { name: /^Call 0/ })).toHaveCount(0);
+  await expect(dialer.getByText('A digit may be missing.')).toBeVisible();
+  await dialer.getByRole('button', { name: '0', exact: true }).click();
+  expect(await five.boundingBox(), 'the keys do not move').toEqual(before);
+  await noOverflow(page);
+  await dialer.getByRole('button', { name: 'Call 01 99 00 01 00' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  await expect(page.getByRole('button', { name: 'New call' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hang up' }).click();
 });
 
 test('the first Tab skips the menu, and a wrong address leads back', async ({ world }) => {
@@ -136,7 +175,7 @@ test('somebody who types does not answer by accident, and single keys can be tur
   await page.getByRole('switch', { name: /Shortcuts with one key/ }).uncheck();
   await page.keyboard.press('Escape');
   await page.keyboard.press('/');
-  await expect(page.getByLabel('Number to call')).not.toBeFocused();
+  await expect(page.getByLabel('Number to call')).toHaveCount(0);
 });
 
 test('to handle: who waits, what was promised, what is left to file', async ({ world }) => {
@@ -326,8 +365,7 @@ test('during a call: the page of the number, its points, and notes with the seco
 test('recording from the bar: told, paused, resumed, then refused', async ({ world }) => {
   await world.addNumber({ recordMode: 'all', recordReason: 'Required by our insurer' });
   const page = await world.sit(world.owner);
-  await page.getByLabel('Number to call').fill(world.caller);
-  await page.getByRole('button', { name: 'Call', exact: true }).click();
+  await dial(page, world.caller);
   const capture = async () => (await world.live()).current?.capture;
 
   await page.getByRole('button', { name: 'Told, record' }).click();
