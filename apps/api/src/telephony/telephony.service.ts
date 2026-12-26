@@ -288,7 +288,11 @@ export class Telephony {
     return { id: row.id };
   }
 
-  async updateNumber(workspaceId: string, id: string, input: UpdateNumberInput) {
+  async updateNumber(
+    workspaceId: string,
+    id: string,
+    input: UpdateNumberInput & Partial<Pick<Number_, 'recordReasonBy' | 'recordReasonAt'>>,
+  ) {
     await this.number(workspaceId, id);
     const { memberIds, teamIds, ...settings } = input;
     if (memberIds) await this.directory.assertMembers(workspaceId, memberIds);

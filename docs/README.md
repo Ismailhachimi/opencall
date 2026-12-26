@@ -21,6 +21,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Know what is done and what is next                   | [progress/STATUS.md](progress/STATUS.md)                   |
 | Know what is computed after a call, and who reads it | [architecture/analysis.md](architecture/analysis.md)       |
 | Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
+| Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
 
 ## Where new documentation goes
 

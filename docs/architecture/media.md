@@ -23,9 +23,10 @@ One worker serves 25 callers without a single hole in the sound. For more, start
 
 LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, the API sends it there once it is finished: [0013](../decisions/0013-storage.md).
 
-- Recording starts 0.7 to 0.9 seconds after the answer. The very first word may be missing.
+- Recording starts 0.7 to 0.9 seconds after the answer, a resume or the end of a hold. The very first word may be missing.
+- A pause ends the file and resuming starts another. A call can have several.
 - Voicemail is recorded from the greeting on, then the greeting is cut out.
-- During a transfer with consultation, the talk between the two agents **is in the recording**.
+- Nothing is recorded on hold, nor while two agents talk before a transfer.
 - One recording uses about 0.06 core and 25 MB. Egress believes it needs a full core and refuses calls beyond that, so `compose.yaml` tells it 0.1. Without this setting, 6 of 20 simultaneous recordings were refused on an 18-core machine.
 
 ## Ports

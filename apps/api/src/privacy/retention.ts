@@ -1,0 +1,152 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { type Db, schema } from '@opencall/db';
+import { and, asc, eq, gt, inArray, isNull, lt, or, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { DB } from '../common/infra.module.js';
+import { Eraser } from './eraser.js';
+import { Erasure } from './erasure.js';
+import { daysAgo } from './expiry.js';
+import { PrivacySettings } from './settings.js';
+
+const {
+  accessLog,
+  callInsights,
+  callMetrics,
+  callReviews,
+  calls,
+  coachingNotes,
+  kbGapCalls,
+  recordings,
+  workspaces,
+} = schema;
+const EVERY_MS = 3_600_000;
+const BATCH = 500;
+const ACCESS_LOG_DAYS = 365;
+
+/** Deletes what is past its age: at start, then every hour. Calls kept for a dispute are skipped. */
+@Injectable()
+export class Retention implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly log = new Logger(Retention.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly privacy: PrivacySettings,
+    private readonly eraser: Eraser,
+    private readonly erasure: Erasure,
+  ) {}
+
+  onApplicationBootstrap() {
+    const tick = async () => {
+      await this.run().catch((error) => this.log.error(error));
+      this.timer = setTimeout(tick, EVERY_MS);
+    };
+    void tick();
+  }
+
+  onApplicationShutdown() {
+    clearTimeout(this.timer);
+  }
+
+  async run(now = new Date()) {
+    for (const { id } of await this.db.select({ id: workspaces.id }).from(workspaces)) {
+      // One organization in trouble must not keep the data of the others.
+      await this.sweep(id, now).catch((error) => this.log.error(`Workspace ${id}: ${error?.stack ?? error}`));
+    }
+  }
+
+  private async sweep(workspaceId: string, now: Date) {
+    const days = await this.privacy.settings(workspaceId);
+    const free = and(
+      eq(calls.workspaceId, workspaceId),
+      eq(calls.status, 'ended'),
+      or(isNull(calls.holdUntil), lt(calls.holdUntil, now)),
+    );
+    await this.erasure.finish(workspaceId, now);
+
+    const kept = (kind: 'call' | 'voicemail', age: number) =>
+      and(free, eq(recordings.kind, kind), lt(recordings.createdAt, daysAgo(age, now)));
+    let files = await this.recordings(kept('call', days.recordingDays));
+    files += await this.recordings(kept('voicemail', days.voicemailDays));
+    // Normally deleted within seconds of the refusal: this is for a server that stopped in between.
+    files += await this.recordings(
+      and(
+        free,
+        eq(calls.capture, 'refused'),
+        eq(recordings.kind, 'call'),
+        lt(recordings.createdAt, daysAgo(1 / 24, now)),
+      ),
+    );
+
+    const old = daysAgo(days.insightDays, now);
+    await this.rows(callInsights, callInsights.callId, free, lt(callInsights.createdAt, old));
+    await this.rows(callReviews, callReviews.callId, free, lt(callReviews.createdAt, old));
+    // Quotes of customers behind the questions of the knowledge base: same age as the summaries.
+    await this.rows(kbGapCalls, kbGapCalls.callId, free, lt(calls.startedAt, old));
+    const private_ = daysAgo(days.coachingDays, now);
+    await this.rows(coachingNotes, coachingNotes.callId, free, lt(coachingNotes.createdAt, private_));
+    await this.rows(callMetrics, callMetrics.callId, free, lt(callMetrics.createdAt, private_));
+
+    const gone = await this.calls(and(free, lt(calls.startedAt, daysAgo(days.callDays, now))));
+    await this.db
+      .delete(accessLog)
+      .where(
+        and(eq(accessLog.workspaceId, workspaceId), lt(accessLog.createdAt, daysAgo(ACCESS_LOG_DAYS, now))),
+      );
+    if (files || gone) this.log.log(`Workspace ${workspaceId}: ${files} file(s), ${gone} call(s) expired`);
+  }
+
+  private async recordings(where: SQL | undefined): Promise<number> {
+    let [count, after] = [0, ''];
+    for (;;) {
+      const rows = await this.db
+        .select({ id: recordings.id, file: recordings.file })
+        .from(recordings)
+        .innerJoin(calls, eq(calls.id, recordings.callId))
+        .where(and(where, after ? gt(recordings.id, after) : undefined))
+        .orderBy(asc(recordings.id))
+        .limit(BATCH);
+      count += await this.eraser.recordings(rows);
+      if (rows.length < BATCH) return count;
+      after = rows.at(-1)!.id;
+    }
+  }
+
+  private async rows(table: PgTable, callId: PgColumn, free: SQL | undefined, old: SQL) {
+    const ids = this.db
+      .select({ id: calls.id })
+      .from(calls)
+      .innerJoin(table, eq(callId, calls.id))
+      .where(and(free, old));
+    // The age is checked twice: a call may carry one old row and one recent.
+    await this.db
+      .delete(table)
+      .where(table === kbGapCalls ? inArray(callId, ids) : and(inArray(callId, ids), old));
+  }
+
+  private async calls(where: SQL | undefined): Promise<number> {
+    let [count, after] = [0, ''];
+    for (;;) {
+      const rows = await this.db
+        .select({ id: calls.id })
+        .from(calls)
+        .where(and(where, after ? gt(calls.id, after) : undefined))
+        .orderBy(asc(calls.id))
+        .limit(BATCH);
+      if (!rows.length) return count;
+      const ids = rows.map((r) => r.id);
+      await this.eraser.recordings(await this.eraser.recordingsOf(ids));
+      const stuck = new Set((await this.eraser.recordingsOf(ids)).map((r) => r.callId));
+      const gone = ids.filter((id) => !stuck.has(id));
+      if (gone.length) await this.db.delete(calls).where(inArray(calls.id, gone));
+      count += gone.length;
+      after = ids.at(-1)!;
+    }
+  }
+}

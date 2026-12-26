@@ -10,6 +10,10 @@ import type {
 import { type Db, schema } from '@opencall/db';
 import { aliasedTable, and, asc, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
+import { expiresAt } from '../privacy/expiry.js';
+import { PhoneRules } from '../privacy/rules.js';
+import { PrivacySettings } from '../privacy/settings.js';
+import { captureNow } from './capture.js';
 
 const {
   calls,
@@ -42,7 +46,11 @@ const ref = (p: { id: string | null; name: string | null } | null): PersonRef | 
 /** Reads calls, shaped for the browser. */
 @Injectable()
 export class CallViews {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly privacy: PrivacySettings,
+    private readonly rules: PhoneRules,
+  ) {}
 
   async find(where: SQL | undefined, limit = 100): Promise<CallView[]> {
     const rows = await this.db
@@ -56,9 +64,10 @@ export class CallViews {
           company: contacts.company,
         },
         agent: { id: agent.id, name: agentUser.name },
+        neverRecord: agent.neverRecord,
         assignee: { id: assignee.id, name: assigneeUser.name },
         noteCount: sql<number>`(select count(*)::int from ${notes} where ${notes.callId} = ${calls.id})`,
-        hasRecording: sql<boolean>`exists (select 1 from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.status} = 'ready')`,
+        hasRecording: sql<boolean>`exists (select 1 from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.status} = 'ready' and (${recordings.kind} = 'voicemail' or ${calls.capture} <> 'refused'))`,
       })
       .from(calls)
       .leftJoin(numbers, eq(numbers.id, calls.numberId))
@@ -107,7 +116,10 @@ export class CallViews {
       talkSec: seconds(call.answeredAt, call.endedAt),
       waitSec: seconds(call.startedAt, call.answeredAt ?? call.endedAt),
       hasRecording: r.hasRecording,
-      capture: call.capture,
+      capture:
+        call.status === 'ended'
+          ? call.capture
+          : captureNow({ capture: call.capture, onHold: call.onHold, neverRecord: !!r.neverRecord }),
       why: null,
       noteCount: r.noteCount,
       tags: tagRows.filter((t) => t.callId === call.id).map(({ id, name, color }) => ({ id, name, color })),
@@ -117,7 +129,13 @@ export class CallViews {
   async detail(workspaceId: string, id: string): Promise<CallDetailView | null> {
     const [call] = await this.find(and(eq(calls.id, id), eq(calls.workspaceId, workspaceId)), 1);
     if (!call) return null;
-    const [recordingRows, noteRows, eventRows, insight, reviews] = await Promise.all([
+    const [[kept], days, rule, recordingRows, noteRows, eventRows, insight, reviews] = await Promise.all([
+      this.db
+        .select({ startedAt: calls.startedAt, holdUntil: calls.holdUntil, holdReason: calls.holdReason })
+        .from(calls)
+        .where(eq(calls.id, id)),
+      this.privacy.settings(workspaceId),
+      this.rules.of(workspaceId, call.remote),
       this.db.select().from(recordings).where(eq(recordings.callId, id)).orderBy(asc(recordings.id)),
       this.db
         .select({ note: notes, author: user.name })
@@ -138,15 +156,18 @@ export class CallViews {
     ]);
     return {
       ...call,
-      recordings: recordingRows.map(({ id, kind, status, durationMs, separated, peaks }) => ({
-        id,
-        kind,
-        status,
-        durationMs,
-        separated,
-        peaks,
-        expiresAt: null,
-      })),
+      recordings: recordingRows
+        // Refused a second ago: the file is being closed, then deleted.
+        .filter((r) => r.kind === 'voicemail' || call.capture !== 'refused')
+        .map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          status: r.status,
+          durationMs: r.durationMs,
+          separated: r.separated,
+          peaks: r.peaks,
+          expiresAt: expiresAt(r, kept!, days).toISOString(),
+        })),
       notes: noteRows.map(({ note, author }) => ({
         id: note.id,
         author: author ?? '',
@@ -163,9 +184,21 @@ export class CallViews {
       })),
       insight,
       reviews,
-      holdUntil: null,
-      holdReason: null,
-      doNotCall: false,
+      holdUntil: kept!.holdUntil?.toISOString() ?? null,
+      holdReason: kept!.holdReason,
+      doNotCall: rule.doNotCall,
+    };
+  }
+
+  private async liveExtras(call: CallView) {
+    const [row] = await this.db
+      .select({ noticeAt: calls.noticeAt, guidePath: numbers.guidePath })
+      .from(calls)
+      .leftJoin(numbers, eq(numbers.id, calls.numberId))
+      .where(eq(calls.id, call.id));
+    return {
+      noticeGiven: call.capture !== 'eligible' || !!row?.noticeAt,
+      guidePath: row?.guidePath ?? null,
     };
   }
 
@@ -298,7 +331,7 @@ export class CallViews {
       return { id, mode, from: t.from, to: t.to, status: status as 'pending' | 'accepted' };
     };
     return {
-      current: mine ? { ...mine, transfer: describe(mine.id), noticeGiven: true, guidePath: null } : null,
+      current: mine ? { ...mine, transfer: describe(mine.id), ...(await this.liveExtras(mine)) } : null,
       ringing: ringing.map((call) => {
         const { ring } = ringRows.find((r) => r.ring.callId === call.id)!;
         return {

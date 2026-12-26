@@ -46,6 +46,13 @@ import { IntegrationsController } from './integrations/integrations.controller.j
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Knowledge } from './knowledge/knowledge.js';
 import { AccessLog } from './privacy/access-log.js';
+import { Eraser } from './privacy/eraser.js';
+import { Erasure } from './privacy/erasure.js';
+import { Notices } from './privacy/notices.js';
+import { PrivacyController } from './privacy/privacy.controller.js';
+import { Retention } from './privacy/retention.js';
+import { PhoneRules } from './privacy/rules.js';
+import { PrivacySettings } from './privacy/settings.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Allowance } from './telephony/allowance.js';
@@ -123,6 +130,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     InsightsController,
     CoachingController,
     ReviewsController,
+    PrivacyController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -156,6 +164,12 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Coaching,
     Recovery,
     CallEngine,
+    PrivacySettings,
+    PhoneRules,
+    Notices,
+    Eraser,
+    Erasure,
+    Retention,
     Housekeeping,
   ],
 })

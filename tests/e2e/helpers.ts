@@ -114,6 +114,20 @@ export class World {
       }),
     );
 
+  /** An outgoing call to somebody who answers, without a browser. Returns its id once both sides are on the line. */
+  async call(
+    person = this.owner,
+    to = `+33199${String(randomInt(1e4)).padStart(4, '0')}00`,
+  ): Promise<string> {
+    const data = { numberId: this.number.id, to };
+    const { callId } = await ok(person.api.post('/api/calls', { data }));
+    await expect.poll(async () => (await this.live(person)).current?.status).toBe('in_progress');
+    return callId;
+  }
+  /** "Told, record", "Pause", "Resume" or "Do not record". */
+  recorder = (callId: string, action: 'start' | 'pause' | 'resume' | 'refuse', person = this.owner) =>
+    ok(person.api.post(`/api/calls/${callId}/recording/${action}`));
+
   live = (person = this.owner): Promise<LiveState> => ok(person.api.get('/api/calls/live'));
   active = (): Promise<CallView[]> => ok(this.owner.api.get('/api/calls/active'));
 
@@ -196,6 +210,18 @@ export async function ok(pending: Promise<import('@playwright/test').APIResponse
 const me = async (api: APIRequestContext) => (await ok(api.get('/api/me'))).member.id as string;
 
 // ---------------------------------------------------------------- What people really hear
+
+/** Is this file on the volume where recordings are kept? */
+export function onDisk(file: string): boolean {
+  try {
+    execFileSync('docker', ['exec', 'opencall-e2e-api-1', 'test', '-e', `/storage/${file}`], {
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Reads or prepares what no screen can do, for instance a month of calls. */
 export const sql = (query: string) =>

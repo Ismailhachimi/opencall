@@ -57,10 +57,16 @@ export interface AccessLogView {
   remote: string | null;
   at: string;
 }
+export const accessLogInput = z.object({
+  before: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
 export const erasureInput = z.object({ e164: z.string().max(40) });
 /** What will be deleted, or was. */
 export interface ErasureView {
   e164: string;
+  /** Every number concerned: the one asked for, and the others of the same contact. */
+  numbers: string[];
   contacts: number;
   calls: number;
   recordings: number;
@@ -79,3 +85,56 @@ export const phoneRuleInput = z.object({
   doNotCall: z.boolean().optional(),
   neverRecord: z.boolean().optional(),
 });
+export interface PhoneRuleView {
+  e164: string;
+  doNotCall: boolean;
+  neverRecord: boolean;
+  /** Who set it. Null: the person on the phone, or somebody who left. */
+  by: string | null;
+  at: string;
+}
+
+/** The ready-made sentences for one number, following the settings. */
+export interface NoticeTextsView {
+  /** Played to callers. */
+  incoming: { fr: string; en: string };
+  /** To say on the phone, then press "Told, record". */
+  spoken: { fr: string; en: string };
+  voicemail: { fr: string; en: string };
+}
+/** For the public page about calls. Anybody may read it. */
+export interface PublicNoticeView {
+  company: string;
+  /** Some calls are recorded. */
+  recording: boolean;
+  /** All of them, on one number at least. */
+  systematic: boolean;
+  transcription: boolean;
+  summaries: boolean;
+  sentiment: boolean;
+  recordingDays: number;
+  insightDays: number;
+  voicemailDays: number;
+  callDays: number;
+  contact: string | null;
+}
+/** What is held on a phone number, to answer a person who asks. Private advice and names of colleagues are left out. */
+export interface PersonExportView {
+  numbers: string[];
+  at: string;
+  contacts: { name: string; company: string; email: string; notes: string; phones: string[] }[];
+  calls: {
+    id: string;
+    direction: 'inbound' | 'outbound';
+    remote: string;
+    startedAt: string;
+    endedAt: string | null;
+    outcome: string | null;
+    notes: string[];
+    /** Paths on this server, to download the sound. */
+    recordings: string[];
+    transcripts: { voice: string; startMs: number; text: string }[][];
+    summary: string | null;
+    sentiment: string | null;
+  }[];
+}
