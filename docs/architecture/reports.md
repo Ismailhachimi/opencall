@@ -40,6 +40,10 @@ Code: `apps/web/src/app/(app)/report`. It draws what `GET /api/reports/weekly` g
 
 `GET /api/callbacks` is computed from the calls, there is no table to keep in line. A person leaves by themselves once we have spoken. `done` archives their unanswered calls: if they call again, they come back. The wait counts only the opening hours of the number they called.
 
+A call back under a minute may be a voicemail box: the person stays, and the row says "Emma had a call of 0:55". Only whoever made it knows if it was enough: "Mark done" on that call, or on theirs, ends the matter. On a call that nobody answered, it only files that call.
+
+The reason next to a name is the most recent of a note, a voicemail and a summary (`latest` in `calls/views.ts`). A voicemail or a summary has the time of its call, a note the time when it was written.
+
 Everybody sees the people. An agent sees their own promises, supervisors see all of them.
 
 ## What stays hidden

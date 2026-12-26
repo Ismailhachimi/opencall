@@ -57,6 +57,8 @@ for (const width of [1440, 1024]) {
     await test.step('dialling', async () => {
       const other = answers();
       await page.keyboard.press('Escape');
+      // A single key does nothing while somebody may still be typing.
+      await wait(1100);
       await page.keyboard.press('/');
       await page.keyboard.type(national(other));
       await page.keyboard.press('Enter');
