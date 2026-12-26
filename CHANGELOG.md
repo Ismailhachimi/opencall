@@ -35,6 +35,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Settings: a page for the tags. The country gives the language of the messages and of the summaries, and proposes the time zone
 - A dialer behind "New call": the last people, the contacts and a whole number each call in one click. On a phone it has the whole screen, with keys
 - Contacts come from a file: CSV of any program, or the cards of a phone. You check the columns first, and nobody is added twice
+- A device can ring while OpenCall is closed, once its owner says so: a phone in a pocket, a computer with no OpenCall page open. It needs https. On an iPhone, OpenCall is first added to the home screen
 - `make demo`: an invented company to look around
 
 ## First version, 2026-12-26

@@ -8,6 +8,7 @@ import { phoneName } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { toast } from '@/ui/toast';
+import { clearNotes, useAnnouncing, useLinkedDevice } from './device';
 import { knock, startRinging, stopRinging, unlockSound } from './ringer';
 import { receiveLive, setOffline, usePhone } from './store';
 
@@ -20,6 +21,9 @@ export function PhoneConnection() {
   const first = ringing[0];
   const { data: me } = useMe();
   useHandedOver(me?.member?.id);
+  useLinkedDevice();
+  // A device that rings by itself has its own notification.
+  const tells = useAnnouncing() === 'open';
 
   useEffect(() => {
     const socket = io({ path: '/api/socket', transports: ['websocket'] });
@@ -53,6 +57,15 @@ export function PhoneConnection() {
     return stopRinging;
   }, [first, onCall]);
 
+  useEffect(() => {
+    const clear = () => {
+      if (!document.hidden) clearNotes().catch(() => undefined);
+    };
+    clear();
+    document.addEventListener('visibilitychange', clear);
+    return () => document.removeEventListener('visibilitychange', clear);
+  }, []);
+
   // During a conversation: one soft knock per new caller, and no more.
   const known = useRef(0);
   const count = ringing.length;
@@ -69,7 +82,7 @@ export function PhoneConnection() {
     const title = document.title;
     document.title = `☎ ${who}`;
     let note: Notification | undefined;
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    if (document.hidden && tells) {
       note = new Notification(t(`${who} is calling`, `${who} appelle`), { body: line, tag: id });
       note.onclick = () => window.focus();
     }
@@ -77,7 +90,7 @@ export function PhoneConnection() {
       document.title = title;
       note?.close();
     };
-  }, [id, who, line, t]);
+  }, [id, who, line, tells, t]);
   return null;
 }
 

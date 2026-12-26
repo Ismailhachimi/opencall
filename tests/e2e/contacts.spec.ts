@@ -146,7 +146,7 @@ test('a file brings the contacts, and nobody twice', async ({ world }) => {
   await dialog.getByLabel('File of contacts').setInputFiles(file);
   // The title of the column says nothing: the person does.
   await expect(dialog.getByText('Say above which column holds the phone number.')).toBeVisible();
-  await dialog.getByLabel('What “Line” holds').selectOption({ label: 'Phone number' });
+  await dialog.getByLabel('What “Line” holds').selectOption({ label: 'Phone' });
   await expect(dialog.getByText('1 is left out: no readable number')).toBeVisible();
   await dialog.getByRole('button', { name: 'Add 3 contacts' }).click();
   await expect(dialog.getByRole('status')).toHaveText('2 contacts added.');

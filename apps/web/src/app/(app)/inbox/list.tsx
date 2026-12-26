@@ -19,6 +19,7 @@ import {
   Skeleton,
   Tabs,
 } from '@/ui/kit';
+import { AnnounceOffer } from '../announce';
 import { isWaiting, useMarkAllDone } from './actions';
 import { FirstSteps } from './first-steps';
 import { CallRow, CurrentRow, PersonRow, PromiseRow } from './rows';
@@ -286,7 +287,12 @@ export function CallList({
             <CurrentRow call={current} {...row(current.id)} />
           </ul>
         )}
-        {view === 'todo' && !searching && <FirstSteps />}
+        {view === 'todo' && !searching && (
+          <>
+            <AnnounceOffer />
+            <FirstSteps />
+          </>
+        )}
         {body}
       </div>
     </section>

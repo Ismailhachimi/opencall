@@ -263,9 +263,9 @@ function Columns({
   const t = useT();
   const names: Record<Meaning, string> = {
     firstName: t('First name', 'Prénom'),
-    lastName: t('Last name, or whole name', 'Nom, ou nom complet'),
+    lastName: t('Last name', 'Nom'),
     company: t('Company', 'Entreprise'),
-    phone: t('Phone number', 'Numéro de téléphone'),
+    phone: t('Phone', 'Téléphone'),
     email: t('Email', 'E-mail'),
     notes: t('Notes', 'Notes'),
   };

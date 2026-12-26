@@ -57,6 +57,7 @@ import { PrivacyController } from './privacy/privacy.controller.js';
 import { Retention } from './privacy/retention.js';
 import { PhoneRules } from './privacy/rules.js';
 import { PrivacySettings } from './privacy/settings.js';
+import { Devices, DevicesController } from './realtime/devices.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Callbacks } from './reports/callbacks.js';
@@ -158,11 +159,13 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     ReviewsController,
     PrivacyController,
     KnowledgeController,
+    DevicesController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
     { provide: APP_GUARD, useClass: AccessGuard },
     Identity,
+    Devices,
     Presence,
     Realtime,
     Directory,

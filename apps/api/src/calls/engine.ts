@@ -33,6 +33,7 @@ import { agentIdentity, INBOUND_PREFIX, LiveKit, memberOf } from '../common/live
 import { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import { Eraser } from '../privacy/eraser.js';
 import { PhoneRules } from '../privacy/rules.js';
+import { Devices } from '../realtime/devices.js';
 import { Presence } from '../realtime/presence.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Allowance } from '../telephony/allowance.js';
@@ -113,6 +114,7 @@ export class CallEngine implements OnApplicationBootstrap {
     private readonly recorder: Recorder,
     private readonly realtime: Realtime,
     private readonly presence: Presence,
+    private readonly devices: Devices,
     private readonly directory: Directory,
     private readonly views: CallViews,
     private readonly webhooks: WebhookDispatcher,
@@ -248,7 +250,10 @@ export class CallEngine implements OnApplicationBootstrap {
     const now = new Date();
     const deadline = call.queueDeadline!;
     const audience = await this.audience(tx, number.id, call.queueTeamId);
-    const online = await this.presence.online(audience.map((m) => m.id));
+    const online = await this.presence.online(
+      audience.map((m) => m.id),
+      tx,
+    );
     const reachable = audience.filter((m) => m.availability === 'available' && online.has(m.id));
     const busy = await this.directory.onCall(
       tx,
@@ -305,6 +310,9 @@ export class CallEngine implements OnApplicationBootstrap {
       .values(memberIds.map((memberId) => ({ callId: call.id, memberId, kind, expiresAt })));
     fx.tell(...memberIds);
     fx.run(() => this.timers.schedule({ type: 'ring', callId: call.id }, expiresAt));
+    fx.run(
+      async () => void this.devices.ring(memberIds).catch((e) => this.log.warn(`Devices: ${e.message}`)),
+    );
   }
 
   /** Someone became free or came online: waiting calls may ring them. */

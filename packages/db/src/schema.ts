@@ -140,6 +140,19 @@ export const members = pgTable(
   },
   (t) => [uniqueIndex().on(t.userId, t.workspaceId), index().on(t.workspaceId)],
 );
+/** A browser that rings for somebody while OpenCall is closed. Its address comes from Google, Apple or Mozilla. */
+export const devices = pgTable(
+  'devices',
+  {
+    memberId: uuid()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    endpoint: text().notNull(),
+    /** The last time OpenCall was open on it. */
+    seenAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.endpoint] }), index().on(t.endpoint)],
+);
 const memberRef = () => uuid().references(() => members.id, { onDelete: 'set null' });
 
 export const invitations = pgTable('invitations', {

@@ -24,6 +24,7 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 - **A real language model.** The answers in the tests are imitations. Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
 - Transcription of real telephone calls, with noise and accents. Its speed on a small server.
 - A real Dokploy, a public server, a real mail server.
+- A device that rings while OpenCall is closed, through the real service of Google, Apple or Mozilla. Tested on both sides of it: what our server sends, and what the browser shows.
 - Safari, Firefox, screen readers. Real microphones and headsets.
 - More than 50 calls at once. Calls lasting hours.
 - The texts about privacy follow the public guidance of the CNIL. No lawyer has read them.

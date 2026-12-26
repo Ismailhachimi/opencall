@@ -142,6 +142,8 @@ export const contactInput = z.object({
   notes: z.string().max(4000).default(''),
 });
 export type ContactInput = z.input<typeof contactInput>;
+/** A browser that rings while OpenCall is closed, by the address that it gave. */
+export const deviceInput = z.object({ endpoint: z.url().max(1000) });
 /** Part of a file of contacts. Somebody whose number is already saved is left as they are. */
 export const importContactsInput = z.object({ contacts: z.array(contactInput).min(1).max(500) });
 export interface ContactsImported {

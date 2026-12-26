@@ -19,6 +19,7 @@
 | Inbox with notes, tags, person in charge, done                               | yes            | partly            |
 | Contacts recognised when they call                                           | yes            | yes               |
 | Contact page: notes, calls, do not call, erase                               | yes            | yes               |
+| Rings while OpenCall is closed (https, and yes on that device)                | yes            | not on a real phone |
 | Contacts brought from a file: CSV or phone cards (.vcf)                      | yes            | yes               |
 | [Knowledge pages](knowledge.md): write, search, import                       | yes            | yes               |
 | Greetings read from typed text (English, French)                             | yes            | yes               |

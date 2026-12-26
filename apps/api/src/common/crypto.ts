@@ -1,8 +1,9 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 const keys = new Map<string, Buffer>();
+type Use = 'carrier-credentials' | 'phone-rules' | 'push';
 /** One key for each use. Kept: an erasure compares every phone number of an organization. */
-function key(secret: string, use: 'carrier-credentials' | 'phone-rules'): Buffer {
+export function key(secret: string, use: Use): Buffer {
   const name = `${use}:${secret}`;
   const known = keys.get(name) ?? Buffer.from(hkdfSync('sha256', secret, '', `opencall:${use}`, 32));
   keys.set(name, known);
