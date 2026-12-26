@@ -53,6 +53,12 @@ const FRENCH: Record<string, string> = {
     'Un numéro inclus peut être changé une fois tous les 30 jours.',
   'This server cannot provide more numbers for now':
     'Ce serveur ne peut pas donner plus de numéros pour l’instant.',
+  'This server name does not exist': 'Ce nom de serveur n’existe pas.',
+  'This server is on a private network': 'Ce serveur est sur un réseau privé.',
+  'This server does not provide numbers. Connect a carrier first':
+    'Ce serveur ne fournit pas de numéros. Connectez d’abord un opérateur.',
+  'This server cannot register with a carrier yet. Start its registration service: add `register` to COMPOSE_PROFILES and set SIPGW_PASSWORD. See docs/runbooks/carriers.md':
+    'Ce serveur ne peut pas encore s’inscrire chez un opérateur. Démarrez son service d’inscription : ajoutez `register` à COMPOSE_PROFILES et donnez une valeur à SIPGW_PASSWORD. Voir docs/runbooks/carriers.md',
   'Two menu choices use the same key': 'Deux choix du menu ont la même touche.',
   'The voice service is not available':
     'La voix qui lit les textes ne répond pas. Réessayez dans un instant.',
@@ -85,6 +91,14 @@ const FRENCH: Record<string, string> = {
   'This topic already exists': 'Ce motif existe déjà.',
 };
 const PATTERNS: [RegExp, string][] = [
+  [
+    /^The carrier refused this username or password \((\d+)\)$/,
+    'L’opérateur refuse cet identifiant ou ce mot de passe (réponse $1).',
+  ],
+  [/^The carrier refused the registration \((\w+)\)$/, 'L’opérateur refuse l’inscription (réponse $1).'],
+  [/^username: .*$/, 'Identifiant : lettres, chiffres et . _ + - seulement.'],
+  [/^host: .*$/, 'Serveur : écrivez un nom comme sip.exemple.fr, sans espace.'],
+  [/^allowedAddresses.*$/, 'Adresses de l’opérateur : écrivez des adresses IP, comme 203.0.113.0/24.'],
   [
     /^(.+): its notice must say that the call is transcribed$/,
     '$1 : son annonce doit dire que l’appel est transcrit.',

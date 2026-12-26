@@ -105,7 +105,7 @@ export function ModeRow({
 }) {
   return (
     <label
-      className={`flex items-start gap-3 border-b border-rule px-3 py-2.5 first:border-t ${
+      className={`flex items-start gap-3 border-b border-rule px-3 py-2.5 ${
         checked ? 'bg-select' : disabled ? 'text-faint' : 'hover:bg-well'
       }`}
     >

@@ -28,7 +28,7 @@ export function Recorded() {
       intro={t('Chosen number by number.', 'Se choisit numéro par numéro.')}
     >
       {numbers?.length ? (
-        <ul className="border-t border-rule">
+        <ul className="-mt-2">
           {numbers.map((n) => (
             <li
               key={n.id}

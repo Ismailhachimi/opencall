@@ -34,7 +34,7 @@ export function Colleagues() {
       )}
     >
       {excluded.length > 0 && (
-        <ul className="border-t border-rule">
+        <ul className="-mt-2">
           {excluded.map((m) => (
             <li key={m.id} className="flex min-h-11 items-center gap-3 border-b border-rule">
               <span className="min-w-0 flex-1 truncate font-semibold">{m.name}</span>

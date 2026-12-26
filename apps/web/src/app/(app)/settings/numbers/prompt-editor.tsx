@@ -48,7 +48,7 @@ export function PromptEditor({
           <IconButton
             label={t(`Remove: ${title}`, `Supprimer : ${title}`)}
             disabled={!prompt || save.isPending}
-            className="size-7!"
+            className="lg:size-7!"
             onClick={() => {
               setText('');
               save.mutate(null);

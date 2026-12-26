@@ -45,7 +45,11 @@ export function Recording({
           'Personne n’est enregistré avant d’avoir été prévenu. Un client peut refuser à tout moment.',
         )}
       >
-        <div role="radiogroup" aria-label={t('Which calls are recorded', 'Quels appels sont enregistrés')}>
+        <div
+          role="radiogroup"
+          className="-mt-2.5"
+          aria-label={t('Which calls are recorded', 'Quels appels sont enregistrés')}
+        >
           <ModeRow {...row('off')} title={t('None', 'Aucun appel')}>
             {t('No conversation is kept.', 'Aucune conversation n’est gardée.')}
           </ModeRow>

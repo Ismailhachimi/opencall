@@ -6,102 +6,172 @@ import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
-import { Button, Check, Dialog, Field, IconButton, Input } from '@/ui/kit';
+import { Button, Check, Dialog, Failure, Field, IconButton, Input, Skeleton } from '@/ui/kit';
 import { Secret } from '@/ui/secret';
+import { Confirm, ListHead, Page, Refusal } from '../parts';
 
 export default function IntegrationsPage() {
   const t = useT();
   const { language } = useLanguage();
   const queries = useQueryClient();
-  const { data: webhooks = [] } = useQuery({
+  const hooks = useQuery({
     queryKey: ['settings', 'webhooks'],
     queryFn: () => api<WebhookView[]>('/webhooks'),
   });
-  const { data: keys = [] } = useQuery({
+  const apiKeys = useQuery({
     queryKey: ['settings', 'keys'],
     queryFn: () => api<ApiKeyView[]>('/api-keys'),
   });
   const [dialog, setDialog] = useState<'webhook' | 'key' | null>(null);
+  const [leaving, setLeaving] = useState<{ path: string; name: string; text: string } | null>(null);
   const remove = useMutation({
     mutationFn: (path: string) => api(path, { method: 'DELETE' }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['settings'] }),
+    onSuccess: async () => {
+      setLeaving(null);
+      await queries.invalidateQueries({ queryKey: ['settings'] });
+    },
+    meta: { shown: true },
   });
+  const ask = (question: NonNullable<typeof leaving>) => {
+    remove.reset();
+    setLeaving(question);
+  };
+  const webhooks = hooks.data;
+  const keys = apiKeys.data;
+  const failing = webhooks?.filter((w) => w.lastError).length;
   return (
-    <div className="grid grid-cols-1 gap-12">
-      <section>
-        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
-          <h2 className="text-md">Webhooks</h2>
-          <Button onClick={() => setDialog('webhook')}>
-            <Plus size={16} /> {t('Add a webhook', 'Ajouter un webhook')}
-          </Button>
-        </div>
-        {webhooks.length ? (
-          <ul>
-            {webhooks.map((w) => (
-              <li key={w.id} className="flex items-center gap-3 border-b border-rule py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{w.url}</span>
-                  <span className="block truncate text-sm text-soft">{w.events.join(', ')}</span>
-                </span>
-                {w.lastAt && (
-                  <span className={`text-sm ${w.lastError ? 'text-stop' : 'text-live'}`}>
-                    {w.lastError ?? t('Delivered', 'Livré')} · {when(w.lastAt, language)}
-                  </span>
+    <Page
+      title={t('Integrations', 'Intégrations')}
+      intro={
+        failing
+          ? t(
+              failing === 1
+                ? '1 webhook no longer gets through.'
+                : `${failing} webhooks no longer get through.`,
+              failing === 1 ? '1 webhook ne passe plus.' : `${failing} webhooks ne passent plus.`,
+            )
+          : t('Connect OpenCall to your other tools.', 'Reliez OpenCall à vos autres outils.')
+      }
+    >
+      {hooks.isError || apiKeys.isError ? (
+        <Failure
+          onRetry={() => {
+            void hooks.refetch();
+            void apiKeys.refetch();
+          }}
+        />
+      ) : !webhooks || !keys ? (
+        <Skeleton rows={4} className="py-2" />
+      ) : (
+        <div className="grid grid-cols-1 gap-12">
+          <section>
+            <ListHead title="Webhooks">
+              <Button onClick={() => setDialog('webhook')}>
+                <Plus size={16} /> {t('Add a webhook', 'Ajouter un webhook')}
+              </Button>
+            </ListHead>
+            {webhooks.length ? (
+              <ul>
+                {webhooks.map((w) => (
+                  <li
+                    key={w.id}
+                    className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2 sm:flex-nowrap"
+                  >
+                    <span className="min-w-0 flex-1 max-sm:basis-full">
+                      <span className="block truncate font-semibold">{w.url}</span>
+                      <span className="block truncate text-sm text-soft">{w.events.join(', ')}</span>
+                    </span>
+                    {w.lastAt && (
+                      <span
+                        className={`min-w-0 text-sm max-sm:flex-1 ${w.lastError ? 'text-stop' : 'text-live'}`}
+                      >
+                        {w.lastError ?? t('Delivered', 'Livré')} · {when(w.lastAt, language)}
+                      </span>
+                    )}
+                    <IconButton
+                      label={t('Delete this webhook', 'Supprimer ce webhook')}
+                      onClick={() =>
+                        ask({
+                          path: `/webhooks/${w.id}`,
+                          name: t('this webhook', 'ce webhook'),
+                          text: t(
+                            `${w.url} will no longer be told about calls.`,
+                            `${w.url} ne sera plus prévenu des appels.`,
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2 size={16} />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-4 text-soft">
+                {t(
+                  'Tell your CRM, Slack or Zapier about every call as it happens.',
+                  'Prévenez votre CRM, Slack ou Zapier à chaque appel, en direct.',
                 )}
-                <IconButton
-                  label={t('Delete this webhook', 'Supprimer ce webhook')}
-                  onClick={() => remove.mutate(`/webhooks/${w.id}`)}
-                >
-                  <Trash2 size={16} />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="py-4 text-soft">
-            {t(
-              'Tell your CRM, Slack or Zapier about every call as it happens.',
-              'Prévenez votre CRM, Slack ou Zapier à chaque appel, en direct.',
+              </p>
             )}
-          </p>
-        )}
-      </section>
-      <section>
-        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
-          <h2 className="text-md">{t('API keys', 'Clés d’API')}</h2>
-          <Button variant="secondary" onClick={() => setDialog('key')}>
-            <Plus size={16} /> {t('New key', 'Nouvelle clé')}
-          </Button>
+          </section>
+          <section>
+            <ListHead title={t('API keys', 'Clés d’API')}>
+              <Button variant="secondary" onClick={() => setDialog('key')}>
+                <Plus size={16} /> {t('New key', 'Nouvelle clé')}
+              </Button>
+            </ListHead>
+            {keys.length ? (
+              <ul>
+                {keys.map((k) => (
+                  <li key={k.id} className="flex items-center gap-3 border-b border-rule py-1.5">
+                    <span className="min-w-0 truncate font-semibold">{k.name}</span>
+                    <span className="num text-soft">{k.prefix}…</span>
+                    <span className="ml-auto text-right text-sm text-soft">
+                      {k.lastUsedAt
+                        ? `${t('Used', 'Utilisée')} ${when(k.lastUsedAt, language)}`
+                        : t('Never used', 'Jamais utilisée')}
+                    </span>
+                    <IconButton
+                      label={t(`Delete ${k.name}`, `Supprimer ${k.name}`)}
+                      onClick={() =>
+                        ask({
+                          path: `/api-keys/${k.id}`,
+                          name: k.name,
+                          text: t(
+                            'What uses this key stops working at once.',
+                            'Ce qui utilise cette clé s’arrête tout de suite.',
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2 size={16} />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-4 text-soft">
+                {t(
+                  'A key can do everything you can do in this app. Keep it on a server.',
+                  'Une clé peut faire tout ce que vous pouvez faire ici. Gardez-la sur un serveur.',
+                )}
+              </p>
+            )}
+          </section>
         </div>
-        {keys.length ? (
-          <ul>
-            {keys.map((k) => (
-              <li key={k.id} className="flex items-center gap-3 border-b border-rule py-2.5">
-                <span className="font-semibold">{k.name}</span>
-                <span className="num text-soft">{k.prefix}…</span>
-                <span className="ml-auto text-sm text-soft">
-                  {k.lastUsedAt
-                    ? `${t('Used', 'Utilisée')} ${when(k.lastUsedAt, language)}`
-                    : t('Never used', 'Jamais utilisée')}
-                </span>
-                <IconButton
-                  label={t(`Delete ${k.name}`, `Supprimer ${k.name}`)}
-                  onClick={() => remove.mutate(`/api-keys/${k.id}`)}
-                >
-                  <Trash2 size={16} />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="py-4 text-soft">
-            {t(
-              'A key can do everything you can do in this app. Keep it on a server.',
-              'Une clé peut faire tout ce que vous pouvez faire ici. Gardez-la sur un serveur.',
-            )}
-          </p>
-        )}
-      </section>
+      )}
+      <Confirm
+        open={!!leaving}
+        onClose={() => setLeaving(null)}
+        title={t(`Delete ${leaving?.name}?`, `Supprimer ${leaving?.name} ?`)}
+        action={t('Delete', 'Supprimer')}
+        busy={remove.isPending}
+        onConfirm={() => leaving && remove.mutate(leaving.path)}
+      >
+        <p>{leaving?.text}</p>
+        <Refusal error={remove.error} />
+      </Confirm>
       <Dialog
         open={dialog === 'webhook'}
         onClose={() => setDialog(null)}
@@ -116,7 +186,7 @@ export default function IntegrationsPage() {
       >
         <KeyForm />
       </Dialog>
-    </div>
+    </Page>
   );
 }
 
@@ -128,6 +198,7 @@ function WebhookForm() {
   const add = useMutation({
     mutationFn: () => post<{ secret: string }>('/webhooks', { url, events }),
     onSuccess: () => queries.invalidateQueries({ queryKey: ['settings', 'webhooks'] }),
+    meta: { shown: true },
   });
   if (add.data) {
     return (
@@ -172,6 +243,7 @@ function WebhookForm() {
           </Check>
         ))}
       </fieldset>
+      <Refusal error={add.error} />
       <Button type="submit" busy={add.isPending} disabled={!events.length}>
         {t('Add webhook', 'Ajouter le webhook')}
       </Button>
@@ -186,6 +258,7 @@ function KeyForm() {
   const add = useMutation({
     mutationFn: () => post<{ key: string }>('/api-keys', { name }),
     onSuccess: () => queries.invalidateQueries({ queryKey: ['settings', 'keys'] }),
+    meta: { shown: true },
   });
   if (add.data)
     return (
@@ -216,6 +289,7 @@ function KeyForm() {
           />
         )}
       </Field>
+      <Refusal error={add.error} />
       <Button type="submit" busy={add.isPending}>
         {t('Create key', 'Créer la clé')}
       </Button>

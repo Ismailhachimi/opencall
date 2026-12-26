@@ -85,7 +85,7 @@ function Editor({
                 : t('Remove the notice', 'Supprimer l’annonce')
             }
             disabled={!prompt || recording || save.isPending}
-            className="size-7!"
+            className="lg:size-7!"
             onClick={() => {
               setText(ready[voice]);
               save.mutate(null);

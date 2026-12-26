@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { useMoney, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button } from '@/ui/kit';
+import { Refusal } from '../parts';
 
 /** A number bought here costs money until it is given back: the choice is spelled out. */
 export function RemoveNumber({ number, onDone }: { number: NumberView; onDone: () => void }) {
@@ -19,6 +20,7 @@ export function RemoveNumber({ number, onDone }: { number: NumberView; onDone: (
       onDone();
       await queries.invalidateQueries({ queryKey: ['numbers'] });
     },
+    meta: { shown: true },
   });
   return (
     <div className="grid gap-5">
@@ -33,6 +35,7 @@ export function RemoveNumber({ number, onDone }: { number: NumberView; onDone: (
             `Si vous rendez le ${phone}, vous ne pourrez sans doute jamais le récupérer.`,
           )}
       </p>
+      <Refusal error={remove.error} />
       <div className="grid gap-2">
         {purchase && !purchase.managed && (
           <Button variant="secondary" busy={remove.isPending} onClick={() => remove.mutate(false)}>
