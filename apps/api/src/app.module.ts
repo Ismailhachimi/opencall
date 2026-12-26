@@ -62,6 +62,7 @@ import { CallbacksController, ReportsController } from './reports/reports.contro
 import { Weekly } from './reports/weekly.js';
 import { Allowance } from './telephony/allowance.js';
 import { NumberShop } from './telephony/number-shop.js';
+import { SipGateway } from './telephony/sip-gateway.js';
 import { TelephonyController } from './telephony/telephony.controller.js';
 import { Telephony } from './telephony/telephony.service.js';
 import { Twilio } from './telephony/twilio.js';
@@ -90,6 +91,7 @@ class HealthController {
 class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger('Housekeeping');
   private timer?: NodeJS.Timeout;
+  private registrationsTimer?: NodeJS.Timeout;
 
   constructor(
     private readonly engine: CallEngine,
@@ -108,10 +110,16 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
       this.timer = setTimeout(tick, this.telephony.outOfSync ? 2_000 : 20_000);
     };
     void tick();
+    const follow = async () => {
+      await this.telephony.followRegistrations().catch((e) => this.log.warn(`Registrations: ${e.message}`));
+      this.registrationsTimer = setTimeout(follow, 5_000);
+    };
+    void follow();
   }
 
   onApplicationShutdown() {
     clearTimeout(this.timer);
+    clearTimeout(this.registrationsTimer);
   }
 }
 
@@ -148,6 +156,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Directory,
     Memberships,
     Twilio,
+    SipGateway,
     Telephony,
     Allowance,
     NumberShop,

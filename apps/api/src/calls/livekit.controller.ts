@@ -2,8 +2,8 @@ import { DisconnectReason } from '@livekit/protocol';
 import { Body, Controller, Headers, HttpCode, Logger, Post, UnauthorizedException } from '@nestjs/common';
 import { MEDIA_IDENTITY } from '@opencall/contracts';
 import { Public } from '../auth/context.js';
-import { LiveKit } from '../common/livekit.js';
-import { CallEngine, INBOUND_PREFIX } from './engine.js';
+import { INBOUND_PREFIX, LiveKit } from '../common/livekit.js';
+import { CallEngine } from './engine.js';
 import { Recorder } from './recorder.js';
 import { RoomCalls } from './room-calls.js';
 
@@ -31,14 +31,8 @@ export class LiveKitController {
     this.log.debug(`${event.event} ${room} ${person?.identity ?? ''}`);
     switch (event.event) {
       case 'participant_joined': {
-        const to = person?.attributes['sip.trunkPhoneNumber'];
-        if (to && room.startsWith(INBOUND_PREFIX)) {
-          await this.engine.inboundArrived(
-            room,
-            person.identity,
-            person.attributes['sip.phoneNumber'] ?? '',
-            to,
-          );
+        if (person?.attributes['sip.trunkPhoneNumber'] && room.startsWith(INBOUND_PREFIX)) {
+          await this.engine.inboundArrived(room, person.identity, person.attributes);
         }
         break;
       }

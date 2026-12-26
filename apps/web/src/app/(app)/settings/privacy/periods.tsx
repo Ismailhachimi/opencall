@@ -52,7 +52,10 @@ export function Periods({ privacy }: { privacy: PrivacyView }) {
               <Field
                 key={key}
                 label={label}
-                hint={t(`Usually ${usual} days, ${max} at most.`, `En général ${usual} jours, ${max} au plus.`)}
+                hint={t(
+                  `Usually ${usual} days, ${max} at most.`,
+                  `En général ${usual} jours, ${max} au plus.`,
+                )}
               >
                 {(id) => (
                   <span className="flex items-center gap-2">
@@ -92,7 +95,10 @@ export function Periods({ privacy }: { privacy: PrivacyView }) {
           {shorter.map(({ key, label }) => (
             <li key={key}>
               <b className="font-semibold">{label}</b>
-              {t(`: ${privacy[key]} days, then ${days[key]}.`, ` : ${privacy[key]} jours, puis ${days[key]}.`)}
+              {t(
+                `: ${privacy[key]} days, then ${days[key]}.`,
+                ` : ${privacy[key]} jours, puis ${days[key]}.`,
+              )}
             </li>
           ))}
         </ul>

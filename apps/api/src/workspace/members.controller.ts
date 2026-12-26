@@ -69,9 +69,7 @@ export class MembersController {
       const [changed] = await tx
         .update(members)
         .set(input)
-        .where(
-          and(eq(members.id, id), eq(members.workspaceId, ctx.workspaceId), isNull(members.removedAt)),
-        )
+        .where(and(eq(members.id, id), eq(members.workspaceId, ctx.workspaceId), isNull(members.removedAt)))
         .returning({ id: members.id });
       if (!changed) throw new NotFoundException();
     });

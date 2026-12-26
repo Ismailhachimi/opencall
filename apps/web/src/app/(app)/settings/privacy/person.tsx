@@ -104,9 +104,7 @@ export function Person() {
       )}
       {found && !nothing && (
         <div className="grid gap-4" data-testid="held-about">
-          <p className="num font-semibold">
-            {found.numbers.map((n) => formatPhone(n, country)).join(', ')}
-          </p>
+          <p className="num font-semibold">{found.numbers.map((n) => formatPhone(n, country)).join(', ')}</p>
           <dl className="grid max-w-sm border-t border-rule">
             {counts.map(([label, count]) => (
               <div key={label} className="flex justify-between border-b border-rule py-1.5">
@@ -154,7 +152,9 @@ export function Person() {
             'Les enregistrements, les textes, les notes et le contact sont supprimés. Les appels restent dans vos chiffres, sans le numéro.',
           )}
         </p>
-        <p className="font-semibold">{t('Nobody can undo this.', 'Personne ne pourra revenir en arrière.')}</p>
+        <p className="font-semibold">
+          {t('Nobody can undo this.', 'Personne ne pourra revenir en arrière.')}
+        </p>
         <Refusal error={erase.error} />
       </Confirm>
     </section>

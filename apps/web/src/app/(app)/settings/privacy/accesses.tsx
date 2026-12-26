@@ -53,7 +53,9 @@ export function Accesses() {
               className="flex min-h-11 flex-wrap items-center gap-x-4 border-b border-rule py-2 sm:flex-nowrap"
             >
               <span className="min-w-0 flex-1 max-sm:basis-full">
-                <b className="font-semibold">{r.member ?? t('Somebody who left', 'Quelqu’un qui est parti')}</b>{' '}
+                <b className="font-semibold">
+                  {r.member ?? t('Somebody who left', 'Quelqu’un qui est parti')}
+                </b>{' '}
                 {done[r.action]}
               </span>
               {r.remote &&

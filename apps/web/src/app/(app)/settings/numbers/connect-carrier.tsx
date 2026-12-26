@@ -12,7 +12,8 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
   const t = useT();
   const simulator = useMe().data?.features.simulator;
   const [kind, setKind] = useState<Kind>(simulator ? 'simulator' : 'twilio');
-  const [form, setForm] = useState<Record<string, string>>({ transport: 'auto' });
+  const [form, setForm] = useState<Record<string, string>>({ transport: 'auto', numberFormat: 'e164' });
+  const [register, setRegister] = useState(false);
   const set = (key: string) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
   const connect = useMutation({
@@ -26,15 +27,17 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
         });
       }
       const allowedAddresses = (form.allowed ?? '').split(/[\s,]+/).filter(Boolean);
-      const { host, username = '', password = '', transport } = form;
+      const { host, username = '', password = '', transport, numberFormat } = form;
       return post<{ id: string }>('/connections', {
         kind,
         label: form.label || host,
         host,
         username,
         password,
-        transport,
+        transport: register ? 'auto' : transport,
         allowedAddresses,
+        register,
+        numberFormat,
       });
     },
     onSuccess: ({ id }) => onDone(id),
@@ -150,6 +153,27 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
               )}
             </Field>
           </div>
+          <label className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              checked={register}
+              onChange={(e) => setRegister(e.target.checked)}
+              className="size-4 accent-ink"
+            />
+            {t(
+              'This carrier wants a registration (OVHcloud and most flat-rate trunks)',
+              'Cet opérateur demande un enregistrement (OVHcloud et la plupart des trunks au forfait)',
+            )}
+          </label>
+          <Field label={t('How this carrier writes numbers', 'Écriture des numéros chez cet opérateur')}>
+            {(id) => (
+              <Select id={id} value={form.numberFormat} onChange={set('numberFormat')}>
+                <option value="e164">+33 6 12 34 56 78</option>
+                <option value="00">00 33 6 12 34 56 78</option>
+                <option value="national">06 12 34 56 78</option>
+              </Select>
+            )}
+          </Field>
           <Field label={t('Transport', 'Transport')}>
             {(id) => (
               <Select id={id} value={form.transport} onChange={set('transport')}>

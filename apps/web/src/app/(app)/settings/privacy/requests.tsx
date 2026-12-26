@@ -18,7 +18,11 @@ export function Requests() {
   const { language } = useLanguage();
   const country = useMe().data?.workspace?.country;
   const queries = useQueryClient();
-  const { data: rules, isError, refetch } = useQuery({
+  const {
+    data: rules,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['contacts', 'phone-rules'],
     queryFn: () => api<PhoneRuleView[]>('/phone-rules'),
   });

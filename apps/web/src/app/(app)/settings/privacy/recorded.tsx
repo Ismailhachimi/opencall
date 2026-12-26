@@ -51,9 +51,7 @@ export function Recorded() {
           ))}
         </ul>
       ) : (
-        <p className="text-soft">
-          {numbers && t('No number yet.', 'Pas encore de numéro.')}
-        </p>
+        <p className="text-soft">{numbers && t('No number yet.', 'Pas encore de numéro.')}</p>
       )}
     </Section>
   );

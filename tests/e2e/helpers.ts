@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
-import type { CallDetailView, CallView, LiveState, MemberView, Role } from '@opencall/contracts';
+import type {
+  CallDetailView,
+  CallView,
+  ConnectionView,
+  LiveState,
+  MemberView,
+  Role,
+} from '@opencall/contracts';
 import {
   type APIRequestContext,
   type Browser,
@@ -119,6 +126,24 @@ export class World {
   /** "Told, record", "Pause", "Resume" or "Do not record". */
   recorder = (callId: string, action: 'start' | 'pause' | 'resume' | 'refuse', person = this.owner) =>
     ok(person.api.post(`/api/calls/${callId}/recording/${action}`));
+  /**
+   * Plugs a flat-rate account of the simulator, which wants a registration. Its number is the account's own name,
+   * and its calls are written the French way. Each test needs its own accounts: see infra/carrier-sim/pjsip.conf
+   */
+  async addRegisteredNumber(account: string, numberFormat = 'national') {
+    const connection = await ok(
+      this.owner.api.post('/api/connections', { data: registeredTrunk(account, { numberFormat }) }),
+    );
+    const e164 = account.replace(/^00/, '+');
+    const data = { connectionId: connection.id, e164: account.replace(/^0033/, '0'), label: 'Flat rate' };
+    const { id } = await ok(this.owner.api.post('/api/numbers', { data }));
+    this.number = { id, e164 };
+    return { connectionId: connection.id as string, numberId: id as string };
+  }
+  registration = async (connectionId: string) =>
+    ((await ok(this.owner.api.get('/api/connections'))) as ConnectionView[]).find(
+      (c) => c.id === connectionId,
+    )?.registration;
 
   live = (person = this.owner): Promise<LiveState> => ok(person.api.get('/api/calls/live'));
   active = (): Promise<CallView[]> => ok(this.owner.api.get('/api/calls/active'));
@@ -190,6 +215,38 @@ export const sql = (query: string) =>
 const CARRIER = 'opencall-e2e-carrier-sim-1';
 export const carrier = (...command: string[]) =>
   execFileSync('docker', ['exec', CARRIER, ...command]).toString();
+
+export const registeredTrunk = (username: string, settings: object = {}) => ({
+  kind: 'sip',
+  label: 'Flat rate',
+  host: 'carrier-sim:5060',
+  username,
+  password: 'account-secret',
+  register: true,
+  ...settings,
+});
+
+/** +33612345678 as French carriers write it. */
+export const national = (e164: string) => e164.replace('+33', '0');
+
+/** Somebody calls through a flat-rate account. `to`: the number dialled, when it is not the name of the account. */
+export function ringAccount(account: string, from: string, to?: string) {
+  const query = new URLSearchParams({
+    endpoint: `PJSIP/${account}`,
+    callerId: `<${from}>`,
+    context: 'caller',
+    extension: 'talk',
+    priority: '1',
+  });
+  const variables = to ? { 'PJSIP_HEADER(add,P-Called-Party-ID)': `<sip:${to}@carrier-sim>` } : {};
+  carrier(
+    'wget',
+    '-qO-',
+    '--header=Content-Type: application/json',
+    `--post-data=${JSON.stringify({ variables })}`,
+    `http://opencall:opencall-sim@127.0.0.1:8088/ari/channels?${query}`,
+  );
+}
 
 /**
  * What the person on the phone heard, as recorded by the carrier: 8 kHz samples. Skips the 44-byte header and
