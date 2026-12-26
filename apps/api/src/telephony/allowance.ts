@@ -75,9 +75,13 @@ export class Allowance {
     }
   }
 
-  /** Call inside a transaction: locks the organization, so two purchases cannot both take the last place. */
+  /**
+   * Call inside a transaction: locks the organization, so two purchases cannot both take the last place. `no key update`:
+   * the number that was just inserted points at the organization, and a stronger lock would wait for ever for another
+   * purchase that did the same.
+   */
   async reserveNumber(tx: Tx, workspaceId: string) {
-    await tx.select().from(workspaces).where(eq(workspaces.id, workspaceId)).for('update');
+    await tx.select().from(workspaces).where(eq(workspaces.id, workspaceId)).for('no key update');
     const { numbers } = await this.plan(workspaceId, tx);
     if (numbers.used >= numbers.included) {
       throw new ForbiddenException(

@@ -14,6 +14,7 @@ import {
   type NoticeTextsView,
   type PublicNoticeView,
   readyMadeNotice,
+  SERVICES,
   spokenNotice,
   tellsTranscription,
   type UpdateNumberInput,
@@ -21,6 +22,7 @@ import {
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
+import { ModelRouter } from '../ai/router.js';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { Telephony } from '../telephony/telephony.service.js';
@@ -38,6 +40,7 @@ export class Notices {
     @Inject(DB) private readonly db: Db,
     private readonly privacy: PrivacySettings,
     private readonly telephony: Telephony,
+    private readonly router: ModelRouter,
   ) {}
 
   /**
@@ -160,12 +163,24 @@ export class Notices {
       transcription,
       summaries: transcription && s.summaries,
       sentiment: transcription && s.sentiment,
+      helpers: transcription ? await this.helpers(workspaceId, s.summaries) : [],
       recordingDays: s.recordingDays,
       insightDays: s.insightDays,
       voicemailDays: s.voicemailDays,
       callDays: s.callDays,
       contact: s.privacyContact,
     };
+  }
+
+  private async helpers(workspaceId: string, summaries: boolean) {
+    const state = await this.router.state(workspaceId);
+    const tasks = summaries ? (['speech', 'summary', 'advice'] as const) : (['speech'] as const);
+    const names = tasks.map((task) => {
+      const route = state.route(task);
+      if (!route || route.service === 'local' || route.service === 'ollama') return null;
+      return route.service === 'custom' ? new URL(route.baseUrl).hostname : SERVICES[route.service].name;
+    });
+    return [...new Set(names.filter((n) => n !== null))];
   }
 
   private facts(workspace: Workspace, privacy: PrivacyRow, number: Number_, played: Prompt[]): NoticeFacts {

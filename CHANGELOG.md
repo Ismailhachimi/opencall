@@ -27,6 +27,8 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Models and keys: connect Claude, OpenAI, Mistral or ElevenLabs by pasting a key. One is enough: it transcribes, sums up, advises and speaks, as far as it can, with the models we recommend. Several can share the work
 - Your messages read by a voice of ElevenLabs or Mistral, that you listen to before choosing. All the messages can be read again at once
 - A pause after each conversation before the next call rings, if you want one: Settings, Organization. Callers wait with music, and anybody can end their own pause
+- The public page about calls names the companies whose software gets them
+- Fixed: two people who bought an included number at the same moment could both get an error
 - Fixed: a page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
 - Every message of the server is now in French too
 - Before any number, one click makes a made-up customer call you. A pretend number says that nobody can dial it

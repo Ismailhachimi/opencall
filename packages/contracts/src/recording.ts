@@ -121,6 +121,8 @@ export interface PublicNoticeView {
   transcription: boolean;
   summaries: boolean;
   sentiment: boolean;
+  /** The companies whose software gets the sound or the words. Empty: everything stays on this server. */
+  helpers: string[];
   recordingDays: number;
   insightDays: number;
   voicemailDays: number;

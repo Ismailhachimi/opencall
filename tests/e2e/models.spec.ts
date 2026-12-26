@@ -67,6 +67,11 @@ test('one key, and everything it can do works', async ({ world }) => {
   await world.configure({ analyseCalls: true });
   const id = pastCall(world, workspaceId, world.owner);
   transcribe(id);
+  // A test is counted with the work that it tries.
+  await ok(world.owner.api.post('/api/ai/tasks/advice/test'));
+  const { byTask } = (await models(world)).own;
+  expect(byTask.advice).toBeGreaterThan(0);
+  expect(byTask.summary).toBe(0);
   await ok(world.owner.api.post('/api/ai/tasks/summary/test'));
   const { content, generatedBy } = await analysed(world.owner, id);
   expect(generatedBy).toBe('mistral-small-4-0-26-03');
@@ -130,6 +135,11 @@ test('ElevenLabs writes a voicemail down, and reads the messages', async ({ worl
 
   await page.goto(`/settings/numbers?number=${world.number.id}`);
   await expect(page.getByText('Read by Léa, from ElevenLabs.')).toBeVisible();
+
+  // Those who call can read who gets their words.
+  await world.configure({ recordMode: 'all', recordReason: 'Orders are taken by phone', analyseCalls: true });
+  await page.goto(`/notice/${await workspaceOf(world.owner)}`);
+  await expect(page.getByText('This software belongs to: ElevenLabs.')).toBeVisible();
 });
 
 test('a refused key is said at once, and stops nothing else', async ({ world }) => {

@@ -64,6 +64,11 @@ export default function PublicNotice() {
             'It may estimate whether you are satisfied, from your words only, never from your voice.',
             'Il peut estimer si vous êtes satisfait, à partir de vos mots seulement, jamais de votre voix.',
           ),
+        n.helpers.length > 0 &&
+          t(
+            `This software belongs to: ${n.helpers.join(', ')}.`,
+            `Ce logiciel appartient à : ${n.helpers.join(', ')}.`,
+          ),
         t(
           'The person who spoke to you and their managers can hear and read this.',
           'La personne qui vous a parlé et ses responsables peuvent l’écouter et le lire.',
