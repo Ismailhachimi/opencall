@@ -55,7 +55,7 @@ export const daysUntil = (iso: string) =>
 export function when(iso: string, language: Language): string {
   const date = new Date(iso);
   const today = new Date();
-  const time = date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
+  const time = date.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' });
   if (date.toDateString() === today.toDateString()) return time;
   const sameYear = date.getFullYear() === today.getFullYear();
   return date.toLocaleDateString(language, {

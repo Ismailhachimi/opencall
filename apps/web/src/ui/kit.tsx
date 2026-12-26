@@ -569,7 +569,7 @@ export function Table<Row>({
 /** Says what will appear here, and how. */
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="grid justify-items-start gap-2 px-6 py-10">
+    <div className="grid content-start justify-items-start gap-2 px-6 py-10 max-lg:px-4">
       <p className="text-md font-semibold">{title}</p>
       {children && <div className="max-w-md text-soft">{children}</div>}
     </div>
@@ -579,7 +579,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Failure({ onRetry }: { onRetry?: () => void }) {
   const t = useT();
   return (
-    <div role="alert" className="grid justify-items-start gap-3 px-6 py-10">
+    <div role="alert" className="grid content-start justify-items-start gap-3 px-6 py-10 max-lg:px-4">
       <p className="font-semibold">{t('This did not load.', 'Le chargement n’a pas abouti.')}</p>
       {onRetry && (
         <Button variant="secondary" onClick={onRetry}>

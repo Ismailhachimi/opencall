@@ -1,0 +1,82 @@
+'use client';
+import type { CallDetailView } from '@opencall/contracts';
+import { useRef, useState } from 'react';
+import { post } from '@/lib/api';
+import { clock, when } from '@/lib/format';
+import { useLanguage, useT } from '@/lib/i18n';
+import { useMe } from '@/lib/queries';
+import { Button, SectionTitle, Textarea } from '@/ui/kit';
+import { useCallAction } from './actions';
+
+/** Notes carry the time of the call: that of the first letter, because the sentence that matters was just before. */
+export function Notes({ call }: { call: CallDetailView }) {
+  const t = useT();
+  const { language } = useLanguage();
+  const me = useMe().data?.user.name;
+  const [body, setBody] = useState('');
+  const startedAt = useRef<number | null>(null);
+  const live = !!call.answeredAt && !call.endedAt;
+  const add = useCallAction((note: { body: string; atMs: number | null }) =>
+    post(`/calls/${call.id}/notes`, note),
+  );
+  const write = (text: string) => {
+    if (!body && text) startedAt.current = live ? Date.now() - Date.parse(call.answeredAt!) : null;
+    setBody(text);
+  };
+  const save = () => {
+    if (!body.trim() || add.isPending) return;
+    add.mutate(
+      { body, atMs: startedAt.current && Math.max(0, startedAt.current) },
+      { onSuccess: () => setBody('') },
+    );
+  };
+  return (
+    <section>
+      <SectionTitle level="h3">{t('Notes', 'Notes')}</SectionTitle>
+      <ul className="mt-1">
+        {call.notes.map((note) => (
+          <li key={note.id} className="grid grid-cols-[48px_minmax(0,1fr)] gap-2 py-1.5">
+            <span className="num text-soft">
+              {note.atMs === null ? when(note.createdAt, language) : clock(note.atMs / 1000)}
+            </span>
+            <span className="whitespace-pre-wrap break-words">
+              {note.body}
+              {note.author !== me && <span className="block text-sm text-soft">{note.author}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <Textarea
+          rows={2}
+          value={body}
+          onChange={(e) => write(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') e.currentTarget.blur();
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            save();
+          }}
+          aria-label={t('New note', 'Nouvelle note')}
+          placeholder={t('What should the team remember?', 'Que doit retenir l’équipe ?')}
+        />
+        {body.trim() && (
+          <span className="mt-1.5 flex items-center justify-between gap-4 text-sm text-soft">
+            {live
+              ? t('Enter keeps it at this second of the call.', 'Entrée la garde à cette seconde de l’appel.')
+              : t('Enter keeps it.', 'Entrée l’enregistre.')}
+            <Button type="submit" size="sm" busy={add.isPending}>
+              {t('Save note', 'Enregistrer la note')}
+            </Button>
+          </span>
+        )}
+      </form>
+    </section>
+  );
+}
