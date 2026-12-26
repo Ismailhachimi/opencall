@@ -1,12 +1,13 @@
 'use client';
-import { formatPhone, type LiveState } from '@opencall/contracts';
+import type { LiveState } from '@opencall/contracts';
 import { MicOff } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { clock } from '@/lib/format';
+import { clock, phoneName } from '@/lib/format';
 import { type T, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
-import { useMe } from '@/lib/queries';
-import { useNotice } from './recording-panel';
+import { useActiveCalls, useMe } from '@/lib/queries';
+import { Button } from '@/ui/kit';
+import { Notice } from './recording-panel';
 import { run } from './run';
 import * as phone from './store';
 import { type MicError, usePhone } from './store';
@@ -16,10 +17,10 @@ type Ringing = LiveState['ringing'][number];
 
 /**
  * One line under the bar, for the one thing that needs an answer. In order: microphone, server, other window,
- * transfer, notice to give, second call.
+ * transfer, notice to give, second call. Somebody who listens to a colleague's call sees it as long as it lasts.
  */
 export function ContextRow() {
-  const { live, known, online, micError, audioCallId, busy } = usePhone();
+  const { live, known, online, micError, audioCallId, busy, listening } = usePhone();
   const { current, ringing } = live;
   const [ignored, setIgnored] = useState<string[]>([]);
   const others = (current ? ringing : ringing.slice(1)).filter((c) => !ignored.includes(c.id));
@@ -28,17 +29,32 @@ export function ContextRow() {
     if (!online && known) return <Lost dark={!!current} />;
     if (current && audioCallId !== current.id && !busy) return <Elsewhere />;
     if (current?.transfer) return <Transfer call={current} />;
-    if (current && toAnnounce(current)) return <Announce />;
+    if (current && toAnnounce(current)) return <Announce call={current} />;
     return null;
   };
   const row = first();
-  if (row) return row;
+  const heard = listening && <Listening callId={listening} />;
+  if (row) {
+    return (
+      <>
+        {row}
+        {heard}
+      </>
+    );
+  }
   if (current) {
     return others[0] ? (
       <Another call={others[0]} busy onIgnore={() => setIgnored((l) => [...l, others[0]!.id])} />
     ) : null;
   }
-  return others.map((call) => <Another key={call.id} call={call} />);
+  return (
+    <>
+      {heard}
+      {others.map((call) => (
+        <Another key={call.id} call={call} />
+      ))}
+    </>
+  );
 }
 
 /** We called, and the person has not been told that the call may be recorded. */
@@ -126,7 +142,7 @@ function Elsewhere() {
     <Row
       actions={
         <Action main onClick={() => run(phone.takeOver)}>
-          {t('Bring it here', 'La prendre ici')}
+          {t('Bring it here', 'Le prendre ici')}
         </Action>
       }
     >
@@ -177,9 +193,39 @@ function Transfer({ call }: { call: Current }) {
   );
 }
 
-function Announce() {
+/** Whose conversation we hear, on every page: a sound without its Stop button would follow us all day. */
+function Listening({ callId }: { callId: string }) {
   const t = useT();
-  const notice = useNotice();
+  const { data: calls } = useActiveCalls();
+  const country = useMe().data?.workspace?.country;
+  const call = calls?.find((c) => c.id === callId);
+  const who = call && (call.contact?.name ?? phoneName(call.remote, country, t));
+  return (
+    <Row
+      dark={false}
+      role="status"
+      data-testid="listening"
+      actions={
+        <Button variant="secondary" onClick={phone.stopListening}>
+          {t('Stop', 'Arrêter')}
+        </Button>
+      }
+    >
+      <b className="num font-semibold">
+        {call?.agent
+          ? t(
+              `You are listening to ${call.agent.name} with ${who}`,
+              `Vous écoutez ${call.agent.name} avec ${who}`,
+            )
+          : t('You are listening to a call', 'Vous écoutez un appel')}
+      </b>{' '}
+      <span className="text-soft lg:ml-3">{t('They cannot hear you.', 'On ne vous entend pas.')}</span>
+    </Row>
+  );
+}
+
+function Announce({ call }: { call: Current }) {
+  const t = useT();
   const busy = usePhone((s) => s.busy);
   return (
     <Row
@@ -194,7 +240,7 @@ function Announce() {
         </>
       }
     >
-      <span className="text-on-bar-soft">{t('Say:', 'Dites :')}</span> {notice}
+      <span className="text-on-bar-soft">{t('Say:', 'Dites :')}</span> <Notice call={call} />
     </Row>
   );
 }
@@ -237,7 +283,7 @@ function Another({ call, busy, onIgnore }: { call: Ringing; busy?: boolean; onIg
         )
       }
     >
-      <b className="num mr-3 font-semibold">{call.contact?.name ?? formatPhone(call.remote, country)}</b>
+      <b className="num mr-3 font-semibold">{call.contact?.name ?? phoneName(call.remote, country, t)}</b>
       <span className="num">{ringText(call, t, now)}.</span>{' '}
       {busy && t('Finish your call to answer.', 'Terminez votre appel pour répondre.')}
     </Row>

@@ -22,6 +22,7 @@ import {
 } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, api } from './api';
+import { isWithheld } from './format';
 import { useT } from './i18n';
 
 // The first part of each key is the topic that the server announces when it changes.
@@ -97,7 +98,7 @@ export const useCalls = (query: string) =>
     placeholderData: (previous) => previous,
   });
 /** The last calls with the same person, most recent first, without this one. */
-export function useEarlierCalls(call: Pick<CallView, 'id' | 'remote' | 'contact'> | undefined) {
+export function useOtherCalls(call: Pick<CallView, 'id' | 'remote' | 'contact'> | undefined) {
   const query = !call
     ? ''
     : call.contact
@@ -106,7 +107,8 @@ export function useEarlierCalls(call: Pick<CallView, 'id' | 'remote' | 'contact'
   return useQuery({
     queryKey: ['calls', 'list', query],
     queryFn: () => api<CallView[]>(`/calls?${query}`),
-    enabled: !!call,
+    // Withheld numbers are not one person.
+    enabled: !!call && (!!call.contact || !isWithheld(call.remote)),
     select: (calls) =>
       calls.filter(
         (c) =>

@@ -4,7 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { clock, needsAttention, outcomeLabel, phoneName } from '@/lib/format';
+import { clock, needsAttention, outcomeLabel, phoneName, reasonText } from '@/lib/format';
 import { type Language, localeOf, type T, useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { weekdayName, weekName } from '@/lib/week';
@@ -113,7 +113,7 @@ function Row({ call }: { call: CallView }) {
   const { data: me } = useMe();
   const { country, timezone } = me?.workspace ?? {};
   const name = call.contact?.name ?? phoneName(call.remote, country, t);
-  const why = call.why && (call.outcome === 'voicemail' ? t(`“${call.why}”`, `« ${call.why} »`) : call.why);
+  const why = reasonText(call, t);
   const facts = [call.talkSec > 0 && clock(call.talkSec), call.agent?.name, call.number?.label].filter(
     Boolean,
   );

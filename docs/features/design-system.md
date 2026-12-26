@@ -58,6 +58,8 @@ All in `apps/web/src/app/globals.css`, light and dark. Tailwind's own colours, s
 | Menu, account, layout                                    | `apps/web/src/app/(app)/`             |
 | Durations, waits, days, percentages                      | `apps/web/src/lib/format.ts`          |
 
+**The sheet follows the phone.** When a call of ours begins, the sheet becomes that person's, and stays after hanging up. A choice made during the call holds. What was typed and not saved waits under its own call (`inbox/drafts.ts`), and its row says so.
+
 **Widths.** From 1280 px, list and sheet side by side. From 1024, one or the other. Below, one column, the menu at the bottom, targets of 44 px, and ringing fills the screen. Use CSS; `lib/media.ts` is for when the structure changes, so that nothing exists twice in the page.
 
 ## Charts

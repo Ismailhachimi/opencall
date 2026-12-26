@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { clock } from '@/lib/format';
+import { clock, phoneName } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useDesk } from '@/lib/media';
 import { secondsSince, useNow } from '@/lib/now';
@@ -117,7 +117,7 @@ function Announcer() {
   const t = useT();
   const { ringing } = useCallState();
   const country = useMe().data?.workspace?.country;
-  const who = ringing && (ringing.contact?.name ?? formatPhone(ringing.remote, country));
+  const who = ringing && (ringing.contact?.name ?? phoneName(ringing.remote, country, t));
   return (
     <p role="alert" className="sr-only">
       {who && t(`${who} is calling.`, `${who} vous appelle.`)}
@@ -183,7 +183,7 @@ function Pocket({ keys }: { keys: KeyView[] }) {
 function Who({ call, dark }: { call: Parameters<typeof useWho>[0]; dark: boolean }) {
   const { name, detail } = useWho(call);
   return (
-    <Tooltip label={`${name}, ${detail}`}>
+    <Tooltip label={[name, detail].filter(Boolean).join(', ')}>
       <span className="block min-w-0">
         <span className="num block truncate text-xl font-semibold max-lg:text-lg">{name}</span>
         <span className={`num block truncate text-sm ${dark ? 'text-on-bar-soft' : 'text-on-signal-soft'}`}>
@@ -440,9 +440,7 @@ function OpenPanel({ name, onClose }: { name: PanelName; onClose: () => void }) 
     >
       {name === 'keys' && <Keypad />}
       {name === 'transfer' && <TransferPanel onDone={onClose} />}
-      {name === 'recording' && (
-        <RecordingPanel capture={current.capture} noticeGiven={current.noticeGiven} onDone={onClose} />
-      )}
+      {name === 'recording' && <RecordingPanel call={current} onDone={onClose} />}
     </Panel>
   );
 }

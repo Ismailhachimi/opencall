@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clock, dayName, duration, shareOf, waiting } from './format';
+import { clock, dayName, duration, isWithheld, lastReason, phoneName, shareOf, waiting } from './format';
 import { french } from './french';
 import type { T } from './i18n';
 
@@ -23,6 +23,26 @@ it('writes durations that cannot break', () => {
   expect(waiting(39 * 60)).toBe('39\u00a0min');
   expect(waiting(4 * 3600 + 15 * 60)).toBe('4\u00a0h\u00a015');
   expect(waiting(41 * 3600 + 16 * 60)).toBe('41\u00a0h');
+  expect(waiting(48 * 3600)).toBeNull();
+});
+
+it('says that a number is withheld, whatever the carrier wrote', () => {
+  for (const remote of ['anonymous', '+266696687', '', 'Restricted']) {
+    expect(isWithheld(remote)).toBe(true);
+    expect(phoneName(remote, 'FR', fr)).toBe('Numéro masqué');
+  }
+  expect(phoneName('+33639981234', 'FR', fr)).toBe('06 39 98 12 34');
+  expect(phoneName('112', 'FR', fr)).toBe('112');
+});
+
+it('takes the most recent reason, whichever call it belongs to', () => {
+  const calls = [
+    { why: null, whyAt: null },
+    { why: 'voicemail of Monday', whyAt: '2026-12-21T10:00:00.000Z' },
+    { why: 'note written on Tuesday about an old call', whyAt: '2026-12-22T10:00:00.000Z' },
+  ];
+  expect(lastReason(calls)).toBe(calls[2]);
+  expect(lastReason(calls.slice(0, 1))).toBeUndefined();
 });
 
 it('gives a percentage only when there are enough cases', () => {

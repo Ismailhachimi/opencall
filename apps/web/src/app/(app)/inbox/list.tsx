@@ -1,6 +1,6 @@
 'use client';
 import { Search, X } from 'lucide-react';
-import { type ReactNode, useDeferredValue, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import { daysUntil, needsAttention } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useCallbacks, useCalls, useMe } from '@/lib/queries';
@@ -25,38 +25,60 @@ type View = 'todo' | 'missed' | 'voicemail' | 'all' | 'archived';
 export function CallList({
   selected,
   onSelect,
+  queue,
   className = '',
 }: {
   selected: string | null;
   onSelect: (id: string) => void;
+  /** Receives the calls left to handle, in the order of the screen. */
+  queue: RefObject<string[]>;
   className?: string;
 }) {
   const t = useT();
   const current = usePhone((s) => s.live.current);
   const { data: me } = useMe();
   const [view, setView] = useState<View>('todo');
+  /** The tab to come back to after a search. Null: nobody is searching. */
+  const [before, setBefore] = useState<View | null>(null);
+  const searching = before !== null;
   const [mine, setMine] = useState(false);
   const [limit, setLimit] = useState(40);
-  const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState('');
-  const deferred = useDeferredValue(search.trim());
+  const asked = useSettled(search.trim());
   const query = new URLSearchParams({ view, mine: String(mine), limit: String(limit) });
-  // What was said counts too, where there are transcripts.
-  if (deferred) {
-    query.set('search', deferred);
-    query.set('spoken', 'true');
+  if (asked) {
+    query.set('search', asked);
+    // What was said counts too, where there are transcripts. Two letters would quote every conversation.
+    if (asked.length > 2) query.set('spoken', 'true');
   }
   const { data: calls, isPending, isError, refetch } = useCalls(query.toString());
   const { data: callbacks, isPending: waitingForPeople } = useCallbacks();
   // During a call the bar has no field: the same key looks in the list.
-  useShortcut('/', () => setSearching(true), !!current);
+  const openSearch = () => {
+    if (searching) return;
+    setBefore(view);
+    // What somebody looks for may have been handled long ago. The tabs still narrow it.
+    setView('all');
+  };
+  const closeSearch = () => {
+    setView(before ?? 'todo');
+    setBefore(null);
+    setSearch('');
+  };
+  useShortcut('/', openSearch, !!current);
 
-  const groups = view === 'todo' && !deferred;
+  const groups = view === 'todo' && !asked;
   const isMine = (person: { id: string } | null) => !mine || person?.id === me?.member?.id;
   const people = groups ? (callbacks?.people.filter((p) => isMine(p.assignee)) ?? []) : [];
   const promises = groups ? (callbacks?.promises.filter((p) => isMine(p.agent)) ?? []) : [];
   // A person who waits has one line above: the same calls are not listed twice.
   const rest = groups ? calls?.filter((c) => !(needsAttention(c) && isWaiting(callbacks, c.remote))) : calls;
+  useEffect(() => {
+    // Only there does a call that is done leave the list.
+    queue.current = groups
+      ? [...people.map((p) => p.callId), ...promises.map((p) => p.callId), ...(rest ?? []).map((c) => c.id)]
+      : [];
+  });
   const late = promises.filter((p) => p.due && daysUntil(p.due) < 0).length;
   const row = (id: string) => ({ selected: id === selected, onSelect: () => onSelect(id) });
 
@@ -65,7 +87,7 @@ export function CallList({
   else if (isError) body = <Failure onRetry={refetch} />;
   else if (!people.length && !promises.length && !rest?.length) {
     body = (
-      <Empty title={deferred ? t('No match', 'Aucun résultat') : t('Nothing here', 'Rien ici')}>
+      <Empty title={asked ? t('No match', 'Aucun résultat') : t('Nothing here', 'Rien ici')}>
         {groups &&
           t(
             'Every call that ends lands here until someone marks it done.',
@@ -174,10 +196,7 @@ export function CallList({
                 : t('Search calls', 'Rechercher un appel')
             }
             aria-expanded={searching}
-            onClick={() => {
-              setSearching(!searching);
-              setSearch('');
-            }}
+            onClick={searching ? closeSearch : openSearch}
           >
             {searching ? <X size={16} /> : <Search size={16} />}
           </IconButton>
@@ -190,7 +209,7 @@ export function CallList({
               value={search}
               onChange={setSearch}
               label={t('Name, number or words said', 'Nom, numéro ou mots prononcés')}
-              onKeyDown={(e) => e.key === 'Escape' && !search && setSearching(false)}
+              onKeyDown={(e) => e.key === 'Escape' && !search && closeSearch()}
             />
             {whose('w-40! sm:hidden')}
           </div>
@@ -201,7 +220,7 @@ export function CallList({
         className="focus-inset min-h-0 flex-1 overflow-y-auto pb-6 [--focus-offset:-2px]"
         onKeyDown={(e) => moveInGroup(e, '[data-row]')}
       >
-        {current && !deferred && (
+        {current && !asked && (
           <ul>
             <CurrentRow call={current} {...row(current.id)} />
           </ul>
@@ -210,6 +229,16 @@ export function CallList({
       </div>
     </section>
   );
+}
+
+/** The text once nobody types any more: a search quotes conversations, and the server writes down who read them. */
+function useSettled(text: string) {
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), text ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return settled;
 }
 
 function Group({ title, note, children }: { title: ReactNode; note: ReactNode; children: ReactNode }) {

@@ -96,7 +96,8 @@ function Missing({ insight, reads }: { insight: InsightView | null; reads: boole
             'The summary is being written. It will appear here by itself.',
             'Le résumé est en cours. Il apparaîtra ici tout seul.',
           );
-  } else if (!reads && insight?.content?.why) {
+  } else if (!reads && insight?.status === 'done') {
+    // The words stay on the server: all it says is that they exist.
     text = t(
       'The summary is for the people of this call and their supervisors.',
       'Le résumé est réservé aux personnes de l’appel et aux superviseurs.',

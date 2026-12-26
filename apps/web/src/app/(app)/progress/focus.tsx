@@ -1,11 +1,11 @@
 'use client';
-import { type AroundView, formatPhone, type ProgressMoment, type ProgressView } from '@opencall/contracts';
+import type { AroundView, ProgressMoment, ProgressView } from '@opencall/contracts';
 import { Play, ThumbsDown, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { callHref } from '@/lib/call-href';
 import { skillName, useFeedback, useProse } from '@/lib/conversation';
-import { clock, when } from '@/lib/format';
+import { clock, when, whoName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Instant } from '@/ui/charts';
@@ -79,8 +79,9 @@ function Moments({ title, note, moments }: { title: string; note?: ReactNode; mo
 
 /** The name of a contact, or a number written like the rest of the screens. */
 function useWho() {
+  const t = useT();
   const country = useMe().data?.workspace?.country;
-  return (who: string) => (who.startsWith('+') ? formatPhone(who, country) : who);
+  return (who: string) => whoName(who, country, t);
 }
 
 function Moment({ moment: m }: { moment: ProgressMoment }) {

@@ -198,6 +198,8 @@ async function act<R>(action: () => Promise<R>): Promise<R> {
 /** The microphone opens first: never answer a customer without a voice. */
 async function withMic(request: () => Promise<JoinView>, isolated: () => boolean) {
   await act(async () => {
+    // Nobody talks to a customer with the voices of another call in their ears.
+    if (get().listening) leave();
     const track = await openMic();
     try {
       await enter(await request(), track, isolated());

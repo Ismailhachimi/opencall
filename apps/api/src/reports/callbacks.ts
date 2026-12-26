@@ -9,7 +9,7 @@ import {
 import { type Db, schema } from '@opencall/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
-import { CallViews, contactName, type Viewer } from '../calls/views.js';
+import { CallViews, contactName, latest, type Viewer } from '../calls/views.js';
 import { DB } from '../common/infra.module.js';
 import { PhoneRules } from '../privacy/rules.js';
 import { Realtime } from '../realtime/realtime.js';
@@ -86,8 +86,10 @@ export class Callbacks {
       contactId: string | null;
       agentId: string | null;
       assigneeId: string | null;
+      talkSec: number;
     }>(sql`
       select c.id, c.remote, ${missed} as missed, c.direction, c.started_at as "startedAt", c.number_id as "numberId",
+        coalesce(round(extract(epoch from c.ended_at - c.answered_at)), 0)::int as "talkSec",
         c.contact_id as "contactId", c.agent_id as "agentId", c.assignee_id as "assigneeId"
       from unnest(${sql.param(remotes)}::text[], ${sql.param(waiting.map((w) => w.since.toISOString()))}::timestamptz[])
         as p(remote, since)
@@ -139,9 +141,7 @@ export class Callbacks {
       const number = numberRows.find((n) => n.id === last.numberId);
       const contact = contactRows.find((c) => c.id === theirs.find((t) => t.contactId)?.contactId);
       const taker = unanswered.find((c) => c.assigneeId)?.assigneeId;
-      const why = (['note', 'voicemail', 'summary'] as const)
-        .flatMap((kind) => theirs.map((c) => reasons.get(c.id)).filter((r) => r?.kind === kind))
-        .at(0);
+      const why = latest(theirs.map((c) => reasons.get(c.id)));
       return {
         remote,
         contact: contact
@@ -154,7 +154,11 @@ export class Callbacks {
         number: number ? { id: number.id, label: number.label } : null,
         tried: theirs
           .filter((c) => c.direction === 'outbound')
-          .map((c) => ({ by: person(c.agentId), at: new Date(c.startedAt).toISOString() }))
+          .map((c) => ({
+            by: person(c.agentId),
+            at: new Date(c.startedAt).toISOString(),
+            talkSec: c.talkSec,
+          }))
           .reverse(),
         // Somebody who left will not call back: anybody can take it.
         assignee: memberRows.some((m) => m.id === taker && !m.removedAt) ? person(taker!) : null,

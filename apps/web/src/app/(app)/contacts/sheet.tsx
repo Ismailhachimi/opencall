@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
-import { clock, dayName, needsAttention, outcomeLabel, when } from '@/lib/format';
+import { clock, dayName, needsAttention, outcomeLabel, reasonText, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useSideBySide } from '@/lib/media';
 import { useCan, useMe } from '@/lib/queries';
@@ -348,7 +348,7 @@ function CallLine({ call }: { call: CallView }) {
         </time>
         <span className="min-w-0">
           <span className="line-clamp-2">
-            {call.why ?? (
+            {reasonText(call, t) ?? (
               <span className={needsAttention(call) ? 'text-stop' : ''}>{outcomeLabel(call, t)}</span>
             )}
           </span>

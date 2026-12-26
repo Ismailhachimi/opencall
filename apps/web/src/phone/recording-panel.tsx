@@ -1,6 +1,8 @@
 'use client';
-import type { CallCapture } from '@opencall/contracts';
+import { type CallCapture, type LiveState, speaksFrench, spokenNotice } from '@opencall/contracts';
+import { french } from '@/lib/french';
 import { useT } from '@/lib/i18n';
+import { useMe } from '@/lib/queries';
 import { Button } from '@/ui/kit';
 import { run } from './run';
 import { recording, usePhone } from './store';
@@ -13,26 +15,27 @@ export function useCaptureName(capture: CallCapture) {
   return { full: t('Not recorded', 'Non enregistré'), short: t('Not rec.', 'Non enreg.') };
 }
 
-/** What to say before anything is recorded. The other person can say no. */
-export function useNotice() {
-  const t = useT();
-  return t(
-    '“This call may be recorded to train our team. You can refuse, now or at any time. Is that all right?”',
-    '« Cet appel peut être enregistré pour former notre équipe. Vous pouvez refuser, maintenant ou à tout moment. Cela vous convient ? »',
+type Current = NonNullable<LiveState['current']>;
+
+/**
+ * What to say before anything is recorded, and all that is done with it. The other person can say no. In the language
+ * of the customers, like the notice that callers hear: ours may be another one.
+ */
+export function Notice({ call, className }: { call: Current; className?: string }) {
+  const country = useMe().data?.workspace?.country;
+  if (!country) return null;
+  const language = speaksFrench(country) ? 'fr' : 'en';
+  const words = spokenNotice(language, call.transcribed);
+  return (
+    <span lang={language} className={className}>
+      {language === 'fr' ? french(`« ${words} »`) : `“${words}”`}
+    </span>
   );
 }
 
-export function RecordingPanel({
-  capture,
-  noticeGiven,
-  onDone,
-}: {
-  capture: CallCapture;
-  noticeGiven: boolean;
-  onDone: () => void;
-}) {
+export function RecordingPanel({ call, onDone }: { call: Current; onDone: () => void }) {
   const t = useT();
-  const notice = useNotice();
+  const { capture, noticeGiven } = call;
   const busy = usePhone((s) => s.busy);
   const act = (action: Parameters<typeof recording>[0]) =>
     run(async () => {
@@ -77,7 +80,7 @@ export function RecordingPanel({
         <>
           {!noticeGiven && (
             <p>
-              {t('Say first:', 'Dites d’abord :')} <span className="font-semibold">{notice}</span>
+              {t('Say first:', 'Dites d’abord :')} <Notice call={call} className="font-semibold" />
             </p>
           )}
           <div className="flex flex-wrap gap-2">

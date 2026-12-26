@@ -58,4 +58,4 @@ Tools subscribed to `contact.erased` receive it with the numbers. A webhook neve
 
 ## Who listened
 
-`access_log`: playing, downloading, reading a transcript, listening live, exporting. Several requests for the same call within ten minutes count once: players ask for a file in pieces. A new route that shows a conversation must call `AccessLog.record` first.
+`access_log`: playing, downloading, reading a transcript, listening live, exporting. Several requests for the same call within ten minutes count once: players ask for a file in pieces. The search of calls quotes the sentence it found: for a conversation, that counts as reading. A new route that shows a conversation must call `AccessLog.record` first.

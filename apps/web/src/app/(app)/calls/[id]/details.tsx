@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { api, post } from '@/lib/api';
 import { useAction } from '@/lib/conversation';
-import { clock, outcomeLabel, when } from '@/lib/format';
+import { clock, outcomeLabel, reasonText, when } from '@/lib/format';
 import { localeOf, useLanguage, useT } from '@/lib/i18n';
-import { useCan, useEarlierCalls } from '@/lib/queries';
+import { useCan, useOtherCalls } from '@/lib/queries';
 import { Button, Dialog, Field, Input, SectionTitle, Textarea } from '@/ui/kit';
 import { Tags } from '../../inbox/tags';
 
@@ -28,7 +28,7 @@ export function TagList({ call }: { call: CallDetailView }) {
 export function OtherCalls({ call }: { call: CallDetailView }) {
   const t = useT();
   const { language } = useLanguage();
-  const { data: calls = [] } = useEarlierCalls(call);
+  const { data: calls = [] } = useOtherCalls(call);
   if (!calls.length) return null;
   return (
     <section>
@@ -43,7 +43,7 @@ export function OtherCalls({ call }: { call: CallDetailView }) {
               <time dateTime={c.startedAt} className="text-soft">
                 {when(c.startedAt, language)}
               </time>
-              <span className="truncate">{c.why ?? outcomeLabel(c, t)}</span>
+              <span className="truncate">{reasonText(c, t) ?? outcomeLabel(c, t)}</span>
               <span className="text-soft">{c.talkSec > 0 && clock(c.talkSec)}</span>
             </Link>
           </li>

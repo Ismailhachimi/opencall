@@ -1,9 +1,9 @@
 'use client';
-import { type AccessLogView, formatPhone } from '@opencall/contracts';
+import type { AccessLogView } from '@opencall/contracts';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { dayAndTime } from '@/lib/format';
+import { dayAndTime, phoneName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, Failure, Skeleton } from '@/ui/kit';
@@ -61,10 +61,10 @@ export function Accesses() {
               {r.remote &&
                 (r.callId ? (
                   <Link href={`/calls/${r.callId}`} className="link num">
-                    {formatPhone(r.remote, country)}
+                    {phoneName(r.remote, country, t)}
                   </Link>
                 ) : (
-                  <span className="num">{formatPhone(r.remote, country)}</span>
+                  <span className="num">{phoneName(r.remote, country, t)}</span>
                 ))}
               <time className="num text-right text-sm text-soft sm:w-44" dateTime={r.at}>
                 {dayAndTime(r.at, language)}

@@ -4,6 +4,7 @@ import { Play } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { api, post } from '@/lib/api';
 import { useLanguage, useT } from '@/lib/i18n';
+import { useMedia } from '@/lib/media';
 import { useMe } from '@/lib/queries';
 import { setPreference, usePreferences } from '@/phone/preferences';
 import { applyOutput, burst, canChooseOutput, unlockSound } from '@/phone/ringer';
@@ -47,6 +48,8 @@ export function AccountDialog({
   const t = useT();
   const { data: me } = useMe();
   const { language, setLanguage } = useLanguage();
+  // A phone has no keyboard, and one speaker.
+  const computer = useMedia('(min-width: 1024px), (any-pointer: fine)');
   const signOut = async () => {
     await post('/auth/sign-out');
     // A full load drops the phone, its socket and every cached answer.
@@ -68,8 +71,8 @@ export function AccountDialog({
             ]}
           />
         </div>
-        <Ring />
-        <Keys />
+        <Ring choice={computer} />
+        {computer && <Keys />}
         <Button variant="secondary" className="justify-self-start" onClick={() => run(signOut)}>
           {t('Sign out', 'Se déconnecter')}
         </Button>
@@ -78,7 +81,7 @@ export function AccountDialog({
   );
 }
 
-function Ring() {
+function Ring({ choice }: { choice: boolean }) {
   const t = useT();
   const { volume, output } = usePreferences();
   const [speakers, setSpeakers] = useState<MediaDeviceInfo[]>([]);
@@ -116,7 +119,7 @@ function Ring() {
           </span>
         )}
       </Field>
-      {speakers.length > 0 && (
+      {choice && speakers.length > 0 && (
         <Field
           label={t('Ring on', 'Sonner sur')}
           hint={t('The conversation stays in your headset.', 'La conversation reste dans votre casque.')}

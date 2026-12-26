@@ -294,6 +294,7 @@ test('recording from the bar: told, paused, resumed, then refused', async ({ wor
   await page.getByRole('region', { name: 'Phone' }).getByRole('button', { name: 'Paused' }).click();
   await page.getByRole('button', { name: 'Record again' }).click();
   await expect.poll(capture).toBe('recording');
+  await expect(page.getByRole('button', { name: 'Record again' })).toHaveCount(0);
 
   await key.click();
   await page.getByRole('button', { name: 'Do not record this call' }).click();

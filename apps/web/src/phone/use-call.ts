@@ -1,8 +1,8 @@
-import { formatPhone, type LiveState } from '@opencall/contracts';
-import { clock, dayName, outcomeLabel } from '@/lib/format';
+import type { LiveState } from '@opencall/contracts';
+import { clock, dayName, isWithheld, lastReason, outcomeLabel, phoneName, reasonText } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
-import { useEarlierCalls, useMe } from '@/lib/queries';
+import { useMe, useOtherCalls } from '@/lib/queries';
 import { usePhone } from './store';
 
 export type Mode = 'idle' | 'ringing' | 'calling' | 'talking' | 'held';
@@ -33,11 +33,16 @@ export function useCallState() {
   };
 }
 
-/** Name, then company and number. */
+/** Name, then company and number. Of a withheld number there is nothing more to say. */
 export function useWho(call: Pick<NonNullable<LiveState['current']>, 'contact' | 'remote'>) {
   const t = useT();
-  const number = formatPhone(call.remote, useMe().data?.workspace?.country);
-  if (!call.contact) return { name: number, detail: t('Not in your contacts', 'Pas dans vos contacts') };
+  const number = phoneName(call.remote, useMe().data?.workspace?.country, t);
+  if (!call.contact) {
+    return {
+      name: number,
+      detail: isWithheld(call.remote) ? '' : t('Not in your contacts', 'Pas dans vos contacts'),
+    };
+  }
   const { name, company } = call.contact;
   return { name, detail: company && company !== name ? `${company} · ${number}` : number };
 }
@@ -46,10 +51,10 @@ export function useWho(call: Pick<NonNullable<LiveState['current']>, 'contact' |
 export function useLastReason(call: LiveState['ringing'][number]) {
   const t = useT();
   const { language } = useLanguage();
-  const { data: earlier } = useEarlierCalls(call);
+  const { data: earlier } = useOtherCalls(call);
   if (!earlier) return '';
-  const known = earlier.find((c) => c.why);
-  if (known) return known.why!;
+  const known = lastReason(earlier);
+  if (known) return reasonText(known, t)!;
   const [last] = earlier;
   if (!last) return t('First call from this number', 'Premier appel de ce numéro');
   const day = dayName(last.startedAt, language, t);
