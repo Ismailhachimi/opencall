@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { takesEffort } from './prices.js';
-import { fromNetwork, fromStatus, type Provider } from './provider.js';
+import { type Fetch, fromNetwork, fromStatus, type Provider } from './provider.js';
 
 const STOPS: Record<string, 'done' | 'too_long' | 'refused'> = {
   end_turn: 'done',
@@ -9,14 +9,14 @@ const STOPS: Record<string, 'done' | 'too_long' | 'refused'> = {
   refusal: 'refused',
 };
 
-export const anthropic = (apiKey: string, baseURL: string | null): Provider => {
+export const anthropic = (apiKey: string, baseURL: string | null, fetch: Fetch): Provider => {
   // Null and not undefined for what we do not use: the SDK would otherwise read the environment of the server.
   const client = new Anthropic({
     apiKey,
     authToken: null,
     baseURL: baseURL ?? 'https://api.anthropic.com',
     maxRetries: 2,
-    fetchOptions: { redirect: 'manual' },
+    fetch,
   });
   return async (r) => {
     const task: Anthropic.TextBlockParam = { type: 'text', text: r.user };
@@ -64,7 +64,8 @@ export const anthropic = (apiKey: string, baseURL: string | null): Provider => {
                 ],
               }),
         },
-        { timeout: r.timeoutMs },
+        // The signal bounds the whole wait: `timeout` alone counts again at each try, and each may be billed.
+        { signal: AbortSignal.timeout(r.timeoutMs), timeout: r.timeoutMs + 1000 },
       );
       const u = answer.usage;
       return {
@@ -79,11 +80,11 @@ export const anthropic = (apiKey: string, baseURL: string | null): Provider => {
         },
       };
     } catch (error) {
-      if (error instanceof Anthropic.APIConnectionError) throw fromNetwork(error);
       if (error instanceof Anthropic.APIError && error.status) {
         throw fromStatus(error.status, JSON.stringify(error.error ?? error.message));
       }
-      throw error;
+      // Stopped by us, cut half way, or no answer of this API at all.
+      throw fromNetwork(error);
     }
   };
 };

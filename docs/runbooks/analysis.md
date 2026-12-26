@@ -7,7 +7,7 @@ Analysis needs transcripts, the switches of the organization (privacy settings) 
 ## Choose who pays
 
 - **Each organization**: Settings, Call analysis: provider and key. Nothing to do on the server.
-- **The server, for everybody**: fill `AI_PROVIDER` and `AI_API_KEY` in `.env`, then `make up`. Each organization may spend `AI_MONTHLY_LIMIT_USD` a month (20 by default). One that sets its own key uses it instead.
+- **The server, for everybody**: fill `AI_PROVIDER` and `AI_API_KEY` in `.env`, then `make up`. Each organization may spend `AI_MONTHLY_LIMIT_USD` a month (20 by default). One that sets its own key uses it instead. All of them together stop at `AI_SERVER_MONTHLY_LIMIT_USD` (100 by default), deleted organizations included, counted by month in UTC.
 
 | Provider    | Settings                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -50,11 +50,11 @@ In `.env`: `AI_PROVIDER=ollama`, `AI_BASE_URL=http://ollama:11434`, `AI_INSIGHT_
 
 ## When it stops
 
-| You see                    | Do                                                                        |
-| -------------------------- | ------------------------------------------------------------------------- |
-| `pausedReason` in settings | Fix it and press Test. Waiting calls start again by themselves            |
-| `limit`                    | Raise the limit. Calls already skipped stay without a record              |
-| Rows left `pending`        | Nothing: they are queued again within 15 minutes, even if Redis was wiped |
+| You see                    | Do                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `pausedReason` in settings | Fix it and press Test. Waiting calls start again by themselves                                |
+| `limit`                    | Raise the limit, theirs or the one of the server. Calls already skipped stay without a record |
+| Rows left `pending`        | Nothing: they are queued again within 15 minutes, even if Redis was wiped                     |
 
 ## Check the quality before trusting it
 

@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { z } from 'zod';
+import { anywhere, isPrivateAddress } from '../common/private-address.js';
 import { anthropic } from './anthropic.js';
 import { Budget } from './budget.js';
 import { ollama } from './ollama.js';
 import { openai } from './openai.js';
 import { cost, priceOf, roughTokens } from './prices.js';
-import { type Provider, ProviderError } from './provider.js';
+import { type Provider, ProviderError, safeFetch } from './provider.js';
 import { AiSettings, type AiSetup } from './settings.js';
 
 export interface AiRequest<T> {
@@ -50,6 +51,7 @@ export class Ai {
   async available(workspaceId: string): Promise<boolean> {
     const setup = await this.settings.setup(workspaceId);
     if (!setup || setup.pausedReason) return false;
+    if (setup.source === 'server' && (await this.budget.serverLimitReached())) return false;
     return (await this.budget.spentMicros(workspaceId)) < setup.limitMicros;
   }
 
@@ -73,12 +75,13 @@ export class Ai {
     for (let attempt = 0; attempt < 2; attempt++) {
       let reservation: string | null = null;
       try {
-        const ask = await this.provider(setup);
+        const ask = this.provider(setup);
         reservation = await this.budget.reserve(
           setup.limitMicros,
           cost(price, { ...worst, output: maxTokens }),
           {
             workspaceId,
+            paidByServer: setup.source === 'server',
             // Private: the accounts of the organization must not say which calls got advice.
             callId: request.purpose === 'coaching' ? null : (request.callId ?? null),
             purpose: request.purpose,
@@ -130,22 +133,21 @@ export class Ai {
     return spare ? { ok: true, ...spare } : skip(reason);
   }
 
-  private async provider({ source, provider, key, baseUrl }: AiSetup): Promise<Provider> {
-    if (source === 'workspace' && baseUrl) {
-      await this.settings.assertAllowed(baseUrl).catch((e: Error) => {
-        // A name that does not resolve for a moment is not a mistake of the settings.
-        const lost = /ENOTFOUND|EAI_AGAIN/.test(e.message);
-        throw new ProviderError(e.message, lost ? null : 'address', lost);
-      });
+  private provider({ provider, key, baseUrl, publicOnly }: AiSetup): Provider {
+    if (publicOnly && !baseUrl?.startsWith('https://')) {
+      throw new ProviderError('The address must start with https://', 'address', false);
     }
-    if (provider === 'anthropic') return anthropic(key ?? '', baseUrl);
-    if (provider === 'openai') return openai(key ?? '', baseUrl);
-    return ollama(baseUrl!, key);
+    const fetch = safeFetch(publicOnly ? isPrivateAddress : anywhere);
+    if (provider === 'anthropic') return anthropic(key ?? '', baseUrl, fetch);
+    if (provider === 'openai') return openai(key ?? '', baseUrl, fetch);
+    return ollama(baseUrl!, key, fetch);
   }
 }
 
 /** Whatever the provider promises, its answer is checked here. */
 export function read<T>(schema: z.ZodType<T>, text: string): T | undefined {
+  // Each wrong item of an endless list would be described in memory.
+  if (text.length > 500_000) return undefined;
   const json = text.replace(/^\s*```(?:json)?|```\s*$/g, '');
   try {
     // Postgres refuses the character zero.

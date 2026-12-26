@@ -82,7 +82,7 @@ export function Recording({
         </div>
 
         {mode === 'sample' && (
-          <Field label={t('Share of calls', 'Part des appels')}>
+          <Field label={t('Share of calls', 'Part des appels')} hint={t('50 at most.', '50 au maximum.')}>
             {(id) => (
               <span className="flex items-center gap-2">
                 <Input
@@ -90,7 +90,7 @@ export function Recording({
                   type="number"
                   required
                   min={1}
-                  max={100}
+                  max={50}
                   className="num w-20!"
                   value={form.recordPercent || ''}
                   onChange={(e) => onChange({ recordPercent: Number(e.target.value) })}

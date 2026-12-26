@@ -45,9 +45,14 @@ export class Imports {
     if (kind !== 'pdf' && kind !== 'docx') {
       throw new UnprocessableEntityException('We read .md, .txt, .docx, .pdf, and .zip files of Markdown');
     }
-    // A Word file is a zip too.
-    if (kind === 'docx') await unzip(bytes, 50 * MB);
-    const { body } = await convert({ kind, bytes: new Uint8Array(bytes) });
+    let safe = bytes;
+    if (kind === 'docx') {
+      // A Word file is a zip too. The converter gets only what was measured: it reads the list of files its own way,
+      // and could find one that we did not see.
+      const files = await unzip(bytes, 50 * MB);
+      safe = await writeZip(files.map(({ name, data }) => ({ name, text: data, at: new Date() })));
+    }
+    const { body } = await convert({ kind, bytes: new Uint8Array(safe) });
     if (!body.trim()) throw new UnprocessableEntityException(NO_TEXT);
     const page = { ...fromFile(body, source.from), title: titleOf(source.from) };
     return this.review(workspaceId, cut({ ...page, body: clean(body), path: rename(source.from), source }));

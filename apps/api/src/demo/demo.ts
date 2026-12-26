@@ -212,7 +212,7 @@ async function fill(db: Db) {
         timezone: TEXT.timezone,
         businessHours: HOURS,
         recordMode: 'sample' as const,
-        recordPercent: 60,
+        recordPercent: 50,
         analyseCalls: true,
         guidePath: TEXT.pages[method]!.path,
       })),

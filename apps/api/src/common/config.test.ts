@@ -38,3 +38,7 @@ it('refuses a language model that could not work, or whose price is unknown', ()
   });
   expect(loadConfig({ ...base, AI_PROVIDER: '' }).AI_PROVIDER).toBeUndefined();
 });
+it('always limits what the key of the server can cost', () => {
+  expect(loadConfig({ ...base, AI_SERVER_MONTHLY_LIMIT_USD: '' }).AI_SERVER_MONTHLY_LIMIT_USD).toBe(100);
+  expect(loadConfig({ ...base, AI_SERVER_MONTHLY_LIMIT_USD: '5' }).AI_SERVER_MONTHLY_LIMIT_USD).toBe(5);
+});

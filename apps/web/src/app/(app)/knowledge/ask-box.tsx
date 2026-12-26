@@ -31,8 +31,8 @@ export function AskBox({ className = '' }: { className?: string }) {
   const unanswered =
     ask.error instanceof ApiError && (ask.error.data as { reason?: string } | undefined)?.reason === 'limit'
       ? t(
-          'This month’s limit is reached. The search still works.',
-          'La limite du mois est atteinte. La recherche fonctionne toujours.',
+          'This month’s limit is reached, for your organization or for this server. The search still works.',
+          'La limite du mois est atteinte, pour votre organisation ou pour ce serveur. La recherche fonctionne toujours.',
         )
       : t(
           'No answer at the moment. The search still works.',

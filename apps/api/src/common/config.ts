@@ -108,6 +108,8 @@ const env = z.object({
   AI_PRICES: prices,
   /** Per organization. */
   AI_MONTHLY_LIMIT_USD: z.coerce.number().min(0).default(20),
+  /** All organizations together: with open sign-up, strangers can create as many as they like. */
+  AI_SERVER_MONTHLY_LIMIT_USD: z.coerce.number().min(0).default(100),
   /**
    * Knowledge base given to the language model, in tokens. Beyond it, only the closest pages are given. A model
    * running on this server's own processor needs far less, about 4000.

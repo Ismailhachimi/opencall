@@ -82,7 +82,7 @@ function decodeName(bytes: Buffer, utf8: boolean): string {
   }
 }
 
-export async function writeZip(files: { name: string; text: string; at: Date }[]): Promise<Buffer> {
+export async function writeZip(files: { name: string; text: string | Buffer; at: Date }[]): Promise<Buffer> {
   const body: Buffer[] = [];
   const index: Buffer[] = [];
   let offset = 0;
