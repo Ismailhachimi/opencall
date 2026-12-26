@@ -67,7 +67,7 @@ export function read(answer: Answer, [fromMs, toMs]: Moment): Heard[] {
     const text = answer.text?.trim();
     return text ? [{ startMs: fromMs, endMs: toMs, text }] : [];
   }
-  return segments.map((s, i) => {
+  return segments.flatMap((s, i) => {
     const next = segments[i + 1]?.start ?? Number.POSITIVE_INFINITY;
     const own =
       s.words?.filter(label) ??
@@ -75,12 +75,25 @@ export function read(answer: Answer, [fromMs, toMs]: Moment): Heard[] {
         const middle = (w.start + w.end) / 2;
         return (i === 0 || middle >= s.start) && middle < next;
       });
-    return {
-      startMs: at(s.start),
-      endMs: at(s.end),
-      text: label(s),
-      ...(own.length && { words: own.map(word) }),
-    };
+    const heard = { startMs: at(s.start), endMs: at(s.end), text: label(s) };
+    return own.length ? atPauses({ ...heard, words: own.map(word) }) : heard;
+  });
+}
+
+const PAUSE_MS = 2000;
+
+/** Some services write one sentence over a long pause, during which the other person spoke. */
+function atPauses(heard: Heard & { words: Word[] }): Heard[] {
+  const { words } = heard;
+  const texts = heard.text.split(/\s+/);
+  // Without one word of text per timed word, nothing says where to cut the text.
+  if (texts.length !== words.length) return [heard];
+  const starts = words.flatMap((w, i) => (i && w[0] - words[i - 1]![1] > PAUSE_MS ? i : []));
+  if (!starts.length) return [heard];
+  return [0, ...starts].map((from, i) => {
+    const part = words.slice(from, starts[i]);
+    const text = texts.slice(from, starts[i]).join(' ');
+    return { startMs: part[0]![0], endMs: part.at(-1)![1], text, words: part };
   });
 }
 

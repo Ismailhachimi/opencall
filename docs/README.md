@@ -24,6 +24,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
 | Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
 | Know what a figure counts                            | [architecture/reports.md](architecture/reports.md)         |
+| Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
 
 ## Where new documentation goes
 

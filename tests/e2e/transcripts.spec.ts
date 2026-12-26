@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import {
   channelsOf,
@@ -93,8 +94,13 @@ test('a conversation is written down, each voice on its side', async ({ world })
   const id = `recording_id = '${recording!.id}'`;
   expect(sql(`select segments::text || body from transcripts where ${id}`)).not.toContain('4242');
   const [from, to] = words.find((w) => w[2] === '••••')!;
-  const card = cut(left, from / 1000 + 0.05, to / 1000 - 0.05);
-  expect(loudness(card), 'silence in place of the card number').toBeLessThan(0.001);
+  const card = (sound: Float32Array) => loudness(cut(sound, from / 1000 + 0.05, to / 1000 - 0.05));
+  expect(card((await channelsOf(world, call))[0]), 'silence in place of the card number').toBeLessThan(0.001);
+  const file = sql(`select file from recordings where id = '${recording!.id}'`);
+  const onDisk = () =>
+    spawnSync('docker', ['exec', 'opencall-e2e-api-1', 'test', '-f', `/storage/${file}`]).status === 0;
+  await expect.poll(onDisk, { timeout: 30_000 }).toBe(false);
+  expect(card((await channelsOf(world, call))[0]), 'and in Garage').toBeLessThan(0.001);
 
   // The figures of the person who took the call.
   const figures = sql(`select us_ms, them_ms, silence_ms from call_metrics where call_id = '${call.id}'`);

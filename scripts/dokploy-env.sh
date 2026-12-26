@@ -23,4 +23,7 @@ S3_ENDPOINT=http://opencall-garage:3900
 S3_REGION=garage
 S3_ACCESS_KEY_ID=GK$(openssl rand -hex 12)
 S3_SECRET_ACCESS_KEY=$(secret)
+SPEECH_URL=
+SPEECH_KEY=
+SPEECH_MODEL=parakeet-ultra
 EOF

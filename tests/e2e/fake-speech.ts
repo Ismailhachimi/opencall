@@ -16,15 +16,20 @@ const SENTENCES = {
   agent: 'bien sûr je regarde votre commande tout de suite et je vous propose un autre jour',
 };
 
+const BLOCK = RATE / 100;
+
 function wordAt(sound: Int16Array, count: { caller: number; agent: number }) {
-  let [crossings, energy] = [0, 0];
-  for (let i = 1; i < sound.length; i++) {
-    energy += sound[i]! ** 2;
-    if (sound[i]! >= 0 !== sound[i - 1]! >= 0) crossings++;
+  let [crossings, loud] = [0, 0];
+  // The tones come in bursts: only the blocks with sound tell the pitch.
+  for (let at = 0; at + BLOCK <= sound.length; at += BLOCK) {
+    const block = sound.subarray(at, at + BLOCK);
+    if (Math.sqrt(block.reduce((sum, v) => sum + v * v, 0) / BLOCK) < 400) continue;
+    loud++;
+    for (let i = 1; i < BLOCK; i++) if (block[i]! >= 0 !== block[i - 1]! >= 0) crossings++;
   }
-  if (Math.sqrt(energy / sound.length) < 400) return null;
-  // The tones come in bursts, but a wave crosses zero twice per turn: 440 a half second, or 1000.
-  const who = crossings < 660 ? 'caller' : 'agent';
+  if (loud < 5) return null;
+  // A wave crosses zero twice per turn: about 9 times per block at 440 Hz, 20 at 1000 Hz.
+  const who = crossings / loud < 14 ? 'caller' : 'agent';
   const words = SENTENCES[who].split(' ');
   return words[count[who]++ % words.length]!;
 }

@@ -71,6 +71,16 @@ describe('answers', () => {
     expect(heard.map((h) => h.words!.map((w) => w[2]))).toEqual([['Bonjour', 'madame'], ['Oui']]);
   });
 
+  it('cuts a sentence written over a long pause', () => {
+    const segments = [{ start: 1, end: 7, text: 'Bonjour, madame. Oui.' }];
+    const late = [...words.slice(0, 2), { word: 'Oui', start: 6, end: 7 }];
+    const heard = read({ segments, words: late }, [0, 9000]);
+    expect(heard.map((h) => [h.startMs, h.endMs, h.text])).toEqual([
+      [1000, 2000, 'Bonjour, madame.'],
+      [6000, 7000, 'Oui.'],
+    ]);
+  });
+
   it('with words only, or text only', () => {
     expect(merge([{ voice: 'us', heard: read({ words }, [0, 5000]) }]).map((s) => s.text)).toEqual([
       'Bonjour madame',
