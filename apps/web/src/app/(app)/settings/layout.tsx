@@ -38,7 +38,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
           })}
         </ul>
       </nav>
-      <div data-scroll className="min-h-0 min-w-0 overflow-y-auto">
+      <div data-scroll className="scroll-pt-16 max-lg:scroll-pt-28 min-h-0 min-w-0 overflow-y-auto">
         {!index && mine.length > 0 && (
           <Link
             href="/settings"

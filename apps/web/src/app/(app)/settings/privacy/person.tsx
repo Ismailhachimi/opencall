@@ -116,8 +116,8 @@ export function Person() {
           {found.held > 0 && (
             <p>
               {t(
-                `${found.held} kept because of a dispute: erased when it ends.`,
-                `${found.held} gardé(s) à cause d’un litige : effacé(s) à sa fin.`,
+                `Kept because of a dispute, erased when it ends: ${found.held}.`,
+                `Appels gardés à cause d’un litige, effacés à sa fin : ${found.held}.`,
               )}
             </p>
           )}
