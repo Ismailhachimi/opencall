@@ -298,14 +298,12 @@ export class CallsController {
         .update(calls)
         .set({ holdUntil, holdReason: holdUntil ? reason : null })
         .where(eq(calls.id, id));
-      await tx
-        .insert(callEvents)
-        .values({
-          callId: id,
-          type: holdUntil ? 'kept' : 'released',
-          actorId: ctx.memberId,
-          data: { until },
-        });
+      await tx.insert(callEvents).values({
+        callId: id,
+        type: holdUntil ? 'kept' : 'released',
+        actorId: ctx.memberId,
+        data: { until },
+      });
     });
     this.realtime.changed(ctx.workspaceId, 'calls');
   }
