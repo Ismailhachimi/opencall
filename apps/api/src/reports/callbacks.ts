@@ -11,6 +11,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
 import { CallViews, contactName, type Viewer } from '../calls/views.js';
 import { DB } from '../common/infra.module.js';
+import { PhoneRules } from '../privacy/rules.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
 import {
@@ -25,7 +26,7 @@ import {
   source,
 } from './sets.js';
 
-const { calls, contacts, members, numbers, phoneRules, user } = schema;
+const { calls, contacts, members, numbers, user } = schema;
 /** Somebody we have not spoken with since `since`, their first unanswered call. */
 export interface Waiting {
   remote: string;
@@ -40,6 +41,7 @@ export class Callbacks {
     private readonly views: CallViews,
     private readonly directory: Directory,
     private readonly realtime: Realtime,
+    private readonly rules: PhoneRules,
   ) {}
 
   async view(ctx: Context, now = new Date()): Promise<CallbacksView> {
@@ -104,16 +106,7 @@ export class Callbacks {
         .from(members)
         .innerJoin(user, eq(user.id, members.userId))
         .where(eq(members.workspaceId, workspaceId)),
-      this.db
-        .select({ e164: phoneRules.e164 })
-        .from(phoneRules)
-        .where(
-          and(
-            eq(phoneRules.workspaceId, workspaceId),
-            eq(phoneRules.doNotCall, true),
-            inArray(phoneRules.e164, remotes),
-          ),
-        ),
+      this.rules.doNotCall(workspaceId, remotes),
       this.views.reasons(
         rows.map((r) => r.id),
         viewer,
@@ -167,7 +160,7 @@ export class Callbacks {
         assignee: memberRows.some((m) => m.id === taker && !m.removedAt) ? person(taker!) : null,
         why: why?.text ?? null,
         whyKind: why?.kind ?? null,
-        doNotCall: blocked.some((b) => b.e164 === remote),
+        doNotCall: blocked.has(remote),
       };
     });
   }

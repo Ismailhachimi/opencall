@@ -42,6 +42,23 @@ export class PhoneRules {
       .onConflictDoUpdate({ target: [phoneRules.workspaceId, phoneRules.hash], set: values });
   }
 
+  /** Those of these numbers that must not be called. By hash: an erased number that calls again is still known. */
+  async doNotCall(workspaceId: string, numbers: string[]): Promise<Set<string>> {
+    if (!numbers.length) return new Set();
+    const hashes = new Map(numbers.map((n) => [this.hash(workspaceId, n), n]));
+    const rows = await this.db
+      .select({ hash: phoneRules.hash })
+      .from(phoneRules)
+      .where(
+        and(
+          eq(phoneRules.workspaceId, workspaceId),
+          eq(phoneRules.doNotCall, true),
+          inArray(phoneRules.hash, [...hashes.keys()]),
+        ),
+      );
+    return new Set(rows.map((r) => hashes.get(r.hash)!));
+  }
+
   /** Numbers of erased people are not in this list: we no longer know them. */
   async list(workspaceId: string): Promise<PhoneRuleView[]> {
     const rows = await this.db
@@ -74,5 +91,32 @@ export class PhoneRules {
       .update(phoneRules)
       .set({ e164: null })
       .where(and(eq(phoneRules.workspaceId, workspaceId), inArray(phoneRules.hash, hashes)));
+  }
+
+  ofHashes(tx: Tx, workspaceId: string, hashes: string[]) {
+    return tx
+      .select()
+      .from(phoneRules)
+      .where(and(eq(phoneRules.workspaceId, workspaceId), inArray(phoneRules.hash, hashes)));
+  }
+
+  /** For a person erased before a backup was restored: only ever adds to what they asked. */
+  async restore(
+    tx: Tx,
+    workspaceId: string,
+    hash: string,
+    asked: { doNotCall: boolean; neverRecord: boolean },
+  ) {
+    const [now] = await this.ofHashes(tx, workspaceId, [hash]);
+    const values = {
+      e164: null,
+      doNotCall: asked.doNotCall || !!now?.doNotCall,
+      neverRecord: asked.neverRecord || !!now?.neverRecord,
+    };
+    if (!now && !values.doNotCall && !values.neverRecord) return;
+    await tx
+      .insert(phoneRules)
+      .values({ workspaceId, hash, ...values })
+      .onConflictDoUpdate({ target: [phoneRules.workspaceId, phoneRules.hash], set: values });
   }
 }

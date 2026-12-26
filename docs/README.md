@@ -24,6 +24,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Back up, and restore                                 | [runbooks/backup.md](runbooks/backup.md)                   |
 | Connect Twilio or another carrier                    | [runbooks/carriers.md](runbooks/carriers.md)               |
 | Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
+| Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
 | Know what is done and what is next                   | [progress/STATUS.md](progress/STATUS.md)                   |
 
 ## Where new documentation goes

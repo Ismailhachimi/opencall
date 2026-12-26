@@ -8,7 +8,11 @@ const privacyOf = (world: World): Promise<PrivacyView> => ok(world.owner.api.get
 const workspaceOf = async (p: Person): Promise<string> => (await ok(p.api.get('/api/me'))).workspace.id;
 const notice = (n: NumberView) => n.prompts.find((p) => p.kind === 'notice');
 const save = async (page: Page) => {
+  const answer = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && r.url().includes('/numbers/'),
+  );
   await page.getByRole('button', { name: 'Save changes' }).click();
+  expect((await answer).status()).toBe(200);
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 };
 
@@ -121,7 +125,7 @@ test('nothing is written down before the staff is told, and customers can read w
 });
 
 test('what people asked for, and erasing somebody', async ({ world }) => {
-  await world.addNumber();
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const page = await world.sit(world.owner, '/settings/privacy');
   await page.getByRole('tab', { name: 'Requests from people' }).click();
   await page.getByLabel('Phone number', { exact: true }).fill(world.caller);
@@ -139,10 +143,16 @@ test('what people asked for, and erasing somebody', async ({ world }) => {
     ((await ok(world.owner.api.get('/api/phone-rules'))) as PhoneRuleView[]).filter((r) => r.doNotCall),
   ).toHaveLength(0);
 
-  await ok(world.owner.api.post('/api/contacts', { data: { name: 'Paul Client', phones: [world.caller] } }));
-  await page.getByLabel('Number of this person').fill(world.caller);
+  const id = await world.call();
+  await world.recorder(id, 'start');
+  await page.waitForTimeout(2500);
+  await ok(world.owner.api.post(`/api/calls/${id}/hangup`));
+  const { remote: them } = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
+  await ok(world.owner.api.post('/api/contacts', { data: { name: 'Paul Client', phones: [them] } }));
+  await page.getByLabel('Number of this person').fill(them);
   await page.getByRole('button', { name: 'See what we hold' }).click();
   await expect(page.getByTestId('held-about')).toContainText('Contacts1');
+  await expect(page.getByTestId('held-about')).toContainText('Recordings1');
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download a copy' }).click();
   expect((await file).suggestedFilename()).toMatch(/^person-[\d-]+\.json$/);
@@ -151,7 +161,7 @@ test('what people asked for, and erasing somebody', async ({ world }) => {
   await expect(page.getByTestId('held-about')).toBeHidden();
   expect(await ok(world.owner.api.get('/api/contacts'))).toHaveLength(0);
 
-  // Taking the copy left a trace.
+  // Taking the copy left a trace, which outlives the person.
   await page.getByRole('tab', { name: 'Who listened' }).click();
   await expect(page.getByText('downloaded a copy about a person')).toBeVisible();
 });

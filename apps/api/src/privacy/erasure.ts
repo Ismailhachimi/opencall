@@ -1,13 +1,14 @@
-import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { type ErasureView, type PersonExportView, toE164 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, asc, count, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import { Realtime } from '../realtime/realtime.js';
 import { AccessLog } from './access-log.js';
 import { Eraser } from './eraser.js';
+import { ErasureJournal } from './erasure-journal.js';
 import { PhoneRules } from './rules.js';
 
 const { callInsights, calls, contactPhones, contacts, erasures, notes, recordings, transcripts, workspaces } =
@@ -18,6 +19,8 @@ const NOBODY = 'anonymous';
 /** What an organization holds about a person, found by phone number: shown, given back, or deleted. */
 @Injectable()
 export class Erasure {
+  private readonly log = new Logger(Erasure.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly rules: PhoneRules,
@@ -25,6 +28,7 @@ export class Erasure {
     private readonly accessLog: AccessLog,
     private readonly webhooks: WebhookDispatcher,
     private readonly realtime: Realtime,
+    private readonly journal: ErasureJournal,
   ) {}
 
   async preview(ctx: Context, input: string): Promise<ErasureView> {
@@ -46,7 +50,7 @@ export class Erasure {
           .delete(contacts)
           .where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, person.contactIds)));
       }
-      return tx
+      const requests = await tx
         .insert(erasures)
         .values(
           person.remotes.map((n) => ({
@@ -56,7 +60,19 @@ export class Erasure {
             counts: counts(view),
           })),
         )
-        .returning({ id: erasures.id });
+        .returning({ id: erasures.id, hash: erasures.hash, createdAt: erasures.createdAt });
+      const rules = await this.rules.ofHashes(
+        tx,
+        workspaceId,
+        requests.map((r) => r.hash),
+      );
+      await this.journal.add(
+        requests.map(({ id, hash, createdAt }) => {
+          const { doNotCall = false, neverRecord = false } = rules.find((r) => r.hash === hash) ?? {};
+          return { id, workspaceId, hash, at: createdAt.toISOString(), doNotCall, neverRecord };
+        }),
+      );
+      return requests;
     });
     await this.forgetCalls(person.free);
     // Calls kept for a dispute leave this open. See `finish`.
@@ -67,6 +83,46 @@ export class Erasure {
     await this.webhooks.personErased(workspaceId, person.numbers);
     this.realtime.changed(workspaceId, 'calls', 'contacts');
     return view;
+  }
+
+  /**
+   * After a backup is restored, erases again the people erased since. Their calls are left to `finish`. Every
+   * organization at once on purpose: this runs before anybody uses the restored data.
+   */
+  async replay() {
+    const asked = await this.journal.read();
+    if (!asked.length) return;
+    const known = new Set((await this.db.select({ id: erasures.id }).from(erasures)).map((e) => e.id));
+    const created = new Map(
+      (await this.db.select({ id: workspaces.id, at: workspaces.createdAt }).from(workspaces)).map((w) => [
+        w.id,
+        w.at,
+      ]),
+    );
+    const lost = asked.filter((e) => {
+      const at = created.get(e.workspaceId);
+      return at && at < new Date(e.at) && !known.has(e.id);
+    });
+    for (const { id, workspaceId, hash, at, doNotCall, neverRecord } of lost) {
+      const createdAt = new Date(at);
+      await this.db.transaction(async (tx) => {
+        const phones = await tx
+          .select({ e164: contactPhones.e164, contactId: contactPhones.contactId })
+          .from(contactPhones)
+          .innerJoin(contacts, eq(contacts.id, contactPhones.contactId))
+          .where(and(eq(contactPhones.workspaceId, workspaceId), lt(contacts.createdAt, createdAt)));
+        const theirs = phones.filter((p) => this.rules.hash(workspaceId, p.e164) === hash);
+        if (theirs.length) {
+          const ids = theirs.map((p) => p.contactId);
+          await tx
+            .delete(contacts)
+            .where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, ids)));
+        }
+        await this.rules.restore(tx, workspaceId, hash, { doNotCall, neverRecord });
+        await tx.insert(erasures).values({ id, workspaceId, hash, createdAt }).onConflictDoNothing();
+      });
+    }
+    if (lost.length) this.log.warn(`An older database was restored: ${lost.length} number(s) erased again`);
   }
 
   /** Erases the calls that were kept for a dispute, once its date has passed. */
@@ -82,9 +138,15 @@ export class Erasure {
       if (!other || other < createdAt) requested.set(hash, createdAt);
     }
     const rows = await this.db
-      .select({ id: calls.id, remote: calls.remote, startedAt: calls.startedAt, holdUntil: calls.holdUntil })
+      .select({
+        id: calls.id,
+        remote: calls.remote,
+        status: calls.status,
+        startedAt: calls.startedAt,
+        holdUntil: calls.holdUntil,
+      })
       .from(calls)
-      .where(and(eq(calls.workspaceId, workspaceId), eq(calls.status, 'ended'), ne(calls.remote, NOBODY)));
+      .where(and(eq(calls.workspaceId, workspaceId), ne(calls.remote, NOBODY)));
     const hashes = new Map(rows.map((r) => [r.remote, '']));
     for (const remote of hashes.keys()) hashes.set(remote, this.rules.hash(workspaceId, remote));
     // The person may have called again since: that is a new story.
@@ -92,7 +154,7 @@ export class Erasure {
       const at = requested.get(hashes.get(r.remote)!);
       return at && r.startedAt < at;
     });
-    const waiting = theirs.filter((r) => r.holdUntil && r.holdUntil > now);
+    const waiting = theirs.filter((r) => r.status !== 'ended' || (r.holdUntil && r.holdUntil > now));
     await this.forgetCalls(theirs.filter((r) => !waiting.includes(r)).map((r) => r.id));
     const still = new Set(waiting.map((r) => hashes.get(r.remote)));
     const done = open.filter((e) => !still.has(e.hash)).map((e) => e.id);
@@ -108,8 +170,6 @@ export class Erasure {
         throw new ConflictException('Some recordings could not be deleted. Try again');
       }
       await this.db.transaction(async (tx) => {
-        await this.eraser.derived(tx, batch);
-        await this.eraser.written(tx, batch);
         for (const id of batch) {
           const erased = { remote: NOBODY, room: `erased-${id}`, remoteIdentity: '', contactId: null };
           await tx
@@ -117,6 +177,9 @@ export class Erasure {
             .set({ ...erased, holdUntil: null, holdReason: null })
             .where(eq(calls.id, id));
         }
+        // After the calls, which are locked now: see `ifKept`.
+        await this.eraser.derived(tx, batch);
+        await this.eraser.written(tx, batch);
       });
     }
   }

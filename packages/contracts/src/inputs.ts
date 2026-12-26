@@ -178,6 +178,6 @@ export const simulateCallInput = z.object({
     .default('+33612345678'),
   scenario: z
     .string()
-    .regex(/^(talk|press\d|refuse)$/)
+    .regex(/^(talk|say|press\d|refuse)$/)
     .default('talk'),
 });

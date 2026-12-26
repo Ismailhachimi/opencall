@@ -39,6 +39,9 @@ import { Pipeline } from './conversation/pipeline.js';
 import { Recovery } from './conversation/recovery.js';
 import { ReviewsController } from './conversation/reviews/reviews.controller.js';
 import { SpokenCalls } from './conversation/spoken.js';
+import { Speech } from './conversation/transcripts/speech.js';
+import { TranscriptsController } from './conversation/transcripts/transcripts.controller.js';
+import { Transcripts } from './conversation/transcripts/transcripts.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Gaps } from './knowledge/gaps.js';
@@ -49,6 +52,7 @@ import { Pages } from './knowledge/pages.js';
 import { AccessLog } from './privacy/access-log.js';
 import { Eraser } from './privacy/eraser.js';
 import { Erasure } from './privacy/erasure.js';
+import { ErasureJournal } from './privacy/erasure-journal.js';
 import { Notices } from './privacy/notices.js';
 import { PrivacyController } from './privacy/privacy.controller.js';
 import { Retention } from './privacy/retention.js';
@@ -134,6 +138,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     TagsController,
     TelephonyController,
     CallsController,
+    TranscriptsController,
     LiveKitController,
     ContactsController,
     AnalyticsController,
@@ -173,6 +178,8 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Pipeline,
     Budget,
     AiSettings,
+    Speech,
+    Transcripts,
     Ai,
     Knowledge,
     SpokenCalls,
@@ -188,6 +195,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     AccessLog,
     Notices,
     Eraser,
+    ErasureJournal,
     Erasure,
     Retention,
     Housekeeping,

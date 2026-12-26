@@ -14,6 +14,16 @@ const garage = (endpoint: string, payload: object) => {
   return answer && JSON.parse(answer.toString());
 };
 
+const onDisk = (file: string) => inside('api', 'test', '-f', `/storage/${file}`) !== null;
+const inGarage = (file: string) => {
+  const { id } = garage('GetBucketInfo', { globalAlias: 'e2e' });
+  // Garage remembers for a while that a file existed: a mark, without its content.
+  const found = garage('InspectObject', { bucketId: id, key: file });
+  return !!found?.versions.some((v: { deleteMarker: boolean }) => !v.deleteMarker);
+};
+/** The disk first: a file leaves it only once Garage has it. */
+export const inStorage = (file: string) => onDisk(file) || inGarage(file);
+
 /** A message left by a customer: where it is, and how to play it. */
 export async function voicemail(world: World) {
   await world.ring();
@@ -23,13 +33,8 @@ export async function voicemail(world: World) {
   const call = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   const file = sql(`select file from recordings where call_id = '${call.id}'`);
   return {
-    onDisk: () => inside('api', 'test', '-f', `/storage/${file}`) !== null,
-    inGarage: () => {
-      const { id } = garage('GetBucketInfo', { globalAlias: 'e2e' });
-      // Garage remembers for a while that a file existed: a mark, without its content.
-      const found = garage('InspectObject', { bucketId: id, key: file });
-      return !!found?.versions.some((v: { deleteMarker: boolean }) => !v.deleteMarker);
-    },
+    onDisk: () => onDisk(file),
+    inGarage: () => inGarage(file),
     play: (range?: string) =>
       world.owner.api.get(`/api/calls/${call.id}/recordings/${call.recordings[0]!.id}`, {
         headers: range ? { Range: range } : {},

@@ -374,9 +374,6 @@ export class CallViews {
       ),
       1,
     );
-    const [guide] = mine?.number
-      ? await this.db.select({ path: numbers.guidePath }).from(numbers).where(eq(numbers.id, mine.number.id))
-      : [];
     const ringing = await this.find(
       ringRows.length
         ? inArray(
@@ -392,14 +389,7 @@ export class CallViews {
       return { id, mode, from: t.from, to: t.to, status: status as 'pending' | 'accepted' };
     };
     return {
-      current: mine
-        ? {
-            ...mine,
-            transfer: describe(mine.id),
-            ...(await this.liveExtras(mine)),
-            guidePath: guide?.path ?? null,
-          }
-        : null,
+      current: mine ? { ...mine, transfer: describe(mine.id), ...(await this.liveExtras(mine)) } : null,
       ringing: ringing.map((call) => {
         const { ring } = ringRows.find((r) => r.ring.callId === call.id)!;
         return {

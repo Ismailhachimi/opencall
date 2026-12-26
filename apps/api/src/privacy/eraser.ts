@@ -1,10 +1,20 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray, notExists, type SQL } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
 import { Storage } from '../common/storage.js';
 
-const { recordings, callInsights, callMetrics, callReviews, coachingNotes, kbGapCalls, notes } = schema;
+const {
+  calls,
+  recordings,
+  callInsights,
+  callMetrics,
+  callReviews,
+  coachingNotes,
+  kbGapCalls,
+  kbGaps,
+  notes,
+} = schema;
 
 /** Deletes what was kept of a conversation. Always the file first: a row without a file can be deleted again. */
 @Injectable()
@@ -18,16 +28,24 @@ export class Eraser {
 
   /** Files, then rows and their transcripts. A file that resists keeps its row, for the next time. */
   async recordings(rows: { id: string; file: string }[]): Promise<number> {
+    if (!rows.length) return 0;
     const gone: string[] = [];
-    for (const { id, file } of rows) {
-      try {
-        await this.storage.remove(file);
-        gone.push(id);
-      } catch (error) {
-        this.log.error(`Recording ${id} is still on disk: ${(error as Error).message}`);
+    const remove = async (some: typeof rows) => {
+      await this.storage.remove(some.map((r) => r.file));
+      gone.push(...some.map((r) => r.id));
+    };
+    // Together: when S3 is down, this waits for it once. One by one only to find the file that resists.
+    await remove(rows).catch(async () => {
+      for (const row of rows) {
+        await remove([row]).catch((e) =>
+          this.log.error(`Recording ${row.id} is still on disk: ${e.message}`),
+        );
       }
-    }
-    if (gone.length) await this.db.delete(recordings).where(inArray(recordings.id, gone));
+    });
+    if (!gone.length) return 0;
+    await this.db.delete(recordings).where(inArray(recordings.id, gone));
+    // Somebody silencing a card number may have put a file back before its row was gone. Not after: they look.
+    await this.storage.remove(rows.filter((r) => gone.includes(r.id)).map((r) => r.file));
     return gone.length;
   }
 
@@ -44,8 +62,27 @@ export class Eraser {
     await tx.delete(callInsights).where(inArray(callInsights.callId, callIds));
     await tx.delete(coachingNotes).where(inArray(coachingNotes.callId, callIds));
     await tx.delete(callMetrics).where(inArray(callMetrics.callId, callIds));
-    // They quote the customer. The question itself stays in the knowledge base, without the call.
-    await tx.delete(kbGapCalls).where(inArray(kbGapCalls.callId, callIds));
+    await this.gaps(tx, inArray(kbGapCalls.callId, callIds));
+  }
+
+  /**
+   * Quotes of customers behind the questions of the knowledge base, and the questions that nobody else asked. One
+   * noted before the call began came from a colleague: it stays.
+   */
+  async gaps(tx: Tx, which: SQL | undefined) {
+    // Locked, so that a call which asks the same at this very moment is seen below, or waits.
+    const quoted = await tx
+      .select({ gapId: kbGaps.id, notedAt: kbGaps.createdAt, calledAt: calls.startedAt })
+      .from(kbGapCalls)
+      .innerJoin(kbGaps, eq(kbGaps.id, kbGapCalls.gapId))
+      .innerJoin(calls, eq(calls.id, kbGapCalls.callId))
+      .where(which)
+      .for('update', { of: kbGaps });
+    if (!quoted.length) return;
+    await tx.delete(kbGapCalls).where(which);
+    const theirs = quoted.filter((q) => q.notedAt >= q.calledAt).map((q) => q.gapId);
+    const others = tx.select().from(kbGapCalls).where(eq(kbGapCalls.gapId, kbGaps.id));
+    if (theirs.length) await tx.delete(kbGaps).where(and(inArray(kbGaps.id, theirs), notExists(others)));
   }
 
   /** What people wrote about them. */
