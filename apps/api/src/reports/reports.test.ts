@@ -11,7 +11,7 @@ import {
 } from '@opencall/contracts';
 import { createDb, schema } from '@opencall/db';
 import { eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CallsController } from '../calls/calls.controller.js';
 import { CallViews } from '../calls/views.js';
 import type { Realtime } from '../realtime/realtime.js';
