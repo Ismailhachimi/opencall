@@ -499,6 +499,61 @@ describe.skipIf(!url)('reports', () => {
       expect(five.topics?.items[0], 'nothing to say about last week').toMatchObject({ previous: null });
     });
 
+    it('counts a call handed to another team for both, and still sees that a team is small', async () => {
+      const o = await office_(8);
+      const [desk, sales] = await db
+        .insert(schema.teams)
+        .values(['Desk', 'Sales'].map((name) => ({ workspaceId: o.workspaceId, name })))
+        .returning();
+      const inDesk = o.memberIds.slice(0, 3);
+      const inSales = o.memberIds.slice(3);
+      await db
+        .insert(schema.teamMembers)
+        .values([
+          ...inDesk.map((memberId) => ({ teamId: desk!.id, memberId })),
+          ...inSales.map((memberId) => ({ teamId: sales!.id, memberId })),
+        ]);
+      // The desk takes every call. It hands over 20 of them, keeps 3, and one more is not accepted.
+      const at = '2026-12-15T10:00:00+01:00';
+      const handed = await o.add(
+        Array.from({ length: 20 }, (_, i) => talkAt(at, person(1), inSales[i % 5]!)),
+      );
+      const kept = await o.add(inDesk.map((id) => talkAt(at, person(2), id)));
+      const [refused] = await o.add([talkAt(at, person(3), inSales[0]!)]);
+      const transfer = (callId: string, status: 'completed' | 'cancelled') => ({
+        callId,
+        fromId: inDesk[0]!,
+        toId: inSales[0]!,
+        mode: 'cold' as const,
+        status,
+      });
+      await db
+        .insert(schema.callTransfers)
+        .values([...handed.map((id) => transfer(id, 'completed')), transfer(refused!, 'cancelled')]);
+      await db.insert(schema.callInsights).values(
+        [...handed, ...kept].map((callId) => ({
+          callId,
+          workspaceId: o.workspaceId,
+          status: 'done' as const,
+        })),
+      );
+      const conversations = async (teamId?: string) => {
+        const { report } = await everyFigureOpensItsList(o.ctx, { teamId }, now);
+        return Object.fromEntries(report.people.map((p) => [o.memberIds.indexOf(p.id), p.conversations]));
+      };
+      const [first, others] = [
+        { 0: 21, 1: 1, 2: 1 },
+        { 3: 5, 4: 4, 5: 4, 6: 4, 7: 4 },
+      ];
+      expect(await conversations()).toEqual({ ...first, ...others });
+      expect(await conversations(desk!.id)).toEqual(first);
+      expect(await conversations(sales!.id)).toEqual(others);
+      // 23 calls and 8 people, but only 3 of them are in this team.
+      expect((await weekly.report(o.ctx, { teamId: desk!.id }, now)).topics).toBeNull();
+      await expect(list(o.ctx, { set: 'topic', teamId: desk!.id }, now)).rejects.toThrow('Too few');
+      expect((await weekly.report(o.ctx, { teamId: sales!.id }, now)).topics?.analysed).toBe(20);
+    });
+
     it('says why they called, and to whom it may be said', async () => {
       const o = await office_();
       const [emma, malik] = o.memberIds as [string, string];

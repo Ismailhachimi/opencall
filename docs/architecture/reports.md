@@ -25,7 +25,7 @@ When a row is a person, the call in the list is the one to open: the first unans
 - **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted.
 - **Missed while open**: the engine writes why a call was missed when it happens (`missed_reason`). Changing the opening hours does not change the past.
 - **Story**: from the first unanswered call of a person until somebody speaks with them, all their calls are one story. They called again and were answered, or we had a conversation with them. We look 30 days back. A person counts once a week, with their last story.
-- **Call of a team**: its members took it. If nobody did: the menu chose this team, or the number rings it.
+- **Call of a team**: its members took it, even if they handed it over to another team. If nobody did: the menu chose this team, or the number rings it.
 - **Call of a person**: they held the line, even if they handed it over. So a transferred call counts for both, and the column does not add up to the total.
 
 ## The page
@@ -44,7 +44,7 @@ Everybody sees the people. An agent sees their own promises, supervisors see all
 
 ## What stays hidden
 
-- What a model found (topics, next steps, sentiment) is for the team. Under 4 people or 20 analysed conversations, neither the figure nor the list is given.
+- What a model found (topics, next steps, sentiment) is for the team. Under 4 people or 20 analysed conversations, neither the figure nor the list is given. With a team chosen, only its own members count as people.
 - It is never cut by person. Next steps and sentiment are not cut by team or number either: two cuts that differ by one person would describe that person. These lists and files carry no name of the staff.
 - The summary's line in the list of calls (`why`) and the search in what was said follow the rule of recordings: for those who had the conversation, and supervisors.
 - Calls to hear are drawn at random, one for each past day of the week.
