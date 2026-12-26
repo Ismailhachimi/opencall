@@ -1,13 +1,13 @@
 # Status
 
-Updated 2026-12-26. **The second version works on one machine, against a simulated phone network. It has never carried a call on the real phone network, and no real language model has read a call yet.**
+Updated 2026-12-27. **The second version works on one machine, against a simulated phone network. It has never carried a call on the real phone network, and no real language model has read a call yet.**
 
 ## How it was checked
 
 | Check                                                          | Result                                                                               |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Unit tests (`make check`), database tests included             | 574 pass                                                                             |
-| End-to-end scenarios (`make e2e`), real SIP calls              | 163 pass, not yet in one run: the test machine ran out of memory (see below)         |
+| Unit tests (`make check`), database tests included             | 629 pass                                                                             |
+| End-to-end scenarios (`make e2e`), real SIP calls              | 178 pass in one run, on 2026-12-27, in 8 minutes                                     |
 | Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                             |
 | Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it             |
 | Review by other eyes: server (24 faults), screens (32 faults)  | all corrected, with tests where possible                                             |
@@ -18,9 +18,11 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 | 200,000 invented calls, on a laptop, without summaries         | report in 62 ms; 95,577 old calls deleted in 8.6 s, without blocking the server      |
 | Dokploy file, first version, started behind a real Traefik     | site and API answer. Not repeated since                                              |
 
+**The [assistant](../architecture/assistant.md) was tried with an imitated language model**: its answers are written in advance, and come at the speed of a small real one. The rest was real: SIP calls from the simulator, LiveKit, Piper, and Parakeet for the measures below. The end-to-end scenarios imitate the hearing too. From the end of the caller's voice to the first sound of the answer: 1.26 s in the middle, 1.41 s for the slow turns, over 24 turns and 4 calls at once ([details](../decisions/0015-assistant.md)). Real calls check the request in the morning list, the star key, an interruption, a hang-up, two callers at once, and the voicemail after a refused key, a slow model, no money left and a worker that dies.
+
 ## Not checked
 
-- **All the end-to-end scenarios in one run, since the models were added.** Each passed at least once, over several runs. Other stacks shared the 8 GB of Docker, which killed programs: 1 to 14 scenarios failed in each run, rarely the same ones. The two of `transcripts.spec.ts` that wait for a real recording (lines 31 and 202) failed twice. Run `make e2e` again on a quiet machine.
+- **The assistant with a real model, a real voice service or a real phone line.** What it understands and how well it answers are unknown. The live requests to ElevenLabs, Mistral and OpenAI only met imitations written from their documentation, in unit tests and not in a call. Try it first with **Call it now** ([steps](../runbooks/assistant.md)). To look at first: the delay, and callers with an accent or in a noisy place.
 - A real Twilio account, a real SIP trunk, a real flat-rate line (OVH). The registration gateway only met Asterisk.
 - **Real keys of Claude, OpenAI, Mistral and ElevenLabs**: texts, transcription, voices, and the free check of a key. The answers in the tests are imitations, written from their documentation. To look at first: whether Mistral takes FLAC sound, and how OpenAI and ElevenLabs name a missing right.
 - **The quality of a real language model.** Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
@@ -52,4 +54,4 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 3. HubSpot, then Pipedrive: the call, its summary and its promises in the CRM.
 4. Transfer to an outside number.
 5. Payment, optional, for people who host OpenCall for others ([0005](../decisions/0005-organizations-and-numbers.md)).
-6. The first voice agent: a participant in the room, like the media worker.
+6. The assistant with real keys: twenty conversations by hand, then one number at night.
