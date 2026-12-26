@@ -5,7 +5,7 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { CONFIG, type Config } from '../common/config.js';
 import { open, seal } from '../common/crypto.js';
 import { DB } from '../common/infra.module.js';
-import { assertPublic } from '../common/public-address.js';
+import { assertPublic } from '../common/private-address.js';
 import { Budget } from './budget.js';
 import { DEFAULT_MODELS, missingForProvider } from './prices.js';
 import type { PauseReason } from './provider.js';

@@ -68,7 +68,8 @@ export class Knowledge {
         system: [{ text: RULES }, { text, cache: true }],
         user: question,
         schema: answer,
-        maxTokens: 1000,
+        // Thinking counts too, or the answer is cut and paid twice.
+        maxTokens: 4000,
       });
       if (!result.ok) {
         throw new ConflictException({

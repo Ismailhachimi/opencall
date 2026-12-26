@@ -494,9 +494,11 @@ async function fill(db: Db) {
     const { next, objection, question, decision } = script;
     const due =
       next?.days && dated
-        ? new Date(midnight(Math.floor((now - startMs) / DAY) - next.days) + 12 * HOUR)
+        ? new Date(
+            `${new Date(midnight(Math.floor((now - startMs) / DAY) - next.days)).toLocaleDateString('sv-SE', { timeZone: TIMEZONE })}T12:00:00Z`,
+          )
         : null;
-    const dueDay = due?.toLocaleDateString('sv-SE', { timeZone: TIMEZONE }) ?? null;
+    const dueDay = due?.toISOString().slice(0, 10) ?? null;
     // Kept promises, except a few of the last two weeks.
     const kept = due && due.getTime() < now && (age > 14 * DAY || late > 0.12);
     const [sentiment, felt] = tone < 0.7 ? script.sentiment : (['neutral', script.sentiment[1]] as const);
@@ -549,7 +551,8 @@ async function fill(db: Db) {
       const { quote, atMs } = proof(question.line);
       rows.gapCalls.push({ gapId: gapIds[question.gap]!, callId: id, workspaceId: WORKSPACE, quote, atMs });
     }
-    if (age < KEEP_SOUND) {
+    // Two people on our side: neither figures nor advice.
+    if (age < KEEP_SOUND && handedOver === agent) {
       const total = (voice: Voice) =>
         segments.filter((s) => s.voice === voice).reduce((sum, s) => sum + s.endMs - s.startMs, 0);
       const longest = (voice: Voice) =>

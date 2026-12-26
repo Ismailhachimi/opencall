@@ -3,10 +3,13 @@ import { createServer } from 'node:http';
 import type {
   AiSettingsView,
   AiTestView,
+  CallbacksView,
   CallDetailView,
   CallView,
   CoachingView,
   InsightView,
+  KbAnswer,
+  KbGapView,
   ProgressView,
   ReviewView,
   TopicView,
@@ -135,7 +138,7 @@ test('a real call becomes a record for the team and advice for one person', asyn
   }
   await world.ring();
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
-  await expect.poll(async () => (await world.active())[0]?.status).toBe('active');
+  await expect.poll(async () => (await world.active())[0]?.status).toBe('in_progress');
   await page.waitForTimeout(2500);
   world.hangUpPhone();
   const { id } = await world.lastCall((c) => c.status === 'ended');
@@ -379,6 +382,56 @@ test('a provider that fails', async ({ world }) => {
   expect(ai.of(key)).toHaveLength(0);
 });
 
+test('questions of customers meet the knowledge base', async ({ world }) => {
+  await world.addNumber();
+  const agent = await world.hire('Ada Agent');
+  const { workspaceId, key } = await plug(world);
+  const call = async () => {
+    const id = pastCall(world, workspaceId, agent);
+    transcribe(id);
+    await wake(world.owner);
+    return { id, content: (await analysed(world.owner, id)).content! };
+  };
+  const gaps = (): Promise<KbGapView[]> => ok(world.owner.api.get('/api/knowledge/gaps'));
+  const ask = (question: string): Promise<KbAnswer> =>
+    ok(agent.api.post('/api/knowledge/ask', { data: { question } }));
+
+  const first = await call();
+  expect(first.content.questions).toMatchObject([{ documentId: null, evidence: { voice: 'them' } }]);
+  await expect
+    .poll(gaps)
+    .toMatchObject([{ question: 'Livrez-vous le samedi ?', calls: [{ callId: first.id, atMs: 15_000 }] }]);
+  expect(await ask('Livrez-vous le samedi ?')).toEqual({ answer: null, internal: false, sources: [] });
+
+  const page = (path: string, body: string, internal = false) =>
+    ok(world.owner.api.post('/api/knowledge', { data: { path, title: path, body, internal } }));
+  const { id: delivery } = await page('livraison.md', 'Nous livrons le samedi matin partout en France.');
+  await page('remises.md', 'Une remise de dix pour cent est possible après accord.', true);
+  const second = await call();
+  expect(second.content.questions).toMatchObject([{ documentId: delivery }]);
+  expect((await gaps())[0]!.calls, 'no longer missing').toHaveLength(1);
+
+  const quote = 'Nous livrons le samedi matin partout en France.';
+  expect(await ask('Livrez-vous le samedi ?')).toMatchObject({
+    internal: false,
+    sources: [{ documentId: delivery, quote }],
+  });
+  expect(
+    ai.of(key, 'answer').at(-1)!.system,
+    'internal pages come only when the others say nothing',
+  ).not.toContain('dix pour cent');
+  expect(await ask('Quelle remise puis-je faire ?')).toMatchObject({
+    internal: true,
+    sources: [{ path: 'remises.md' }],
+  });
+  await plug(world, 'liar');
+  expect((await ask('Livrez-vous le samedi ?')).answer, 'without a true quote, no answer').toBeNull();
+  await plug(world, 'ok', { monthlyLimitUsd: 0 });
+  const data = { question: 'Livrez-vous le samedi ?' };
+  const refused = await agent.api.post('/api/knowledge/ask', { data });
+  expect([refused.status(), (await refused.json()).reason]).toEqual([409, 'limit']);
+});
+
 test('what is not switched on is not analysed', async ({ world }) => {
   await world.addNumber();
   const { workspaceId, key } = await plug(world);
@@ -496,6 +549,10 @@ test('people correct the record, and write it when there is no provider', async 
     correctedBy: 'Otto Other',
     generatedBy: null,
   });
+  const list: CallView[] = await ok(agent.api.get('/api/calls?view=all'));
+  expect(list.find((c) => c.id === missed)!.why).toBe('Un devis');
+  const { promises }: CallbacksView = await ok(agent.api.get('/api/callbacks'));
+  expect(promises).toMatchObject([{ callId: missed, text: 'Rappeler', due }]);
   await ok(patch(agent, missed, { nextStepDone: true }));
   expect((await detail(agent, missed)).insight!.nextStep!.doneAt).not.toBeNull();
   await ok(patch(agent, missed, { nextStep: null }));
@@ -513,11 +570,12 @@ test('people correct the record, and write it when there is no provider', async 
   const { content } = await analysed(agent, id);
   expect(content).toMatchObject({ why: 'Livraison du samedi', summary: expect.stringContaining('délai') });
 
-  // Colleagues see why somebody called and what is next. What was said stays with those who were there.
-  const outside = (await detail(other, id)).insight!;
-  expect(outside.content).toMatchObject({ why: 'Livraison du samedi', summary: '', objections: [] });
-  expect(outside.nextStep!.text).toBe('Rappeler le client');
-  expect((await patch(other, id, { summary: 'Faux' })).status()).toBe(403);
+  // Colleagues see the topic. What was said stays with those who were there, in the list as in the call.
+  const why = async (p: Person) =>
+    ((await ok(p.api.get('/api/calls?view=all'))) as CallView[]).find((c) => c.id === id)!.why;
+  expect((await detail(other, id)).insight).toMatchObject({ status: 'done', content: null, nextStep: null });
+  expect([await why(other), await why(agent)]).toEqual([null, 'Livraison du samedi']);
+  expect((await patch(other, id, { why: 'Faux' })).status()).toBe(403);
 
   const stranger = await world.signUp('Eve Elsewhere');
   await ok(

@@ -179,8 +179,8 @@ describe('who reads it', () => {
     expect(JSON.stringify(forReader(view, { ...ctx, viaKey: true }))).not.toContain('negative');
   });
   it('keeps the words for the people of the call', () => {
-    expect(withoutWords(view)!.content).toEqual({ ...emptyContent(), why: 'Livraison en Corse' });
-    const byHand = { ...view, generatedBy: null };
+    expect(withoutWords(view)).toEqual({ ...view, content: null, nextStep: null });
+    const byHand = { ...view, status: 'skipped' as const, generatedBy: null };
     expect(withoutWords(byHand)).toBe(byHand);
   });
 });

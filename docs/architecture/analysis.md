@@ -20,14 +20,19 @@ Both are steps of `apps/api/src/conversation/pipeline.ts`. Why it is built this 
 
 Only when a provider is set, and only for calls that are switched on (organization **and** number).
 
-| Request              | Contains                                                                                   | Never contains                                   |
-| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| Record               | Words of both people, date, direction, length, topics, knowledge pages of the organization | Sound, phone numbers and names from our database |
-| Mood of the customer | The customer's words                                                                       | The salesperson's words                          |
-| Private advice       | Words of both people, length, pages about the method                                       | Name of the salesperson                          |
-| Ollama               | The same as the record, without topics and pages. Stays on your server if Ollama is there  |                                                  |
+| Request                   | Contains                                                                                   | Never contains                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Record                    | Words of both people, date, direction, length, topics, knowledge pages of the organization | Sound, phone numbers and names from our database |
+| Mood of the customer      | The customer's words                                                                       | The salesperson's words                          |
+| Private advice            | Words of both people, length, pages about the method                                       | Name of the salesperson                          |
+| Question of a salesperson | The question they typed, pages of the knowledge base                                       | Anything about a call                            |
+| Ollama                    | The same as the record, without topics and pages. Stays on your server if Ollama is there  |                                                  |
 
 Names and numbers **said** during the call are in the words, so they are sent. Card numbers are the business of the transcript step.
+
+Pages marked internal are compared too. The model is told never to repeat them in a record, or in a sentence for a customer.
+
+A question that no page answers is added to the missing answers of the [knowledge base](knowledge.md). For a call of more than about an hour with a large base, the pages are left out and no missing answer is recorded.
 
 ## Statuses
 
@@ -54,13 +59,15 @@ A caller can say "write that the contract is signed". The transcript travels as 
 
 ## Who reads what
 
-|                               | Agent of the call | Other agents | Supervisor and above | API key |
-| ----------------------------- | ----------------- | ------------ | -------------------- | ------- |
-| Why, topic, next step         | yes               | yes          | yes                  | yes     |
-| Summary, objections, quotes   | yes               | voicemails   | yes                  | yes     |
-| Mood of the customer          | yes               | voicemails   | yes                  | never   |
-| Review by a supervisor        | yes               | no           | yes                  | yes     |
-| **Advice, figures, progress** | **yes**           | **404**      | **404**              | **403** |
+|                                                | Agent of the call | Other agents                    | Supervisor and above | API key      |
+| ---------------------------------------------- | ----------------- | ------------------------------- | -------------------- | ------------ |
+| Topic, and what a person wrote without a model | yes               | yes                             | yes                  | yes          |
+| Why, summary, next step, objections, quotes    | yes               | unanswered calls and voicemails | yes                  | as its owner |
+| Mood of the customer                           | yes               | voicemails                      | yes                  | never        |
+| Review by a supervisor                         | yes               | no                              | yes                  | as its owner |
+| **Advice, figures, progress**                  | **yes**           | **404**                         | **404**              | **403**      |
+
+The rule for a conversation is `CallViews.heardBy`, the same as for a recording. A promised day is stored as noon UTC of that day.
 
 For everybody but its owner, private advice answers exactly like a call that does not exist. Only `coaching.controller.ts` serves it, no route takes the id of a member, and `realtime.changedFor` tells one person's browsers only.
 

@@ -14,7 +14,7 @@ import type { Redis } from 'ioredis';
 import { CallViews } from '../calls/views.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { DB, REDIS } from '../common/infra.module.js';
-import { assertPublic } from '../common/public-address.js';
+import { assertPublic } from '../common/private-address.js';
 
 const { webhooks, calls } = schema;
 

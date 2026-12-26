@@ -12,10 +12,10 @@ export function forReader(view: InsightView | null, ctx: Context): InsightView |
 }
 
 /**
- * For colleagues who were not on the call. Like the recording, what was said stays with those who had the
- * conversation, and supervisors. Why somebody called, the topic and the next step belong to the team.
+ * For colleagues who did not have the conversation: like the recording, what was said is not for them. The topic is,
+ * and so is everything that people wrote themselves when no model did.
  */
 export function withoutWords(view: InsightView | null): InsightView | null {
-  if (!view?.content || !view.generatedBy) return view;
-  return { ...view, content: { ...emptyContent(), why: view.content.why } };
+  if (view?.status !== 'done') return view;
+  return { ...view, content: null, nextStep: null };
 }

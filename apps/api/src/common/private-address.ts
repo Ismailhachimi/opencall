@@ -31,6 +31,15 @@ export const isPrivateAddress = (ip: string) => {
   return PRIVATE.check(mapped ?? ip, mapped || isIP(ip) === 4 ? 'ipv4' : 'ipv6');
 };
 
+/** For an address typed by a user: it must not lead to our own network. */
+export async function assertPublic(url: string) {
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+  const addresses = await dns.lookup(host, { all: true });
+  if (addresses.some((a) => isPrivateAddress(a.address))) {
+    throw new Error('This address is on a private network');
+  }
+}
+
 export interface Names {
   addresses: (name: string) => Promise<Pick<LookupAddress, 'address'>[]>;
   services: (name: string) => Promise<Pick<SrvRecord, 'name'>[]>;

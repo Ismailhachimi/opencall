@@ -15,9 +15,9 @@ import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
 import {
   callable,
+  dueDay,
   ended,
   LOOKBACK_DAYS,
-  localDay,
   missed,
   reached,
   readWeeks,
@@ -186,7 +186,7 @@ export class Callbacks {
       agent: string | null;
     }>(sql`
       select c.id as "callId", c.remote, p.first_name as "firstName", p.last_name as "lastName", p.company,
-        x.next_step as text, ${localDay(scope, sql`x.next_step_due`)}::text as due, m.id as "agentId", u.name as agent
+        x.next_step as text, ${dueDay}::text as due, m.id as "agentId", u.name as agent
       from ${source('promises', scope, { from: scope.now, upTo: scope.now })}
       join calls c on c.id = x.id
       left join contacts p on p.id = c.contact_id
