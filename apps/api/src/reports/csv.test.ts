@@ -1,6 +1,6 @@
-import type { CallView } from '@opencall/contracts';
+import { CALL_SETS, type CallView } from '@opencall/contracts';
 import { expect, it } from 'vitest';
-import { cell, header, line } from './csv.js';
+import { cell, fileName, header, line } from './csv.js';
 
 const call = {
   startedAt: '2026-12-15T09:05:00.000Z',
@@ -39,4 +39,11 @@ it('leaves the names of the staff out of what a model found', () => {
 it('never writes the raw name sent by the carrier as a formula', () => {
   const evil = { ...call, remote: "=cmd|' /C calc'!A0", contact: null } as CallView;
   expect(line(evil, 'UTC', 'fr', true)).toContain(";'=cmd|");
+});
+
+it('names the file after the figure, in the language of the reader', () => {
+  expect(fileName('missed.untried', '2026-W03', 'fr')).toBe('manques-jamais-rappeles-semaine-3-2026.csv');
+  expect(fileName('missed.untried', '2026-W03', 'en')).toBe('missed-never-called-back-week-3-2026.csv');
+  expect(fileName('promises.late', undefined, 'en')).toBe('late-promises.csv');
+  for (const set of CALL_SETS) expect(fileName(set, undefined, 'fr')).toMatch(/^[a-z-]+\.csv$/);
 });

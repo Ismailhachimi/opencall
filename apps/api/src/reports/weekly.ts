@@ -51,7 +51,8 @@ export class Weekly {
     const month = { from: weeks[GRID - 1]!.from, upTo: week.upTo };
     const local = sql`(x.started_at at time zone ${scope.timezone}::text)`;
     const waiting = this.callbacks.people(scope, ctx);
-    const [lost, owed, open, grid, reach, found, people, toHear] = await Promise.all([
+    const [volume, lost, owed, open, grid, reach, found, people, toHear] = await Promise.all([
+      this.volume(scope, week, before),
       this.lost(scope, ctx, week, before),
       waiting,
       this.rows<{ monday: string; answered: number; missed: number }>(sql`
@@ -83,7 +84,9 @@ export class Weekly {
       from: week.from.toISOString(),
       to: week.to.toISOString(),
       running,
-      lost: { ...lost, toCallBack: owed.length },
+      conversationSec: scope.conversationSec,
+      volume,
+      lost: { ...lost, toCallBack: owed.length, unowned: owed.filter((p) => !p.assignee).length },
       answered: {
         weeks: weeks.toReversed().map((w) => {
           const row = open.find((r) => r.monday === w.monday);
@@ -104,12 +107,39 @@ export class Weekly {
     };
   }
 
+  /** What anybody asks first: how many calls, how long people wait, how long we talk. */
+  private async volume(scope: Scope, week: Week, before: Week): Promise<WeeklyReport['volume']> {
+    const measure = async (period: Week) => {
+      const [row] = await this.rows<{
+        received: number;
+        placed: number;
+        waitSec: number | null;
+        talkSec: number | null;
+      }>(sql`
+        select ${size('calls.received', scope)} as received, ${size('calls.placed', scope)} as placed,
+          round(avg(extract(epoch from x.answered_at - x.started_at))
+            filter (where ${SETS['open.answered'].where(scope, {})}))::int as "waitSec",
+          round(avg(extract(epoch from x.ended_at - x.answered_at))
+            filter (where ${SETS.conversations.where(scope, {})}))::int as "talkSec"
+        from ${source('calls', scope, period)}`);
+      return row!;
+    };
+    const [now, earlier] = await Promise.all([measure(week), measure(before)]);
+    const both = <K extends keyof typeof now>(key: K) => ({ value: now[key], previous: earlier[key] });
+    return {
+      received: both('received'),
+      placed: both('placed'),
+      waitSec: both('waitSec'),
+      talkSec: both('talkSec'),
+    };
+  }
+
   private async lost(
     scope: Scope,
     viewer: Viewer,
     week: Week,
     before: Week,
-  ): Promise<Omit<WeeklyReport['lost'], 'toCallBack'>> {
+  ): Promise<Omit<WeeklyReport['lost'], 'toCallBack' | 'unowned'>> {
     const [[now], [previous], [hidden], oldest] = await Promise.all([
       this.rows<{ sameDay: number; later: number; tried: number; untried: number }>(sql`
         select ${size('missed.same_day', scope)} as "sameDay", ${size('missed.later', scope)} as later,
@@ -122,7 +152,7 @@ export class Weekly {
         select ${size('missed.hidden', scope)} as calls from ${source('calls', scope, week)}`),
       this.rows<{ remote: string; since: string }>(sql`
         select x.remote, x.started_at as since from ${source('missed', scope, week)}
-        where ${SETS['missed.untried'].where(scope, {})} order by x.started_at limit 5`),
+        where ${SETS['missed.untried'].where(scope, {})} order by x.started_at limit 10`),
     ]);
     const { sameDay, later, tried, untried } = now!;
     return {
@@ -267,7 +297,7 @@ export class Weekly {
       .select({ id: teamMembers.memberId })
       .from(teamMembers)
       .where(eq(teamMembers.teamId, teamId ?? sql`null`));
-    const [staff, waiting, ...counts] = await Promise.all([
+    const [staff, waiting, volumes, ...counts] = await Promise.all([
       this.db
         .select({
           id: members.id,
@@ -279,6 +309,12 @@ export class Weekly {
         .innerJoin(user, eq(user.id, members.userId))
         .where(and(eq(members.workspaceId, workspaceId), teamId ? inArray(members.id, team) : undefined)),
       toCallBack,
+      // The same sets as the lists: a call handed over counts for both.
+      this.rows<{ id: string; received: number; placed: number; talkSec: number }>(sql`
+        select h.member_id as id, ${size('open.answered', scope)} as received, ${size('calls.placed', scope)} as placed,
+          coalesce(round(sum(extract(epoch from x.ended_at - x.answered_at))), 0)::int as "talkSec"
+        from ${source('calls', scope, weeks[0]!)} join (${holders(scope, weeks[0]!)}) h on h.id = x.id
+        group by 1`),
       ...weeks.slice(0, 5).map((w) =>
         this.rows<{ id: string; calls: number }>(sql`
           select h.member_id as id, count(*)::int as calls from (${holders(scope, w)}) h
@@ -289,11 +325,15 @@ export class Weekly {
     const count = (week: number, id: string) => counts[week]!.find((r) => r.id === id)?.calls ?? 0;
     return staff
       .map(({ id, name, joinedAt, removedAt }) => {
+        const volume = volumes.find((v) => v.id === id);
         const past = [1, 2, 3, 4].filter((k) => weeks[k]!.from >= joinedAt || count(k, id));
         return {
           row: {
             id,
             name,
+            received: volume?.received ?? 0,
+            placed: volume?.placed ?? 0,
+            talkSec: volume?.talkSec ?? 0,
             conversations: count(0, id),
             usual: median(past.map((k) => count(k, id))),
             owed: waiting.filter((p) => p.assignee?.id === id).length,
@@ -301,7 +341,10 @@ export class Weekly {
           here: !removedAt,
         };
       })
-      .filter(({ row, here }) => row.conversations || (here && (row.usual || row.owed)))
+      .filter(
+        ({ row, here }) =>
+          row.conversations || row.received || row.placed || (here && (row.usual || row.owed)),
+      )
       .map(({ row }) => row)
       .sort((a, b) => a.name.localeCompare(b.name));
   }

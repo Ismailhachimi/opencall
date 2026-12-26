@@ -38,6 +38,9 @@ export class Lists {
       // What a model found is about the customers. With the names, this list would grade the salespeople.
       return byModel ? list.map((c) => ({ ...c, agent: null, assignee: null })) : list;
     };
-    return { page, timezone: scope.timezone, byModel };
+    /** On the same condition as the pages. */
+    const size = () =>
+      this.db.$count(calls, and(eq(calls.workspaceId, ctx.workspaceId), sql`${calls.id} in (${ids})`));
+    return { page, size, timezone: scope.timezone, byModel };
   }
 }

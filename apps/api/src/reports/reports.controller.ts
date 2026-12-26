@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Patch, Query, Res } from '@nestjs/common';
 import {
   type CallbacksView,
+  type CallSetSize,
   type CallView,
   callbackInput,
   callExportInput,
@@ -15,7 +16,7 @@ import { type Context, Ctx, SupervisorOnly } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { valid } from '../common/zod.pipe.js';
 import { Callbacks } from './callbacks.js';
-import { header, line } from './csv.js';
+import { fileName, header, line } from './csv.js';
 import { Lists } from './lists.js';
 import { Weekly } from './weekly.js';
 
@@ -47,6 +48,15 @@ export class ReportsController {
     return (await this.lists.open(ctx, input)).page(input.before, input.limit);
   }
 
+  /** How many there are in all: a page of the list does not say it. */
+  @Get('calls/count')
+  async count(
+    @Ctx() ctx: Context,
+    @Query(valid(callSetInput)) input: z.infer<typeof callSetInput>,
+  ): Promise<CallSetSize> {
+    return { calls: await (await this.lists.open(ctx, input)).size() };
+  }
+
   @Get('calls.csv')
   async export(
     @Ctx() ctx: Context,
@@ -59,7 +69,7 @@ export class ReportsController {
       .insert(accessLog)
       .values({ workspaceId: ctx.workspaceId, memberId: ctx.memberId, action: 'export' });
     res.setHeader('Cache-Control', 'private, no-store');
-    res.attachment(`${input.set.replace('.', '-')}${input.week ? `-${input.week}` : ''}.csv`);
+    res.attachment(fileName(input.set, input.week, language));
     res.type('text/csv; charset=utf-8');
     res.write(header(language, !byModel));
     for (let before: string | undefined; !res.destroyed; ) {

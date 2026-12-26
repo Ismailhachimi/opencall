@@ -130,7 +130,7 @@ export const holders = (s: Scope, { from, upTo }: Period) => sql`
 // --- Where the sets are taken from. Each source gives one row per thing counted: `id` is the call to open ----
 
 const oneByCall = (s: Scope, { from, upTo }: Period) => sql`
-  select c.id, c.started_at, c.direction, c.outcome, c.missed_reason, ${missed} as missed, ${talked(s)} as talked,
+  select c.id, c.started_at, c.answered_at, c.ended_at, c.direction, c.outcome, c.missed_reason, ${missed} as missed, ${talked(s)} as talked,
     ${callable} as callable
   from calls c
   where ${ended(s)} and c.started_at >= ${from} and c.started_at < ${upTo} and ${inScope(s)}`;
@@ -224,6 +224,13 @@ export const SETS: Record<CallSet, Definition> = {
     byHour: true,
   },
   conversations: { from: 'calls', where: () => sql`x.talked`, byPerson: true, byHour: true },
+  // Answered or missed, open or closed. Wrong numbers are neither: the headline can say "no calls" beside a 0.
+  'calls.received': {
+    from: 'calls',
+    where: () => sql`(x.missed or x.direction = 'inbound' and x.outcome = 'answered')`,
+  },
+  'calls.placed': { from: 'calls', where: () => sql`x.direction = 'outbound'`, byPerson: true },
+  'reach.dialled': { from: 'dialled', where: () => sql`true` },
   'reach.reached': { from: 'dialled', where: () => sql`x.talked` },
   'reach.never': { from: 'dialled', where: () => sql`not x.talked` },
   topic: {
