@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessAction, AccessLogView } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, desc, eq, gt, lt } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 
@@ -16,19 +16,25 @@ export class AccessLog {
 
   async record(ctx: Context, action: AccessAction, callId: string) {
     const { workspaceId, memberId } = ctx;
-    const [recent] = await this.db
-      .select({ id: accessLog.id })
-      .from(accessLog)
-      .where(
-        and(
-          eq(accessLog.callId, callId),
-          eq(accessLog.memberId, memberId),
-          eq(accessLog.action, action),
-          gt(accessLog.createdAt, new Date(Date.now() - SAME_MS)),
-        ),
-      )
-      .limit(1);
-    if (!recent) await this.db.insert(accessLog).values({ workspaceId, memberId, action, callId });
+    await this.db.transaction(async (tx) => {
+      // A player opens several requests at the same moment.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`${callId} ${memberId} ${action}`}, 0))`,
+      );
+      const [recent] = await tx
+        .select({ id: accessLog.id })
+        .from(accessLog)
+        .where(
+          and(
+            eq(accessLog.callId, callId),
+            eq(accessLog.memberId, memberId),
+            eq(accessLog.action, action),
+            gt(accessLog.createdAt, new Date(Date.now() - SAME_MS)),
+          ),
+        )
+        .limit(1);
+      if (!recent) await tx.insert(accessLog).values({ workspaceId, memberId, action, callId });
+    });
   }
 
   async list(workspaceId: string, limit: number, before?: string): Promise<AccessLogView[]> {

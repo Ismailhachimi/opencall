@@ -339,8 +339,7 @@ export class CallsController {
     await this.accessLog.record(ctx, 'download' in req.query ? 'download' : 'play', id);
     res.setHeader('Cache-Control', 'private, no-store');
     if ('download' in req.query) res.attachment(`call-${id}.mp3`);
-    // sendFile answers range requests, which audio players need to seek.
-    res.sendFile(this.storage.path(row.file), { dotfiles: 'deny', cacheControl: false });
+    await this.storage.serve(row.file, req, res);
   }
 
   private async mustExist(ctx: Context, id: string) {

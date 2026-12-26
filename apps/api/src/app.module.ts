@@ -20,6 +20,7 @@ import { CallEngine } from './calls/engine.js';
 import { LiveKitController } from './calls/livekit.controller.js';
 import { Media } from './calls/media.js';
 import { Recorder } from './calls/recorder.js';
+import { RecordingMover } from './calls/recording-mover.js';
 import { RoomCalls } from './calls/room-calls.js';
 import { Timers } from './calls/timers.js';
 import { CallViews } from './calls/views.js';
@@ -30,10 +31,15 @@ import { ContactsController } from './contacts/contacts.controller.js';
 import { Pipeline } from './conversation/pipeline.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Gaps } from './knowledge/gaps.js';
+import { Imports } from './knowledge/imports.js';
+import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
+import { Pages } from './knowledge/pages.js';
 import { AccessLog } from './privacy/access-log.js';
 import { Eraser } from './privacy/eraser.js';
 import { Erasure } from './privacy/erasure.js';
+import { ErasureJournal } from './privacy/erasure-journal.js';
 import { Notices } from './privacy/notices.js';
 import { PrivacyController } from './privacy/privacy.controller.js';
 import { Retention } from './privacy/retention.js';
@@ -112,6 +118,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     AnalyticsController,
     IntegrationsController,
     PrivacyController,
+    KnowledgeController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -129,17 +136,22 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Timers,
     Media,
     Recorder,
+    RecordingMover,
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
     Ai,
     Knowledge,
+    Pages,
+    Gaps,
+    Imports,
     CallEngine,
     PrivacySettings,
     PhoneRules,
     AccessLog,
     Notices,
     Eraser,
+    ErasureJournal,
     Erasure,
     Retention,
     Housekeeping,

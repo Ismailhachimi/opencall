@@ -75,4 +75,31 @@ export class PhoneRules {
       .set({ e164: null })
       .where(and(eq(phoneRules.workspaceId, workspaceId), inArray(phoneRules.hash, hashes)));
   }
+
+  ofHashes(tx: Tx, workspaceId: string, hashes: string[]) {
+    return tx
+      .select()
+      .from(phoneRules)
+      .where(and(eq(phoneRules.workspaceId, workspaceId), inArray(phoneRules.hash, hashes)));
+  }
+
+  /** For a person erased before a backup was restored: only ever adds to what they asked. */
+  async restore(
+    tx: Tx,
+    workspaceId: string,
+    hash: string,
+    asked: { doNotCall: boolean; neverRecord: boolean },
+  ) {
+    const [now] = await this.ofHashes(tx, workspaceId, [hash]);
+    const values = {
+      e164: null,
+      doNotCall: asked.doNotCall || !!now?.doNotCall,
+      neverRecord: asked.neverRecord || !!now?.neverRecord,
+    };
+    if (!now && !values.doNotCall && !values.neverRecord) return;
+    await tx
+      .insert(phoneRules)
+      .values({ workspaceId, hash, ...values })
+      .onConflictDoUpdate({ target: [phoneRules.workspaceId, phoneRules.hash], set: values });
+  }
 }

@@ -21,7 +21,7 @@ One worker serves 25 callers without a single hole in the sound. For more, start
 
 ## Recording
 
-LiveKit Egress joins the room and writes an MP3 on the shared volume.
+LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, the API sends it there once it is finished: [0013](../decisions/0013-storage.md).
 
 - Recording starts 0.7 to 0.9 seconds after the answer, a resume or the end of a hold. The very first word may be missing.
 - A pause ends the file and resuming starts another. A call can have several.

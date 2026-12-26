@@ -13,3 +13,6 @@ minimumReleaseAgeExclude:
   - "@tanstack/query-core@5.108.10"
   - "@tanstack/react-query@5.108.10"
   - nodemailer@11.3.0
+# drizzle-kit still brings an abandoned loader that asks for an esbuild with a known flaw (GHSA-67mh-4wv8-2f99).
+overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12

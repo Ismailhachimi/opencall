@@ -37,7 +37,8 @@ Not drawn: `user`, `session`, `account`, `verification` (owned by better-auth), 
 
 | Data                                | Place            | If lost                                   |
 | ----------------------------------- | ---------------- | ----------------------------------------- |
-| Recordings and greetings            | `storage` volume | Gone. Back it up                          |
+| Greetings, recordings               | `storage` volume | Gone. [Back it up](../runbooks/backup.md) |
+| Recordings, if S3 is configured     | S3 or Garage     | Same                                      |
 | Timers, queues, presence            | Redis            | `reconcile` repairs open calls            |
 | Trunks and dispatch rule of LiveKit | Redis            | Rebuilt from Postgres when the API starts |
 

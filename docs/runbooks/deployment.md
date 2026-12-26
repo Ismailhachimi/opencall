@@ -48,15 +48,7 @@ Measured use of the whole stack when idle: about 1.6 GB of memory, 1 GB of it fo
 
 ## Backups
 
-Two things to keep, plus `.env`:
-
-```bash
-docker compose exec -T postgres pg_dump -U opencall -Fc opencall > opencall.dump
-```
-
-```bash
-docker run --rm -v opencall_storage:/s -v "$PWD":/out alpine tar czf /out/storage.tgz -C /s .
-```
+Do them from the first day: [backup.md](backup.md).
 
 ## Updating
 
@@ -64,4 +56,4 @@ Get the new code, then `make up`. Migrations run by themselves. Restarting the A
 
 ## Growing
 
-One server is the V1 target. The first things to scale are the media worker (`--scale media=2` beyond 25 callers waiting) and the disk: a recorded hour takes about 60 MB.
+One server is the V1 target. The first things to scale are the media worker (`--scale media=2` beyond 25 callers waiting) and the disk: a recorded hour takes about 60 MB. Recordings can go to another storage: [storage.md](storage.md).

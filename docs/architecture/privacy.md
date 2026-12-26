@@ -34,19 +34,21 @@ A prompt of kind `notice`, played after the welcome message. The ready-made text
 
 ## Deleting
 
-`Retention` runs at start and every hour. Files go first, then rows: a file that cannot be deleted keeps its row and is tried again. Calls kept for a dispute (`hold_until`, with a reason, five years at most) are skipped.
+`Retention` runs at start and every hour. Files go first, then rows. With S3 down, the row goes and `Storage` remembers to delete the file. Calls kept for a dispute (`hold_until`, with a reason, five years at most) are skipped. It also removes what an analysis wrote after its call was refused or erased.
+
+A question without an answer in the knowledge base goes with its last call, unless a colleague had noted it before that call. The quote always goes.
 
 **Erasing a person** starts from a phone number and covers every number of the same contact:
 
-| Deleted                                                                         | Kept                                                                |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Contact, recordings, voicemails, transcripts, summaries, advice, notes, reviews | The call without its number, for the statistics. Its tags           |
-| Messages about them still waiting for a webhook                                 | "Do not call", as a hash                                            |
-|                                                                                 | Calls kept for a dispute, erased by themselves when the date passes |
+| Deleted                                                                                 | Kept                                                                |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Contact, recordings, voicemails, transcripts, summaries, advice, notes, reviews, quotes | The call without its number, for the statistics. Its tags           |
+| Messages about them still waiting for a webhook                                         | "Do not call", as a hash                                            |
+|                                                                                         | Calls kept for a dispute, erased by themselves when the date passes |
 
 Connected tools receive `contact.erased` with the numbers.
 
-**After restoring a backup**, erase again the people erased since that backup: the list is lost with the rest. Backups must expire too.
+**After restoring a backup**, the people erased since are erased again when the API starts. The list is in `erasures.jsonl` on the storage volume, as keyed hashes. This works when only the database is restored. When the volume is restored too, its list is as old as the backup: put a more recent copy back first, see [backup.md](../runbooks/backup.md). What people refused or asked since the backup without being erased is lost.
 
 ## Card numbers
 
@@ -54,4 +56,4 @@ Connected tools receive `contact.erased` with the numbers.
 
 ## Who listened
 
-`access_log`: playing, downloading, reading a transcript, listening live, exporting. Several requests for the same call within ten minutes count once. A new route that shows a conversation must call `AccessLog.record` first.
+`access_log`: playing, downloading, reading a transcript, listening live, exporting. Several requests for the same call within ten minutes count once: players ask for a file in pieces. A new route that shows a conversation must call `AccessLog.record` first.

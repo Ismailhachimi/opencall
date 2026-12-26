@@ -6,7 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { type Db, schema } from '@opencall/db';
-import { and, asc, eq, gt, inArray, isNull, lt, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, inArray, isNull, like, lt, or, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { DB } from '../common/infra.module.js';
 import { Eraser } from './eraser.js';
@@ -43,7 +43,18 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
   ) {}
 
   onApplicationBootstrap() {
+    let replayed = false;
     const tick = async () => {
+      // Until it succeeds once: a person who was erased must not come back.
+      if (!replayed) {
+        replayed = await this.erasure.replay().then(
+          () => true,
+          (error) => {
+            this.log.error(error);
+            return false;
+          },
+        );
+      }
       await this.run().catch((error) => this.log.error(error));
       this.timer = setTimeout(tick, EVERY_MS);
     };
@@ -84,11 +95,17 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
       ),
     );
 
+    await this.leftovers(free);
+
     const old = daysAgo(days.insightDays, now);
     await this.rows(callInsights, callInsights.callId, free, lt(callInsights.createdAt, old));
     await this.rows(callReviews, callReviews.callId, free, lt(callReviews.createdAt, old));
     // Quotes of customers behind the questions of the knowledge base: same age as the summaries.
-    await this.rows(kbGapCalls, kbGapCalls.callId, free, lt(calls.startedAt, old));
+    const oldCalls = this.db
+      .select({ id: calls.id })
+      .from(calls)
+      .where(and(free, lt(calls.startedAt, old)));
+    await this.db.transaction((tx) => this.eraser.gaps(tx, inArray(kbGapCalls.callId, oldCalls)));
     const private_ = daysAgo(days.coachingDays, now);
     await this.rows(coachingNotes, coachingNotes.callId, free, lt(coachingNotes.createdAt, private_));
     await this.rows(callMetrics, callMetrics.callId, free, lt(callMetrics.createdAt, private_));
@@ -100,6 +117,20 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
         and(eq(accessLog.workspaceId, workspaceId), lt(accessLog.createdAt, daysAgo(ACCESS_LOG_DAYS, now))),
       );
     if (files || gone) this.log.log(`Workspace ${workspaceId}: ${files} file(s), ${gone} call(s) expired`);
+  }
+
+  /** Work on a conversation may end after it was refused or erased, and write its result then. */
+  private async leftovers(free: SQL | undefined) {
+    const made = [callInsights, coachingNotes, callMetrics, kbGapCalls].map((table) =>
+      exists(this.db.select().from(table).where(eq(table.callId, calls.id))),
+    );
+    const unwanted = or(eq(calls.capture, 'refused'), like(calls.room, 'erased-%'));
+    const rows = await this.db
+      .select({ id: calls.id })
+      .from(calls)
+      .where(and(free, unwanted, or(...made)));
+    const ids = rows.map((r) => r.id);
+    await this.db.transaction((tx) => this.eraser.derived(tx, ids));
   }
 
   private async recordings(where: SQL | undefined): Promise<number> {
@@ -125,9 +156,7 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
       .innerJoin(table, eq(callId, calls.id))
       .where(and(free, old));
     // The age is checked twice: a call may carry one old row and one recent.
-    await this.db
-      .delete(table)
-      .where(table === kbGapCalls ? inArray(callId, ids) : and(inArray(callId, ids), old));
+    await this.db.delete(table).where(and(inArray(callId, ids), old));
   }
 
   private async calls(where: SQL | undefined): Promise<number> {
@@ -144,7 +173,12 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
       await this.eraser.recordings(await this.eraser.recordingsOf(ids));
       const stuck = new Set((await this.eraser.recordingsOf(ids)).map((r) => r.callId));
       const gone = ids.filter((id) => !stuck.has(id));
-      if (gone.length) await this.db.delete(calls).where(inArray(calls.id, gone));
+      if (gone.length) {
+        await this.db.transaction(async (tx) => {
+          await this.eraser.gaps(tx, inArray(kbGapCalls.callId, gone));
+          await tx.delete(calls).where(inArray(calls.id, gone));
+        });
+      }
       count += gone.length;
       after = ids.at(-1)!;
     }

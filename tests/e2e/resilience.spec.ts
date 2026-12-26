@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, heardByAgent, heardByPhone, loudness, ok, onDisk, sql, test, toneShare } from './helpers';
+import { expect, heardByAgent, heardByPhone, loudness, ok, sql, test, toneShare } from './helpers';
+import { inStorage, voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -65,9 +66,30 @@ test('what is past its age is deleted, except a call kept for a dispute', async 
     `update recordings set created_at = now() - interval '31 days' where call_id in ('${old.id}', '${kept.id}')`,
   );
   docker('restart', '-t', '5', 'opencall-e2e-api-1');
-  await expect.poll(() => onDisk(old.file), { timeout: 30_000 }).toBe(false);
-  expect([onDisk(kept.file), onDisk(recent.file)]).toEqual([true, true]);
+  await expect.poll(() => inStorage(old.file), { timeout: 30_000 }).toBe(false);
+  expect([inStorage(kept.file), inStorage(recent.file)]).toEqual([true, true]);
   await expect.poll(async () => (await world.owner.api.get('/api/health')).status()).toBe(200);
   expect(await read(old.id)).toMatchObject({ recordings: [], hasRecording: false, outcome: 'answered' });
   expect((await read(kept.id)).recordings).toHaveLength(1);
+});
+
+test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await world.addNumber();
+  docker('stop', '-t', '5', 'opencall-e2e-garage-1');
+  try {
+    const message = await voicemail(world);
+    // Long enough for the API to have tried.
+    await wait(12_000);
+    expect(message.onDisk()).toBe(true);
+    expect((await message.play('bytes=0-99')).status()).toBe(206);
+    docker('start', 'opencall-e2e-garage-1');
+    await expect.poll(message.onDisk, { timeout: 40_000 }).toBe(false);
+    expect(message.inGarage()).toBe(true);
+    expect((await message.play('bytes=0-99')).status()).toBe(206);
+  } finally {
+    docker('start', 'opencall-e2e-garage-1');
+  }
 });
