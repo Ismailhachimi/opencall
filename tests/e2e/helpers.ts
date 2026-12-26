@@ -144,9 +144,15 @@ export class World {
     this.borrowed.push(`numbers/${id}`, `connections/${connection.id}`);
     return { connectionId: connection.id as string, numberId: id as string };
   }
-  /** Some are already gone: their test removed them. */
   async giveBack() {
-    for (const path of this.borrowed) await this.owner.api.delete(`/api/${path}`);
+    if (!this.borrowed.length) return;
+    // A number stays as long as somebody talks on it.
+    for (const { id } of await this.active()) await this.owner.api.post(`/api/calls/${id}/hangup`);
+    await expect.poll(async () => (await this.active()).length).toBe(0);
+    for (const path of this.borrowed) {
+      const status = (await this.owner.api.delete(`/api/${path}`)).status();
+      expect([200, 404], `${path}: 404 when the test has removed it itself`).toContain(status);
+    }
   }
   registration = async (connectionId: string) =>
     ((await ok(this.owner.api.get('/api/connections'))) as ConnectionView[]).find(
