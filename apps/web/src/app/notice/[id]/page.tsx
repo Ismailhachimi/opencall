@@ -64,11 +64,40 @@ export default function PublicNotice() {
             'It may estimate whether you are satisfied, from your words only, never from your voice.',
             'Il peut estimer si vous êtes satisfait, à partir de vos mots seulement, jamais de votre voix.',
           ),
+        n.helpers.length > 0 &&
+          t(
+            `This software belongs to: ${n.helpers.join(', ')}.`,
+            `Ce logiciel appartient à : ${n.helpers.join(', ')}.`,
+          ),
         t(
           'The person who spoke to you and their managers can hear and read this.',
           'La personne qui vous a parlé et ses responsables peuvent l’écouter et le lire.',
         ),
       ],
+    ],
+    [
+      t('When nobody can answer', 'Quand personne ne peut répondre'),
+      n.assistant
+        ? [
+            t(
+              'An automatic assistant may talk with you. It says so first. What you say is written down, the sound is not kept.',
+              'Un assistant automatique peut vous parler. Il le dit d’abord. Vos paroles sont écrites, le son n’est pas gardé.',
+            ),
+            t(
+              'Press the star key to leave an ordinary voicemail instead.',
+              'Tapez étoile pour laisser plutôt un message vocal ordinaire.',
+            ),
+            n.assistant.helpers.length > 0 &&
+              t(
+                `It uses the services of: ${n.assistant.helpers.join(', ')}.`,
+                `Il utilise les services de : ${n.assistant.helpers.join(', ')}.`,
+              ),
+            t(
+              `The text of the conversation: ${n.voicemailDays} days.`,
+              `Le texte de la conversation : ${n.voicemailDays} jours.`,
+            ),
+          ]
+        : [],
     ],
     [
       t('How long it is kept', 'Combien de temps on garde'),
@@ -107,7 +136,12 @@ export default function PublicNotice() {
         ),
       ],
     ],
-  ].map(([title, lines]) => [title as string, (lines as (string | false)[]).filter((l) => l !== false)]);
+  ]
+    .map(([title, lines]): [string, string[]] => [
+      title as string,
+      (lines as (string | false)[]).filter((l) => l !== false),
+    ])
+    .filter(([, lines]) => lines.length > 0);
   return (
     <AuthPage
       title={t(`Your calls with ${n.company}`, `Vos appels avec ${n.company}`)}

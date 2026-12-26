@@ -136,6 +136,9 @@ test('an owner hears it before callers do, then finds a request on every screen'
   await openAtNight(world);
   await world.configure({ assistant: 'off' });
   const page = await world.sit(world.owner, `/settings/numbers?number=${world.number.id}`);
+  const workspace = sql(`select workspace_id from numbers where id = '${world.number.id}'`);
+  const told = async () => (await ok(world.owner.api.get(`/api/notices/${workspace}`))).assistant;
+  expect(await told()).toBeNull();
   await page.getByRole('radio', { name: 'Talk with the caller' }).check();
   await expect(page.getByText('It answers from 1 page. 1 is internal and never used.')).toBeVisible();
   await page.getByRole('button', { name: 'Call it now' }).click();
@@ -148,6 +151,9 @@ test('an owner hears it before callers do, then finds a request on every screen'
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(async () => (await ok(world.owner.api.get('/api/numbers')))[0].assistant).toBe('closed');
+  expect(await told(), 'the public page names who gets the words').toEqual({
+    helpers: ['Claude (Anthropic)'],
+  });
 
   callerSays(world, [REQUEST, YES]);
   await world.ring('converse');

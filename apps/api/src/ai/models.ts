@@ -39,7 +39,6 @@ const { aiKeys, aiSettings, numbers, prompts } = schema;
 const MICROS = 1_000_000;
 
 const HELLO = {
-  purpose: 'draft' as const,
   system: [{ text: 'You check that a connection works.' }],
   user: 'Answer with ok set to true.',
   schema: z.object({ ok: z.boolean() }),
@@ -288,7 +287,7 @@ export class Models {
     return { service, model, price: typed };
   }
 
-  /** Really asks for one small thing. Costs less than a cent. */
+  /** Really asks for one small thing. Costs a few cents at most. */
   async test(workspaceId: string, task: ModelTask): Promise<ModelTestView> {
     const route = await this.router.route(workspaceId, task);
     if (!route) return { ok: false, reason: 'no_provider' };
@@ -302,7 +301,14 @@ export class Models {
   private async tried(workspaceId: string, task: ModelTask): Promise<ModelTestView> {
     const { language } = await this.settings.preferences(workspaceId);
     if (task === 'summary' || task === 'advice') {
-      const result = await this.ai.ask({ ...HELLO, workspaceId, task });
+      const result = await this.ai.ask({
+        ...HELLO,
+        workspaceId,
+        task,
+        // Counted with the work that it tries. Somebody waits for the answer.
+        purpose: task === 'advice' ? 'coaching' : 'draft',
+        interactive: true,
+      });
       return result.ok ? { ok: true, reason: null } : { ok: false, reason: result.skipped };
     }
     if (task === 'voice') {

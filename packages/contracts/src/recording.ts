@@ -121,6 +121,10 @@ export interface PublicNoticeView {
   transcription: boolean;
   summaries: boolean;
   sentiment: boolean;
+  /** The companies whose software gets the sound or the words. Empty: everything stays on this server. */
+  helpers: string[];
+  /** An assistant talks with callers on one number at least. `helpers`: the same, for those conversations. */
+  assistant: { helpers: string[] } | null;
   recordingDays: number;
   insightDays: number;
   voicemailDays: number;

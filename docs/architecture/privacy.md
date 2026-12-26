@@ -54,7 +54,7 @@ Tools subscribed to `contact.erased` receive it with the numbers. A webhook neve
 
 ## The assistant
 
-What a caller says to the [assistant](assistant.md) is written down, not recorded. They are told so before it speaks, and the star key gives them the voicemail. The text lives as long as a voicemail. Somebody on the list "never record" does not talk with it.
+What a caller says to the [assistant](assistant.md) is written down, not recorded. They are told so before it speaks, and the star key gives them the voicemail. The text lives as long as a voicemail. Somebody on the list "never record" does not talk with it. The public page for customers says all this, and names the companies that hear, think or speak for it.
 
 ## Card numbers
 

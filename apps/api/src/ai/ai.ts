@@ -23,6 +23,8 @@ export interface AiRequest<T> {
   untrusted?: string;
   /** How long the model may think. */
   effort?: 'low' | 'medium' | 'high';
+  /** Somebody is waiting, maybe with a customer on the phone. Known from the purpose, unless it is a test. */
+  interactive?: boolean;
   /** Says whether an answer is good enough. If not, it is asked once more, and the second one is final. */
   accept?: (value: T) => boolean;
 }
@@ -81,7 +83,8 @@ export class Ai {
           costMicros: cost(price, { ...worst, output: maxTokens }),
         });
         if (!reservation) return spare ? { ok: true, ...spare } : skip('limit');
-        const interactive = request.purpose === 'answer' || request.purpose === 'draft';
+        const interactive =
+          request.interactive ?? (request.purpose === 'answer' || request.purpose === 'draft');
         const reply = await ask({
           model,
           system: request.system,
@@ -89,7 +92,6 @@ export class Ai {
           user: request.user,
           schema: request.schema,
           maxTokens,
-          // Somebody is waiting, maybe with a customer on the phone.
           effort: request.effort ?? (interactive ? 'low' : 'medium'),
           // A model without a graphics card can take ten minutes for one call.
           timeoutMs: route.service === 'ollama' ? 15 * 60_000 : interactive ? 60_000 : 5 * 60_000,

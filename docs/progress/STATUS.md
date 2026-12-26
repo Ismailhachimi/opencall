@@ -6,7 +6,7 @@ Updated 2026-12-27. **The second version works on one machine, against a simulat
 
 | Check                                                          | Result                                                                               |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Unit tests (`make check`), database tests included             | 629 pass                                                                             |
+| Unit tests (`make check`), database tests included             | 630 pass                                                                             |
 | End-to-end scenarios (`make e2e`), real SIP calls              | 178 pass in one run, on 2026-12-27, in 8 minutes                                     |
 | Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                             |
 | Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it             |
@@ -24,7 +24,7 @@ Updated 2026-12-27. **The second version works on one machine, against a simulat
 
 - **The assistant with a real model, a real voice service or a real phone line.** What it understands and how well it answers are unknown. The live requests to ElevenLabs, Mistral and OpenAI only met imitations written from their documentation, in unit tests and not in a call. Try it first with **Call it now** ([steps](../runbooks/assistant.md)). To look at first: the delay, and callers with an accent or in a noisy place.
 - A real Twilio account, a real SIP trunk, a real flat-rate line (OVH). The registration gateway only met Asterisk.
-- **Real keys of Claude, OpenAI, Mistral and ElevenLabs**: texts, transcription, voices, and the free check of a key. The answers in the tests are imitations, written from their documentation. To look at first: whether Mistral takes FLAC sound, and how OpenAI and ElevenLabs name a missing right.
+- **Real keys of Claude, OpenAI, Mistral and ElevenLabs**: texts, transcription, voices. Only this was seen for real: each of the four refuses a wrong key, and we say so. The answers in the tests are imitations, written from their documentation. To look at first: whether Mistral takes FLAC sound, and how OpenAI and ElevenLabs name a missing right.
 - **The quality of a real language model.** Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
 - Transcription of real telephone calls, with noise and accents. Its speed on a small server.
 - A real Dokploy, a public server, a real mail server.

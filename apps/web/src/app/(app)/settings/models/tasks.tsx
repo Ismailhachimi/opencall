@@ -37,8 +37,8 @@ export function Tasks({ models }: { models: ModelsView }) {
       </ul>
       <p className="mt-2 max-w-prose text-sm text-soft">
         {t(
-          'Costs are our estimate, for calls of about five minutes. A test costs less than one cent.',
-          'Les coûts sont notre estimation, pour des appels de cinq minutes environ. Un essai coûte moins d’un centime.',
+          'Costs are our estimate, for calls of about five minutes. A test costs a few cents at most.',
+          'Les coûts sont notre estimation, pour des appels de cinq minutes environ. Un essai coûte quelques centimes au plus.',
         )}
       </p>
     </section>
@@ -68,16 +68,7 @@ function Row({ task, models }: { task: ModelTask; models: ModelsView }) {
           <h3 className="font-semibold">{name}</h3>
           <p className="text-sm text-soft">{about}</p>
           <div className="mt-1">
-            {now ? (
-              <p>
-                {say(now)}
-                {!chosen && now.service !== 'local' && (
-                  <span className="text-soft">{t(', recommended', ', recommandé')}</span>
-                )}
-              </p>
-            ) : (
-              <Nobody task={task} chosen={chosen} />
-            )}
+            {now ? <p>{say(now)}</p> : <Nobody task={task} chosen={chosen} />}
             {now?.problem && (
               <p role="status" className="font-semibold text-stop">
                 {problem(now.problem)}
