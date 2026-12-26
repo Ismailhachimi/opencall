@@ -22,6 +22,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Know what is computed after a call, and who reads it | [architecture/analysis.md](architecture/analysis.md)       |
 | Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
 | Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
+| Know what a figure counts                            | [architecture/reports.md](architecture/reports.md)         |
 
 ## Where new documentation goes
 
