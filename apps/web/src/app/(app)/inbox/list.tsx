@@ -41,7 +41,11 @@ export function CallList({
   const [search, setSearch] = useState('');
   const deferred = useDeferredValue(search.trim());
   const query = new URLSearchParams({ view, mine: String(mine), limit: String(limit) });
-  if (deferred) query.set('search', deferred);
+  // What was said counts too, where there are transcripts.
+  if (deferred) {
+    query.set('search', deferred);
+    query.set('spoken', 'true');
+  }
   const { data: calls, isPending, isError, refetch } = useCalls(query.toString());
   const { data: callbacks, isPending: waitingForPeople } = useCallbacks();
   // During a call the bar has no field: the same key looks in the list.
@@ -181,7 +185,7 @@ export function CallList({
               ref={(field) => field?.focus()}
               value={search}
               onChange={setSearch}
-              label={t('Name or number', 'Nom ou numéro')}
+              label={t('Name, number or words said', 'Nom, numéro ou mots prononcés')}
               onKeyDown={(e) => e.key === 'Escape' && !search && setSearching(false)}
             />
             {whose('w-40! sm:hidden')}

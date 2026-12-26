@@ -50,13 +50,13 @@ All in `apps/web/src/app/globals.css`, light and dark. Tailwind's own colours, s
 
 ## Where things are
 
-| What                                                     | Where                                  |
-| -------------------------------------------------------- | -------------------------------------- |
-| Buttons, fields, tabs, dialogs, panels, tables, tooltips | `apps/web/src/ui/kit.tsx`              |
-| Charts and the voice trace                               | `apps/web/src/ui/charts/`              |
-| The bar and everything around it                         | `apps/web/src/phone/`, from `bar.tsx`  |
-| Menu, account, layout                                    | `apps/web/src/app/(app)/`              |
-| Durations, waits, days, percentages                      | `apps/web/src/lib/format.ts`           |
+| What                                                     | Where                                 |
+| -------------------------------------------------------- | ------------------------------------- |
+| Buttons, fields, tabs, dialogs, panels, tables, tooltips | `apps/web/src/ui/kit.tsx`             |
+| Charts and the voice trace                               | `apps/web/src/ui/charts/`             |
+| The bar and everything around it                         | `apps/web/src/phone/`, from `bar.tsx` |
+| Menu, account, layout                                    | `apps/web/src/app/(app)/`             |
+| Durations, waits, days, percentages                      | `apps/web/src/lib/format.ts`          |
 
 **Widths.** From 1280 px, list and sheet side by side. From 1024, one or the other. Below, one column, the menu at the bottom, targets of 44 px, and ringing fills the screen. Use CSS; `lib/media.ts` is for when the structure changes, so that nothing exists twice in the page.
 

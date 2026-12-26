@@ -212,3 +212,58 @@ test('on a small screen, ringing fills it and hang up is never where answer was'
   }
   await page.getByRole('button', { name: 'Hang up' }).click();
 });
+
+test('a missed call waits in the list until somebody takes it and is done', async ({ world }) => {
+  await world.addNumber({ businessHours: {}, voicemailEnabled: false });
+  const page = await world.sit(world.owner);
+  for (const _ of [1, 2]) {
+    await world.ring();
+    await expect.poll(async () => (await world.active()).length, { timeout: 20_000 }).toBe(1);
+    await expect.poll(async () => (await world.active()).length, { timeout: 20_000 }).toBe(0);
+  }
+  const row = page.getByTestId('callback-row');
+  // One line for the person, not one per call, and it comes by itself.
+  await expect(row).toContainText('2 calls missed');
+  await expect(page.getByTestId('call-row')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Take it/ }).click();
+  await expect(row).toContainText('you');
+  await row.click();
+  await page.keyboard.press('e');
+  await expect(row).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
+});
+
+test('during a call: the page of the number, its points, and notes with the second', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  await ok(
+    world.owner.api.post('/api/knowledge', {
+      data: {
+        path: 'sales/quote.md',
+        title: 'Quote',
+        say: 'How many seats, and for when?',
+        body: '- [ ] Seats\n- [ ] Budget\n\nWood can be repaired after a scratch.',
+      },
+    }),
+  );
+  await world.configure({ guidePath: 'sales/quote.md' });
+  await world.ring();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  await expect(page.getByText('How many seats, and for when?')).toBeVisible();
+  await page.getByLabel('Budget').check();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('s');
+  await page.keyboard.type('scratch');
+  await expect(page.getByRole('article').getByText('Wood can be repaired')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.getByLabel('New note').fill('Eighteen seats');
+  await page.getByLabel('New note').press('Enter');
+  await expect(page.getByRole('article').getByText('Eighteen seats')).toBeVisible();
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  const call = await world.lastCall((c) => !!c.endedAt);
+  expect(call.notes[0]!.atMs).toBeGreaterThan(1000);
+  // Our note is the reason: nothing is left to ask.
+  await expect(page.getByTestId('call-row')).toContainText('Eighteen seats');
+  await expect(page.getByLabel('Why this call?')).toBeHidden();
+});
