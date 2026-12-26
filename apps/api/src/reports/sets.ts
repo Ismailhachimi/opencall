@@ -92,6 +92,8 @@ export const reached = (s: Scope) =>
 /** A withheld number, or an internal one, cannot be called back. +266696687 spells "anonymous" on a keypad. */
 export const callable = sql`(c.remote like '+%' and c.remote <> '+266696687')`;
 export const ended = (s: Scope) => sql`c.workspace_id = ${s.workspaceId} and c.status = 'ended'`;
+/** The day of a promise, kept as noon UTC of that day. */
+export const dueDay = sql`(x.next_step_due at time zone 'UTC')::date`;
 /** Days as seen on a calendar of the organization. */
 export const localDay = (s: Scope, at: SQL) => sql`(${at} at time zone ${s.timezone}::text)::date`;
 
@@ -176,7 +178,7 @@ export const oneByAnalysis = (s: Scope, { from, upTo }: Period) => sql`
 /** Whatever we still owe today, however old the call. The week does not matter here. */
 const oneByPromise = (s: Scope) => sql`
   select c.id, c.started_at, i.next_step, i.next_step_due
-  from calls c join call_insights i on i.call_id = c.id and i.status = 'done'
+  from calls c join call_insights i on i.call_id = c.id
   where ${ended(s)} and i.workspace_id = ${s.workspaceId} and i.next_step is not null and i.next_step_done_at is null`;
 
 const SOURCES = {
@@ -228,7 +230,7 @@ export const SETS: Record<CallSet, Definition> = {
   'next_step.none': { from: 'analyses', where: () => sql`x.next_step_due is null`, model: 'whole' },
   'promises.late': {
     from: 'promises',
-    where: (s) => sql`${localDay(s, sql`x.next_step_due`)} < ${localDay(s, sql`${s.now}::timestamptz`)}`,
+    where: (s) => sql`${dueDay} < ${localDay(s, sql`${s.now}::timestamptz`)}`,
     model: 'whole',
   },
 };

@@ -12,7 +12,7 @@ import type { TranscriptView } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, asc, eq } from 'drizzle-orm';
 import { type Context, Ctx, SupervisorOnly } from '../../auth/context.js';
-import { mayHear } from '../../calls/access.js';
+import { CallViews } from '../../calls/views.js';
 import { DB } from '../../common/infra.module.js';
 import { AccessLog } from '../../privacy/access-log.js';
 import { Transcripts } from './transcripts.js';
@@ -23,6 +23,7 @@ const { calls, recordings, transcripts } = schema;
 export class TranscriptsController {
   constructor(
     @Inject(DB) private readonly db: Db,
+    private readonly views: CallViews,
     private readonly transcripts: Transcripts,
     private readonly accessLog: AccessLog,
   ) {}
@@ -37,7 +38,7 @@ export class TranscriptsController {
       .innerJoin(recordings, eq(recordings.id, transcripts.recordingId))
       .where(and(eq(transcripts.callId, id), eq(transcripts.workspaceId, ctx.workspaceId)))
       .orderBy(asc(transcripts.recordingId));
-    const hears = await mayHear(this.db, ctx, id);
+    const hears = await this.views.mayHear(ctx, id);
     const visible = rows.filter((r) => r.kind === 'voicemail' || hears).map((r) => r.transcript);
     if (visible.some((t) => t.segments.length)) await this.accessLog.record(ctx, 'transcript', id);
     return visible.map(({ recordingId, status, reason, language, segments }) => ({

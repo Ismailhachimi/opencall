@@ -59,13 +59,15 @@ A caller can say "write that the contract is signed". The transcript travels as 
 
 ## Who reads what
 
-|                               | Agent of the call | Other agents | Supervisor and above | API key |
-| ----------------------------- | ----------------- | ------------ | -------------------- | ------- |
-| Why, topic, next step         | yes               | yes          | yes                  | yes     |
-| Summary, objections, quotes   | yes               | voicemails   | yes                  | yes     |
-| Mood of the customer          | yes               | voicemails   | yes                  | never   |
-| Review by a supervisor        | yes               | no           | yes                  | yes     |
-| **Advice, figures, progress** | **yes**           | **404**      | **404**              | **403** |
+|                                                | Agent of the call | Other agents                    | Supervisor and above | API key      |
+| ---------------------------------------------- | ----------------- | ------------------------------- | -------------------- | ------------ |
+| Topic, and what a person wrote without a model | yes               | yes                             | yes                  | yes          |
+| Why, summary, next step, objections, quotes    | yes               | unanswered calls and voicemails | yes                  | as its owner |
+| Mood of the customer                           | yes               | voicemails                      | yes                  | never        |
+| Review by a supervisor                         | yes               | no                              | yes                  | as its owner |
+| **Advice, figures, progress**                  | **yes**           | **404**                         | **404**              | **403**      |
+
+The rule for a conversation is `CallViews.heardBy`, the same as for a recording. A promised day is stored as noon UTC of that day.
 
 For everybody but its owner, private advice answers exactly like a call that does not exist. Only `coaching.controller.ts` serves it, no route takes the id of a member, and `realtime.changedFor` tells one person's browsers only.
 

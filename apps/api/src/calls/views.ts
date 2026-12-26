@@ -33,7 +33,6 @@ const {
   callInsights,
   callReviews,
   topics,
-  workspaces,
 } = schema;
 const agent = aliasedTable(members, 'agent');
 const agentUser = aliasedTable(user, 'agent_user');
@@ -142,7 +141,10 @@ export class CallViews {
     }));
   }
 
-  /** Why these people called: our latest note, else the words of the voicemail, else the line of the summary. */
+  /**
+   * Why these people called: our latest note, else the words of the voicemail, else the line of the summary. That
+   * line is for the whole team when a person wrote it and no model did, like a note.
+   */
   async reasons(callIds: string[], viewer?: Viewer): Promise<Map<string, Reason>> {
     if (!callIds.length) return new Map();
     const mayRead = !viewer
@@ -156,7 +158,7 @@ export class CallViews {
         (select left(t.body, 300) from transcripts t join recordings r on r.id = t.recording_id
           where t.call_id = c.id and r.kind = 'voicemail' and t.status = 'done' order by r.id desc limit 1) as voicemail,
         (select left(i.content->>'why', 300) from call_insights i
-          where i.call_id = c.id and i.status = 'done' and ${mayRead}) as summary
+          where i.call_id = c.id and (i.status <> 'done' or ${mayRead})) as summary
       from calls c where c.id = any(${sql.param(callIds)}::uuid[])`);
     const found = new Map<string, Reason>();
     for (const row of rows) {
@@ -171,6 +173,14 @@ export class CallViews {
     return sql`(c.answered_at is null or c.agent_id = ${memberId}::uuid or exists (
       select 1 from call_transfers t where t.call_id = c.id and (t.from_id = ${memberId}::uuid
         or t.to_id = ${memberId}::uuid and t.status in ('accepted', 'completed'))))`;
+  }
+
+  /** Whether this person may listen to the conversation, and read what was said. */
+  async mayHear(viewer: Viewer & { workspaceId: string }, callId: string): Promise<boolean> {
+    const { rows } = await this.db.execute(sql`
+      select 1 from calls c where c.id = ${callId}::uuid and c.workspace_id = ${viewer.workspaceId}::uuid
+        and ${atLeast(viewer.role, 'supervisor') ? sql`true` : this.heardBy(viewer.memberId)}`);
+    return rows.length > 0;
   }
 
   async detail(workspaceId: string, id: string, viewer?: Viewer): Promise<CallDetailView | null> {
@@ -256,26 +266,27 @@ export class CallViews {
       .select({
         insight: callInsights,
         topic: { id: topics.id, name: topics.name },
-        due: sql<
-          string | null
-        >`to_char(${callInsights.nextStepDue} at time zone ${workspaces.timezone}, 'YYYY-MM-DD')`,
         correctedBy: user.name,
       })
       .from(callInsights)
-      .innerJoin(workspaces, eq(workspaces.id, callInsights.workspaceId))
       .leftJoin(topics, eq(topics.id, callInsights.topicId))
       .leftJoin(members, eq(members.id, callInsights.correctedBy))
       .leftJoin(user, eq(user.id, members.userId))
       .where(and(eq(callInsights.callId, callId), eq(callInsights.workspaceId, workspaceId)));
     if (!row) return null;
-    const { status, reason, content, nextStep, nextStepDoneAt, model } = row.insight;
+    const { status, reason, content, nextStep, nextStepDue, nextStepDoneAt, model } = row.insight;
     return {
       status,
       reason,
       content,
       topic: row.topic,
       nextStep: nextStep
-        ? { text: nextStep, due: row.due, doneAt: nextStepDoneAt?.toISOString() ?? null }
+        ? {
+            text: nextStep,
+            // A day, kept as noon UTC of that day.
+            due: nextStepDue?.toISOString().slice(0, 10) ?? null,
+            doneAt: nextStepDoneAt?.toISOString() ?? null,
+          }
         : null,
       correctedBy: row.correctedBy,
       generatedBy: model,

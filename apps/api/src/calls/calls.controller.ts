@@ -40,7 +40,6 @@ import { forReader, withoutWords } from '../conversation/insights/reader.js';
 import { AccessLog } from '../privacy/access-log.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
-import { mayHear } from './access.js';
 import { CallEngine } from './engine.js';
 import { CallViews } from './views.js';
 
@@ -144,10 +143,10 @@ export class CallsController {
       // A review is between the person who wrote it, the one it is about, and supervisors.
       reviews: call.reviews.filter((r) => atLeast(ctx.role, 'supervisor') || r.member?.id === ctx.memberId),
     };
-    if (await mayHear(this.db, ctx, id)) return mine;
+    if (await this.views.mayHear(ctx, id)) return mine;
     return {
       ...mine,
-      insight: call.outcome === 'voicemail' ? mine.insight : withoutWords(mine.insight),
+      insight: withoutWords(mine.insight),
       recordings: call.recordings.filter((r) => r.kind === 'voicemail'),
     };
   }
@@ -333,7 +332,7 @@ export class CallsController {
       .from(recordings)
       .where(and(eq(recordings.id, recordingId), eq(recordings.callId, id), eq(recordings.status, 'ready')));
     if (!row || (row.kind === 'call' && capture === 'refused')) throw new NotFoundException();
-    if (row.kind === 'call' && !(await mayHear(this.db, ctx, id))) {
+    if (row.kind === 'call' && !(await this.views.mayHear(ctx, id))) {
       throw new ForbiddenException('Only the people on this call and supervisors can listen to it');
     }
     await this.accessLog.record(ctx, 'download' in req.query ? 'download' : 'play', id);

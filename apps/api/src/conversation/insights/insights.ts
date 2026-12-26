@@ -7,12 +7,12 @@ import {
 } from '@nestjs/common';
 import type { correctInsightInput, InsightContent, TopicView } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { Ai } from '../../ai/ai.js';
 import { AiSettings } from '../../ai/settings.js';
 import type { Context } from '../../auth/context.js';
-import { mayHear } from '../../calls/access.js';
+import { CallViews } from '../../calls/views.js';
 import { DB } from '../../common/infra.module.js';
 import { Knowledge } from '../../knowledge/knowledge.js';
 import { Realtime } from '../../realtime/realtime.js';
@@ -30,7 +30,7 @@ import {
   toContent,
 } from './analysis.js';
 
-const { callInsights, calls, topics, workspaces } = schema;
+const { callInsights, calls, topics } = schema;
 type Correction = z.infer<typeof correctInsightInput>;
 type Result = {
   content: InsightContent;
@@ -46,9 +46,8 @@ const LOCAL_MAX_MINUTES = 15;
 /** After three days of trying, nobody waits for this summary any more. */
 const GIVE_UP_MS = 3 * 86_400_000;
 
-/** The last second of a day, where the organization is: late means that this moment is past. */
-const endOfDay = (day: string, workspaceId: string) =>
-  sql`((${day}::date + 1)::timestamp - interval '1 second') at time zone (select ${workspaces.timezone} from ${workspaces} where ${workspaces.id} = ${workspaceId})`;
+/** A day has no hour. Kept as noon UTC, so that no timezone moves it to the day before or after. */
+const noon = (day: string) => new Date(`${day}T12:00:00Z`);
 
 /** What a call was about: written by a model from the transcript, corrected by people. */
 @Injectable()
@@ -60,6 +59,7 @@ export class Insights implements OnApplicationBootstrap {
     private readonly knowledge: Knowledge,
     private readonly pipeline: Pipeline,
     private readonly spoken: SpokenCalls,
+    private readonly views: CallViews,
     private readonly realtime: Realtime,
   ) {}
 
@@ -188,7 +188,7 @@ export class Insights implements OnApplicationBootstrap {
           sentiment: content.sentiment.evidence ? content.sentiment.value : null,
           ...(!byHand?.nextStep && {
             nextStep: step?.text ?? null,
-            nextStepDue: step?.due ? endOfDay(step.due, workspaceId) : null,
+            nextStepDue: step?.due ? noon(step.due) : null,
           }),
           model,
           promptVersion: PROMPT_VERSION,
@@ -225,7 +225,7 @@ export class Insights implements OnApplicationBootstrap {
   async correct(ctx: Context, callId: string, input: Correction) {
     const { workspaceId, memberId } = ctx;
     const [call] = await this.db
-      .select({ id: calls.id, outcome: calls.outcome })
+      .select({ id: calls.id })
       .from(calls)
       .where(and(eq(calls.id, callId), eq(calls.workspaceId, workspaceId)));
     if (!call) throw new NotFoundException();
@@ -233,11 +233,11 @@ export class Insights implements OnApplicationBootstrap {
       throw new NotFoundException('Unknown topic');
     }
     if (Object.values(input).every((v) => v === undefined)) return;
-    const hears = call.outcome === 'voicemail' || (await mayHear(this.db, ctx, callId));
+    const hears = await this.views.mayHear(ctx, callId);
     await this.db.transaction(async (tx) => {
       const row = await this.locked(tx, workspaceId, callId);
-      if (input.summary !== undefined && row.model && !hears) {
-        throw new ForbiddenException('Only the people on this call and supervisors can change its summary');
+      if (row.status === 'done' && !hears) {
+        throw new ForbiddenException('Only the people on this call and supervisors can correct this');
       }
       const { nextStepDone, nextStepDue, nextStep, topicId, why, summary } = input;
       const words = why !== undefined || summary !== undefined;
@@ -257,7 +257,7 @@ export class Insights implements OnApplicationBootstrap {
           ...(nextStep !== undefined && { nextStep: nextStep || null }),
           ...(nextStep !== undefined && !nextStep && { nextStepDue: null, nextStepDoneAt: null }),
           ...(nextStepDue !== undefined && {
-            nextStepDue: nextStepDue && nextStep !== '' ? endOfDay(nextStepDue, workspaceId) : null,
+            nextStepDue: nextStepDue && nextStep !== '' ? noon(nextStepDue) : null,
           }),
           ...(nextStepDone !== undefined && { nextStepDoneAt: nextStepDone ? new Date() : null }),
           ...(corrected && { correctedBy: memberId, correctedAt: new Date() }),
