@@ -126,6 +126,7 @@ function Numbers() {
         title={t('Connect a carrier', 'Connecter un opérateur')}
       >
         <ConnectCarrier
+          connected={connections}
           onDone={(id) => {
             void refresh();
             setConnected(id);
