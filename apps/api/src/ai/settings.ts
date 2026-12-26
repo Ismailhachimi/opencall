@@ -20,6 +20,8 @@ export interface AiSetup {
   provider: AiProvider;
   key: string | null;
   baseUrl: string | null;
+  /** Somebody of the organization typed this address: it must be public, checked again at each connection. */
+  publicOnly: boolean;
   /** Null: this provider is not good enough for the private advice. */
   models: { insight: string; coaching: string | null };
   prices: Prices | null;
@@ -73,6 +75,7 @@ export class AiSettings implements OnApplicationBootstrap {
         provider: row.provider,
         key,
         baseUrl: row.baseUrl,
+        publicOnly: !!row.baseUrl && !this.config.WEBHOOKS_ALLOW_PRIVATE,
         models: models(row.provider, row.insightModel, row.coachingModel),
         prices: fromMicros(row.prices),
         limitMicros: row.monthlyLimitMicros,
@@ -86,6 +89,7 @@ export class AiSettings implements OnApplicationBootstrap {
       provider: c.AI_PROVIDER,
       key: c.AI_API_KEY ?? null,
       baseUrl: c.AI_BASE_URL ?? null,
+      publicOnly: false,
       models: models(c.AI_PROVIDER, c.AI_INSIGHT_MODEL, c.AI_COACHING_MODEL),
       prices: c.AI_PRICES,
       limitMicros: Math.round(c.AI_MONTHLY_LIMIT_USD * MICROS),
@@ -101,6 +105,7 @@ export class AiSettings implements OnApplicationBootstrap {
     ]);
     // What the server chose is shown, except where it is.
     const own = setup?.source === 'workspace';
+    const serverLimitReached = setup?.source === 'server' && (await this.budget.serverLimitReached());
     return {
       source: setup?.source ?? 'none',
       provider: setup?.provider ?? null,
@@ -111,6 +116,7 @@ export class AiSettings implements OnApplicationBootstrap {
       prices: own ? setup.prices : null,
       monthlyLimitUsd: (setup?.limitMicros ?? 20 * MICROS) / MICROS,
       spentUsd: spent / MICROS,
+      serverLimitReached,
       ...preferences,
       pausedReason: setup?.pausedReason ?? null,
       speech: !!this.config.SPEECH_URL,
@@ -177,8 +183,7 @@ export class AiSettings implements OnApplicationBootstrap {
     if ('pausedReason' in values) this.resumed(workspaceId);
   }
 
-  /** Also checked at each request: a name can lead somewhere else tomorrow. */
-  async assertAllowed(baseUrl: string) {
+  private async assertAllowed(baseUrl: string) {
     if (this.config.WEBHOOKS_ALLOW_PRIVATE) return;
     if (!baseUrl.startsWith('https://'))
       throw new BadRequestException('The address must start with https://');

@@ -334,7 +334,12 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
             ) : test.data?.ok ? (
               <span className="font-semibold text-live">{t('It works.', 'Ça marche.')}</span>
             ) : test.data ? (
-              <span className="font-semibold text-stop">{problem(test.data.reason, t)}</span>
+              <span className="font-semibold text-stop">
+                {problem(
+                  test.data.reason === 'limit' && s.source === 'server' ? 'server_limit' : test.data.reason,
+                  t,
+                )}
+              </span>
             ) : (
               s.source !== 'none' &&
               !dirty && (

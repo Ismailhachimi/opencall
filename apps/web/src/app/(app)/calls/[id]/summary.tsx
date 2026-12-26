@@ -108,8 +108,8 @@ function Missing({ insight, reads }: { insight: InsightView | null; reads: boole
     );
   } else if (insight?.reason === 'limit') {
     text = t(
-      'No summary: the limit of the month was reached.',
-      'Pas de résumé : la limite du mois était atteinte.',
+      'No summary: the limit of the month was reached, for your organization or for this server.',
+      'Pas de résumé : la limite du mois était atteinte, pour votre organisation ou pour ce serveur.',
     );
   } else if (insight?.reason === 'too_short') {
     text = t('Too short to need a summary.', 'Trop court pour un résumé.');

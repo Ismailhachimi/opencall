@@ -46,7 +46,7 @@ A question without an answer in the knowledge base goes with its last call, unle
 | Messages about them still waiting for a webhook                                         | "Do not call", as a hash                                            |
 |                                                                                         | Calls kept for a dispute, erased by themselves when the date passes |
 
-Connected tools receive `contact.erased` with the numbers.
+Tools subscribed to `contact.erased` receive it with the numbers. A webhook never carries the text of a note or of a voicemail: `why` is always null there.
 
 **After restoring a backup**, the people erased since are erased again when the API starts. The list is in `erasures.jsonl` on the storage volume, as keyed hashes. This works when only the database is restored. When the volume is restored too, its list is as old as the backup: put a more recent copy back first, see [backup.md](../runbooks/backup.md). What people refused or asked since the backup without being erased is lost.
 

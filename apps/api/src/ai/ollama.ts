@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { plainSchema } from './openai.js';
-import { type Provider, ProviderError, parseJson, post } from './provider.js';
+import { type Fetch, type Provider, ProviderError, parseJson, post } from './provider.js';
 
 const piece = z.object({
   model: z.string().optional(),
@@ -14,7 +14,7 @@ const piece = z.object({
 const turns = new Map<string, Promise<unknown>>();
 
 /** Its own route and not the copy of OpenAI's, which cannot set the size of the context: 4K tokens by default. */
-export const ollama = (baseURL: string, apiKey: string | null): Provider => {
+export const ollama = (baseURL: string, apiKey: string | null, fetch: Fetch): Provider => {
   const url = `${baseURL.replace(/\/+$/, '')}/api/chat`;
   const ask: Provider = async (r) => {
     const messages = [
@@ -26,12 +26,13 @@ export const ollama = (baseURL: string, apiKey: string | null): Provider => {
     ];
     const length = messages.reduce((sum, m) => sum + m.content.length, 0);
     const text = await post(
+      fetch,
       url,
       apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
       {
         model: r.model,
         messages,
-        // Word by word, because Node gives up on an answer whose first byte takes more than five minutes.
+        // Word by word, because a proxy in between gives up on an answer whose first byte takes minutes.
         stream: true,
         format: plainSchema(r.schema),
         // Memory grows with the context: the small one whenever the call fits in it.
@@ -41,12 +42,18 @@ export const ollama = (baseURL: string, apiKey: string | null): Provider => {
       },
       r.timeoutMs,
     );
-    const pieces = z.array(piece).min(1).safeParse(text.trim().split('\n').map(parseJson));
-    if (!pieces.success) throw new ProviderError(`Unexpected answer: ${text.slice(-300)}`, null, true);
-    const last = pieces.data.at(-1)!;
+    const pieces = text
+      .trim()
+      .split('\n')
+      .map((line) => {
+        const { data } = piece.safeParse(parseJson(line));
+        if (!data) throw new ProviderError(`Unexpected answer: ${text.slice(-300)}`, null, true);
+        return data;
+      });
+    const last = pieces.at(-1)!;
     return {
       stop: last.done_reason === 'length' ? 'too_long' : 'done',
-      text: pieces.data.map((p) => p.message.content).join(''),
+      text: pieces.map((p) => p.message.content).join(''),
       model: last.model ?? r.model,
       usage: { input: last.prompt_eval_count, cacheWrite: 0, cacheRead: 0, output: last.eval_count },
     };

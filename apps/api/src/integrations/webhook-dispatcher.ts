@@ -14,7 +14,7 @@ import type { Redis } from 'ioredis';
 import { CallViews } from '../calls/views.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { DB, REDIS } from '../common/infra.module.js';
-import { assertPublic } from '../common/private-address.js';
+import { anywhere, isPrivateAddress, request } from '../common/private-address.js';
 
 const { webhooks, calls } = schema;
 
@@ -85,7 +85,8 @@ export class WebhookDispatcher implements OnApplicationBootstrap, OnApplicationS
       .where(and(eq(calls.id, job.callId), sql`${webhooks.events} ? ${job.event}`));
     if (!targets.length) return;
     const [call] = await this.views.find(eq(calls.id, job.callId), 1);
-    await this.deliver(targets, { event: job.event, at: job.at, call });
+    // `why` holds the words of a note or of a voicemail. They stay here: nobody could erase them elsewhere.
+    await this.deliver(targets, { event: job.event, at: job.at, call: call && { ...call, why: null } });
   }
 
   private async deliver(targets: { id: string }[], message: object) {
@@ -107,17 +108,19 @@ export class WebhookDispatcher implements OnApplicationBootstrap, OnApplicationS
     let status: number | null = null;
     let error: string | null = null;
     try {
-      if (!this.config.WEBHOOKS_ALLOW_PRIVATE) await assertPublic(hook.url);
-      const response = await fetch(hook.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-OpenCall-Signature': sign(hook.secret, body) },
-        body,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(10_000),
-      });
-      status = response.status;
-      await response.body?.cancel();
-      if (!response.ok) error = `HTTP ${status}`;
+      const response = await request(
+        new URL(hook.url),
+        this.config.WEBHOOKS_ALLOW_PRIVATE ? anywhere : isPrivateAddress,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-OpenCall-Signature': sign(hook.secret, body) },
+          body,
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      response.destroy();
+      status = response.statusCode!;
+      if (status < 200 || status > 299) error = `HTTP ${status}`;
     } catch (e) {
       error = e instanceof Error ? ((e.cause as Error)?.message ?? e.message) : String(e);
     }

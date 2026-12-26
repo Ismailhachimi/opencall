@@ -1,17 +1,17 @@
 import { z } from 'zod';
 import { roughTokens } from './prices.js';
-import { type Provider, ProviderError, type ProviderReply, parseJson, post } from './provider.js';
+import { type Fetch, type Provider, ProviderError, type ProviderReply, parseJson, post } from './provider.js';
 
 const answer = z.object({
   model: z.string().optional(),
   choices: z
-    .array(
+    .tuple([
       z.object({
         finish_reason: z.string().nullish(),
         message: z.object({ content: z.string().nullish(), refusal: z.string().nullish() }),
       }),
-    )
-    .min(1),
+    ])
+    .rest(z.unknown()),
   usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).nullish(),
 });
 
@@ -28,7 +28,7 @@ export function plainSchema(schema: z.ZodType): unknown {
 }
 
 /** OpenAI, Mistral, and whoever copies `/chat/completions`. */
-export const openai = (apiKey: string, baseURL: string | null): Provider => {
+export const openai = (apiKey: string, baseURL: string | null, fetch: Fetch): Provider => {
   const base = (baseURL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
   // OpenAI renamed this setting, the others did not follow.
   const limit = base.includes('://api.openai.com') ? 'max_completion_tokens' : 'max_tokens';
@@ -40,6 +40,7 @@ export const openai = (apiKey: string, baseURL: string | null): Provider => {
     const parsed = answer.safeParse(
       parseJson(
         await post(
+          fetch,
           `${base}/chat/completions`,
           { Authorization: `Bearer ${apiKey}` },
           {
@@ -63,12 +64,12 @@ export const openai = (apiKey: string, baseURL: string | null): Provider => {
     if (!parsed.success) throw new ProviderError('Unexpected answer', null, false, true);
     const { choices, usage, model } = parsed.data;
     const [choice] = choices;
-    const { content, refusal } = choice!.message;
+    const { content, refusal } = choice.message;
     return {
       stop:
-        refusal || choice!.finish_reason === 'content_filter'
+        refusal || choice.finish_reason === 'content_filter'
           ? 'refused'
-          : choice!.finish_reason === 'length'
+          : choice.finish_reason === 'length'
             ? 'too_long'
             : 'done',
       text: content ?? '',
