@@ -24,16 +24,20 @@
 - Carrier credentials and the key of the language model are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
 - `.env` holds the server secrets, readable by its owner only. **Losing `APP_SECRET` means connecting carriers again.**
 
+- The registration gateway gets the passwords of its carriers from the API, over the Docker network, and keeps them in memory only: not in a file, an image, a log or a variable. Whoever knows `SIPGW_PASSWORD` and is on that network can read them, so its ports 8088 and 5038 are never published.
+
 ## Edges
 
-| Entry            | Protection                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| Passwords        | 30 attempts a minute per address, sign-in form cannot be sent before the page is ready |
-| WebSocket        | Session cookie and origin check                                                        |
-| LiveKit events   | Signed, and not reachable from outside: the gateway does not route `/internal`         |
-| Webhooks we send | Private addresses refused, no redirects. Signed with HMAC-SHA256                       |
-| SIP port         | Allowed addresses per carrier. Also close it in the firewall                           |
-| Uploaded audio   | Always converted by FFmpeg, never served as received                                   |
+| Entry                | Protection                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passwords            | 30 attempts a minute per address, sign-in form cannot be sent before the page is ready                                                                                                                                              |
+| WebSocket            | Session cookie and origin check                                                                                                                                                                                                     |
+| LiveKit events       | Signed, and not reachable from outside: the gateway does not route `/internal`                                                                                                                                                      |
+| Webhooks we send     | Private addresses refused, no redirects. Signed with HMAC-SHA256                                                                                                                                                                    |
+| SIP port             | Allowed addresses per carrier. Also close it in the firewall                                                                                                                                                                        |
+| Registration gateway | Port 5070 answers only calls that carry the secret word of our registration. Each connection has its own password with LiveKit, so it can only ring its own numbers                                                                 |
+| Carrier addresses    | Private, loopback and link-local addresses refused, SRV records included: when connecting, at each outgoing call and each time an account is sent to the gateway. A name that changes between our check and the call can still pass |
+| Uploaded audio       | Always converted by FFmpeg, never served as received                                                                                                                                                                                |
 
 ## Toll fraud
 

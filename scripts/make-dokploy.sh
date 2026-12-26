@@ -11,6 +11,7 @@ out=compose.dokploy.yaml
     # Five variables are enough: the others follow from the domain and the address of the server.
     sed -e '/^name: /d' -e '/^x-/,$d' \
       -e 's|\${SIP}|5060:5060|' -e 's|\${RTP}|10000-10200:10000-10200|' \
+      -e 's|\${SIPGW}|5070:5070|' -e 's|\${SIPGW_RTP}|10300-10500:10300-10500|' \
       -e 's|\${APP_URL}|https://${DOMAIN:?set DOMAIN}|' \
       -e 's|\${SITE_ADDRESS:-:80}|:80|' \
       -e 's|\${PUBLIC_IP:-127.0.0.1}|${PUBLIC_IP:?set PUBLIC_IP}|' \

@@ -4,7 +4,10 @@ import {
   heardByAgent,
   heardByPhone,
   loudness,
+  national,
   ok,
+  registeredTrunk,
+  ringAccount,
   sql,
   test,
   toneShare,
@@ -54,16 +57,16 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
-test('the speech service is down and the queue is lost: calls are written down later', async ({ world }) => {
+test('the speech service is down and the queue is lost: messages are written down later', async ({
+  world,
+}) => {
   test.setTimeout(120_000);
-  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  await world.addNumber();
   await transcribeCalls(world);
   docker('stop', '-t', '0', 'opencall-e2e-speech-1');
-  const callId = await (async () => {
-    const data = { numberId: world.number.id, to: '+33199000004' };
-    return (await ok(world.owner.api.post('/api/calls', { data }))).callId as string;
-  })();
-  await world.lastCall((c) => c.recordings[0]?.status === 'ready');
+  // A call without a sound is never sent to the service, so somebody has to speak.
+  await voicemail(world);
+  const { id: callId } = await world.lastCall();
   const row = () => sql(`select status, reason from transcripts where call_id = '${callId}'`);
   await expect.poll(row, { timeout: 30_000 }).toBe('pending|unavailable');
 
@@ -74,7 +77,9 @@ test('the speech service is down and the queue is lost: calls are written down l
   await expect
     .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
     .toBe(200);
-  expect(await transcriptsOf(world, callId)).toMatchObject([{ status: 'done', reason: null }]);
+  const [transcript] = await transcriptsOf(world, callId);
+  expect(transcript).toMatchObject({ status: 'done', reason: null });
+  expect(transcript!.segments[0]!.text).toContain('bonjour');
 });
 
 test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
@@ -126,4 +131,26 @@ test('what is past its age is deleted, except a call kept for a dispute', async 
   await expect.poll(async () => (await world.owner.api.get('/api/health')).status()).toBe(200);
   expect(await read(old.id)).toMatchObject({ recordings: [], hasRecording: false, outcome: 'answered' });
   expect((await read(kept.id)).recordings).toHaveLength(1);
+});
+
+test('the registration gateway stops, says so, and gets its accounts back', async ({ world }) => {
+  const account = '0033199001008';
+  const { connectionId } = await world.addRegisteredNumber(account);
+  const page = await world.sit(world.owner);
+  docker('stop', '-t', '5', 'opencall-e2e-sipgw-1');
+  try {
+    expect(await world.registration(connectionId)).toEqual({ state: 'off', code: null });
+    const data = registeredTrunk('0033199001007');
+    const refused = await world.owner.api.post('/api/connections', { data });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).message).toContain('COMPOSE_PROFILES');
+  } finally {
+    docker('start', 'opencall-e2e-sipgw-1');
+  }
+  await expect
+    .poll(async () => (await world.registration(connectionId))?.state, { timeout: 20_000 })
+    .toBe('registered');
+  ringAccount(account, national(world.caller));
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect.poll(async () => (await heardByAgent(page)).caller).toBe(true);
 });

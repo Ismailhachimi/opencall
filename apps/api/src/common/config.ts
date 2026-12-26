@@ -48,6 +48,9 @@ const env = z.object({
   LIVEKIT_PUBLIC_URL: z.string().optional(),
   /** host[:port] that carriers use to reach our SIP bridge. */
   SIP_PUBLIC_HOST: z.string().default('localhost:5060'),
+  /** The registration gateway, for carriers that want one. Empty password: this server runs without it. */
+  SIPGW_HOST: z.string().default('sipgw'),
+  SIPGW_PASSWORD: z.string().optional(),
   TTS_URL: z.string().default('http://tts:5000'),
   STORAGE_DIR: z.string().default('/storage'),
   /** Turns recordings into text. Any service with the requests of OpenAI. Empty: nothing is transcribed. */

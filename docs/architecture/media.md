@@ -27,10 +27,10 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 - A pause ends the file and resuming starts another. A call can have several.
 - Voicemail is recorded from the greeting on, then the greeting is cut out.
 - Nothing is recorded on hold, nor while two agents talk before a transfer.
-  | | Left channel | Right channel |
+  |                                                    | Left channel            | Right channel |
   | -------------------------------------------------- | ----------------------- | ------------- |
-  | Conversation (`separated`) | the person on the phone | our side |
-  | Voicemail, and conversations before separate sides | everything | the same |
+  | Conversation (`separated`)                         | the person on the phone | our side      |
+  | Voicemail, and conversations before separate sides | everything              | the same      |
 
 - The rules (`apps/api/src/calls/recorder.ts`) follow kinds of participants, not people: after a transfer, the second agent is on the right too.
 - `started_at` places the events of the call on the file.
@@ -56,12 +56,14 @@ The rows are the truth, the queue in Redis only makes it quick. Every minute, an
 
 ## Ports
 
-| Port             | For                                  | Open to           |
-| ---------------- | ------------------------------------ | ----------------- |
-| 80, 443 tcp      | Web, API, LiveKit signalling         | everyone          |
-| 7882 udp         | Audio with browsers                  | everyone          |
-| 7881 tcp         | Same, when UDP is blocked            | everyone          |
-| 5060 udp and tcp | SIP signalling (`compose.prod.yaml`) | your carrier only |
-| 10000-10200 udp  | Audio with the carrier               | your carrier      |
+| Port             | For                                                                          | Open to           |
+| ---------------- | ---------------------------------------------------------------------------- | ----------------- |
+| 80, 443 tcp      | Web, API, LiveKit signalling                                                 | everyone          |
+| 7882 udp         | Audio with browsers                                                          | everyone          |
+| 7881 tcp         | Same, when UDP is blocked                                                    | everyone          |
+| 5060 udp and tcp | SIP signalling (`compose.prod.yaml`)                                         | your carrier only |
+| 10000-10200 udp  | Audio with the carrier                                                       | your carrier      |
+| 5070 udp         | SIP with carriers that want a registration, only with the profile `register` | your carrier only |
+| 10300-10500 udp  | Audio with them                                                              | your carrier      |
 
 200 RTP ports are enough for about 100 simultaneous phone calls.
