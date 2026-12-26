@@ -188,7 +188,7 @@ export class Coaching implements OnApplicationBootstrap {
   private async save(note: Note, set: Partial<Note>) {
     const saved = await this.db
       .update(coachingNotes)
-      .set({ reason: null, ...set })
+      .set({ reason: null, updatedAt: new Date(), ...set })
       .where(eq(coachingNotes.id, note.id))
       .returning({ id: coachingNotes.id });
     if (saved.length) this.realtime.changedFor(note.memberId, 'coaching');

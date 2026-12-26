@@ -621,6 +621,8 @@ export const coachingNotes = pgTable(
     /** Same as in `call_insights`. */
     tryingSince: at(),
     createdAt: createdAt(),
+    /** The last try. */
+    updatedAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.callId, t.memberId), index().on(t.memberId)],
 );

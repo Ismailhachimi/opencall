@@ -94,7 +94,7 @@ export class Recovery implements OnApplicationBootstrap, OnApplicationShutdown {
             inArray(coachingNotes.status, workspaceId ? ['pending'] : [...open]),
             workspaceId
               ? eq(coachingNotes.workspaceId, workspaceId)
-              : and(old(coachingNotes.createdAt, 15), notInArray(coachingNotes.workspaceId, paused)),
+              : and(old(coachingNotes.updatedAt, 15), notInArray(coachingNotes.workspaceId, paused)),
           ),
         )
         .limit(BATCH),

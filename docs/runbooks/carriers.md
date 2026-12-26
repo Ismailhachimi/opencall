@@ -44,7 +44,7 @@ Settings, Numbers, **Connect a carrier**, SIP trunk.
 | Carrier addresses  | The IPs that send you calls. **Without them, anybody can call your numbers** |
 | Writing of numbers | How this carrier wants them: `+33...`, `0033...` or `06...`                  |
 
-At the carrier, send calls to `sip:YOUR_SERVER:5060`.
+At the carrier, send calls to `sip:YOUR_SERVER:5060;transport=tcp` if it offers TCP, otherwise to `sip:YOUR_SERVER:5060`. Prefer TCP: over UDP, a server that freezes for half a second when a call arrives can lose that call (LiveKit SIP 1.30.0: `handler already exists` in the logs of `sip`). Twilio already uses TCP.
 
 The carrier's server must be on the internet: a name or an address on a private network is refused, except with `SIMULATOR=true`.
 

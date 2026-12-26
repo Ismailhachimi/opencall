@@ -8,6 +8,7 @@ import type { Knowledge } from '../../knowledge/knowledge.js';
 import type { Realtime } from '../../realtime/realtime.js';
 import { Coaching } from '../coaching/coaching.js';
 import type { Pipeline } from '../pipeline.js';
+import { Recovery } from '../recovery.js';
 import { SpokenCalls } from '../spoken.js';
 import { Insights } from './insights.js';
 
@@ -166,6 +167,24 @@ describe.skipIf(!url)('work after a call, on a real database', () => {
       // The age that decides when it is deleted.
       createdAt: row.createdAt,
     });
+  });
+
+  it('asks again for what is stuck every 15 minutes, and not at each round', async () => {
+    const callId = await call(
+      { status: 'done' },
+      { status: 'pending', reason: 'unavailable', tryingSince: daysAgo(0.1), ...old(0.1) },
+    );
+    const queued: string[] = [];
+    const add = async (step: string, id: string) => void queued.push(`${step} ${id}`);
+    const recovery = new Recovery(db, { add } as unknown as Pipeline, {} as AiSettings);
+    await recovery.sweep();
+    expect(queued).toContain(`coaching ${callId}`);
+
+    provider = 'down';
+    await expect(coaching.run(callId)).rejects.toThrow('not available');
+    queued.length = 0;
+    await recovery.sweep();
+    expect(queued).not.toContain(`coaching ${callId}`);
   });
 
   it('gives up when the provider has not answered for three days', async () => {
