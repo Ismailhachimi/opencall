@@ -138,7 +138,7 @@ test('a real call becomes a record for the team and advice for one person', asyn
   }
   await world.ring();
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
-  await expect.poll(async () => (await world.active())[0]?.status).toBe('active');
+  await expect.poll(async () => (await world.active())[0]?.status).toBe('in_progress');
   await page.waitForTimeout(2500);
   world.hangUpPhone();
   const { id } = await world.lastCall((c) => c.status === 'ended');
