@@ -66,6 +66,7 @@ services:
       - S3_REGION=${S3_REGION:-}
       - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-}
       - SIMULATOR=false
+      - SIPGW_PASSWORD=${SIPGW_PASSWORD:-}
       - SIP_PUBLIC_HOST=${PUBLIC_IP}:5060
       - SMTP_URL=${SMTP_URL:-}
       - STORAGE_DIR=/storage
@@ -370,6 +371,30 @@ services:
       - 5060:5060/udp
       - 5060:5060/tcp
       - 10000-10200:10000-10200/udp
+    restart: unless-stopped
+  sipgw:
+    build:
+      context: infra/sipgw
+    depends_on:
+      sip:
+        condition: service_started
+        required: true
+        restart: true
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP}
+      SIPGW_PASSWORD: ${SIPGW_PASSWORD:-}
+    image: opencall/sipgw
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 128m
+    ports:
+      - 5070:5070/udp
+      - 10300-10500:10300-10500/udp
+    profiles:
+      - register
     restart: unless-stopped
   storage:
     command:
