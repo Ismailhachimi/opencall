@@ -39,10 +39,11 @@ test('recording a few calls at random brings its notice, which cannot be removed
 
   // In the other language, then back to no recording: it can go.
   const box = page.getByTestId('prompt-notice');
-  await box.getByText('Français').click();
-  await expect(box.getByLabel('Text of the notice')).toHaveValue(/étoile/);
+  await expect(box.getByLabel('Text of the notice')).toHaveValue(/tapez étoile/);
+  await box.getByText('English').click();
+  await expect(box.getByLabel('Text of the notice')).toHaveValue(/press star/);
   await box.getByRole('button', { name: 'Read this text' }).click();
-  await expect.poll(async () => notice(await numberOf(world))?.text).toMatch(/étoile/);
+  await expect.poll(async () => notice(await numberOf(world))?.text).toMatch(/press star/);
   await page.getByRole('radio', { name: 'None' }).check();
   await save(page);
   await page.getByRole('button', { name: 'Remove the notice' }).click();
