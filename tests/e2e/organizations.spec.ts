@@ -128,7 +128,7 @@ test('one person, several organizations', async ({ world }) => {
   await page.getByLabel('Company').fill('Second');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('button', { name: 'Change organization, now Second' })).toBeVisible();
-  await expect(page.getByText('Add your first number')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'First steps' })).toBeVisible();
 
   // The first organization calls: this browser is in the second one and stays quiet.
   await world.ring();
@@ -249,5 +249,29 @@ test.describe('emails', () => {
     const link = (await latest(nina.email, /Confirm your email/)).match(/http:\S+verify-email\S+/)![0];
     await nina.api.get(link.replaceAll('&amp;', '&'));
     expect((await meOf(nina)).user.emailVerified).toBe(true);
+  });
+
+  // The last one: the mail server is gone.
+  test('an email that did not leave is told, and says nothing of who has an account', async ({
+    world,
+    page,
+  }) => {
+    mail.stop();
+    await page.goto('/forgot');
+    for (const address of [world.owner.email, 'nobody@example.com']) {
+      await page.getByLabel('Email').fill(address);
+      await page.getByRole('button', { name: 'Send me a link' }).click();
+      await expect(page.getByRole('alert').getByText('The email did not leave')).toBeVisible();
+      await page.reload();
+    }
+    const { email } = world.owner;
+    const asked = await world.owner.api.post('/api/auth/send-verification-email', { data: { email } });
+    expect(asked.status()).toBe(503);
+
+    const team = await world.sit(world.owner, '/settings/team');
+    await team.getByRole('button', { name: 'Invite' }).click();
+    await team.getByLabel('Email').fill('sam@example.com');
+    await team.getByRole('dialog').getByRole('button', { name: 'Invite' }).click();
+    await expect(team.getByText('The email did not leave. Send this link to sam@example.com.')).toBeVisible();
   });
 });

@@ -96,8 +96,10 @@ test('nothing is written down before the staff is told, and customers can read w
   const before = notice(await numberOf(world))!.text;
   const page = await world.sit(world.owner, '/settings/privacy');
   await expect(page.getByText('1 number records calls, kept for 30 days.')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Summaries' })).toBeDisabled();
-  await page.getByRole('switch', { name: 'Write down calls' }).click();
+  // The reason is on the control itself.
+  const summaries = page.getByRole('switch', { name: 'Summaries Switch transcription on first.' });
+  await expect(summaries).toBeDisabled();
+  await page.getByRole('switch', { name: /^Transcription/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Before switching it on' });
   await expect(dialog.getByLabel('Text for your team')).toHaveValue(
     /Support: 10% of calls, chosen at random/,
@@ -181,7 +183,7 @@ test('each person sees only the settings that are theirs', async ({ world }) => 
   const his = await world.sit(sam, '/settings');
   await expect(his).toHaveURL(/\/settings\/privacy$/);
   const menu = his.getByRole('navigation', { name: 'Settings' });
-  await expect(menu.getByRole('link')).toHaveText(['Recording and privacy', 'Call analysis']);
+  await expect(menu.getByRole('link')).toHaveText(['Recording and privacy', 'Call analysis', 'Tags']);
   await expect(his.getByText('How long it is kept')).toBeHidden();
   await menu.getByRole('link', { name: 'Call analysis' }).click();
   await his.getByRole('button', { name: 'Start from our list' }).click();

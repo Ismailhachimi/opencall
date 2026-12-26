@@ -8,16 +8,18 @@
 | Team                  | admin             | People, roles, invitations, teams                                         |
 | Recording and privacy | admin, supervisor | What is recorded, made of it and kept. Requests from people. Who listened |
 | Call analysis         | admin, supervisor | Provider, limits, what leaves the server, reasons for calling             |
+| Tags                  | admin, supervisor | The words put on calls: name, colour, number of calls                     |
 | Integrations          | admin             | Webhooks, API keys                                                        |
 | Organization          | admin             | Name, country, time zone, length of a conversation. Deletion: owner       |
 
-A supervisor sees only the requests from people and the reasons for calling.
+A supervisor sees only the requests from people, the reasons for calling and the tags.
 
 ## Rules
 
 - A page starts with where things stand, in one sentence.
 - A choice says its consequence in one short sentence, without legal words.
 - What cannot be taken back is asked twice, with `Confirm`. Never `window.confirm`.
+- A switch that waits for another one says so on itself, before its explanation.
 - A refusal is said next to the button: `meta: { shown: true }` on the mutation, then `<Refusal error />`. Without it, a message appears at the bottom.
 - The API answers in English. The French is in `lib/errors.ts`: add yours there when you add an error.
 - The editor of a number is saved whole, by one button. Messages are saved at once, because reading a text takes time.
@@ -28,6 +30,16 @@ A supervisor sees only the requests from people and the reasons for calling.
 - Somebody who joins is added to every number that rang **everybody** at that moment: no team, and each active member by name. A number with a team, or with only some people, is a choice: it does not change. `Memberships.join` does it in the transaction of the joining.
 - The Team page says who rings on no number: not by name, not through a team, not through a key of a menu.
 - "New link" invites the same address again. The former link stops working.
+
+## First steps
+
+`inbox/first-steps.tsx`, on the Calls page, for owners and admins of a new organization. Each step ticks from real data: numbers, hours, messages, members, calls. The microphone ticks once this browser has heard a voice. The list goes away when all is done (the team is optional), after 20 calls, or when hidden, in that browser only.
+
+## One's own account
+
+`account.tsx` and `sound.tsx`: name, password, language, microphone, headset, ring, shortcuts. Devices are chosen per browser (`phone/preferences.ts`) and a call in progress takes them at once. The recording made to hear oneself never leaves the page.
+
+The email address cannot be changed yet: see [security](../architecture/security.md).
 
 ## Words that must stay true
 
