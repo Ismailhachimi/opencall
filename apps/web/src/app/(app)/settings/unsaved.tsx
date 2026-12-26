@@ -33,14 +33,14 @@ export function useUnsaved(dirty: boolean) {
     <Confirm
       open={!!next}
       onClose={() => setNext(null)}
-      title={t('Leave without saving?', 'Quitter sans enregistrer ?')}
+      title={t('Leave without saving?', 'Quitter sans garder vos changements ?')}
       action={t('Leave', 'Quitter')}
       onConfirm={() => {
         next?.go();
         setNext(null);
       }}
     >
-      <p>{t('Your changes will be lost.', 'Vos changements seront perdus.')}</p>
+      <p>{t('Your changes will be lost.', 'Ils seront perdus.')}</p>
     </Confirm>
   );
   return { leave, question };

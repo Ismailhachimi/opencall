@@ -13,7 +13,7 @@ const save = async (page: Page) => {
   );
   await page.getByRole('button', { name: 'Save changes' }).click();
   expect((await answer).status()).toBe(200);
-  await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await expect(page.getByText('Not saved yet')).toBeHidden();
 };
 
 test('recording a few calls at random brings its notice, which cannot be removed', async ({ world }) => {
@@ -42,17 +42,18 @@ test('recording a few calls at random brings its notice, which cannot be removed
   await page.getByRole('button', { name: 'Listen: the notice' }).click();
   await expect(page.getByRole('button', { name: 'Stop: the notice' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop: the notice' }).click();
-  await expect(page.getByRole('button', { name: /Cannot be removed/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Remove: the notice' }), 'it is needed').toBeHidden();
 
   // In the other language, then back to no recording: it can go.
   await box.getByText('Français').click();
   await expect(text).toHaveValue(/tapez étoile/);
-  await box.getByRole('button', { name: 'Save this message' }).click();
-  await expect.poll(async () => notice(await numberOf(world))?.text).toMatch(/tapez étoile/);
+  await save(page);
+  expect(notice(await numberOf(world))?.text).toMatch(/tapez étoile/);
   await page.getByRole('radio', { name: 'None' }).check();
   await save(page);
-  await page.getByRole('button', { name: 'Remove the notice' }).click();
-  await expect.poll(async () => notice(await numberOf(world))).toBeUndefined();
+  await page.getByRole('button', { name: 'Remove: the notice' }).click();
+  await save(page);
+  expect(notice(await numberOf(world))).toBeUndefined();
 });
 
 test('recording everybody takes an owner and a reason', async ({ world }) => {
@@ -87,6 +88,86 @@ test('leaving a number with changes asks first', async ({ world }) => {
   await question.getByRole('button', { name: 'Leave' }).click();
   await expect(page).toHaveURL(/\/settings\/team$/);
   expect((await numberOf(world)).label).toBe('Support');
+});
+
+test('a greeting is saved with the page, and never lost without a question', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner, `/settings/numbers?number=${world.number.id}`);
+  const welcome = page.getByTestId('prompt-welcome');
+  await expect(welcome.getByRole('button', { name: 'Listen' }), 'nothing to hear yet').toBeHidden();
+  await welcome.locator('textarea').fill('Welcome to Acme.');
+  await page.getByRole('link', { name: 'Team', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Leave without saving?' })
+    .getByRole('button', { name: 'Cancel' })
+    .click();
+  await expect(welcome.locator('textarea')).toHaveValue('Welcome to Acme.');
+  await page.getByLabel('Name', { exact: true }).fill('Sales');
+  await save(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  const texts = async () =>
+    Object.fromEntries((await numberOf(world)).prompts.map((p) => [p.kind, p.text])) as Record<
+      string,
+      string
+    >;
+  expect((await numberOf(world)).label).toBe('Sales');
+  expect((await texts()).welcome).toBe('Welcome to Acme.');
+  await expect(page.getByRole('button', { name: 'Listen: Welcome' })).toBeVisible();
+
+  // Removed and changed together. Undo brings back what callers hear.
+  await page.getByRole('button', { name: 'Remove: Welcome' }).click();
+  await welcome.getByRole('button', { name: 'Undo' }).click();
+  await expect(welcome.locator('textarea')).toHaveValue('Welcome to Acme.');
+  await page.getByRole('button', { name: 'Remove: Welcome' }).click();
+  await page.getByTestId('prompt-voicemail').locator('textarea').fill('Leave us a message.');
+  await save(page);
+  expect(await texts()).toEqual({ voicemail: 'Leave us a message.' });
+
+  // With nothing to save, the button says so.
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Nothing to save: nothing has changed.')).toBeVisible();
+});
+
+test('a team for a menu is created next to it, and an empty one is told', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner, `/settings/numbers?number=${world.number.id}`);
+  await page.getByRole('button', { name: 'New team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New team' });
+  await dialog.getByLabel('Name', { exact: true }).fill('Orders');
+  await dialog.getByRole('button', { name: 'Create the team' }).click();
+  await expect(page.getByRole('switch', { name: 'Ask callers to choose' })).toBeChecked();
+  await expect(page.getByText('Nobody is in Orders: this key rings no phone.')).toBeVisible();
+  await expect(page.getByText('Write the menu message')).toBeVisible();
+  await page.getByTestId('prompt-menu').locator('textarea').fill('For orders, press 1.');
+  await save(page);
+  const number = await numberOf(world);
+  expect(number.menu).toMatchObject([{ digit: '1', label: 'Orders' }]);
+  expect(number.prompts.map((p) => p.kind)).toContain('menu');
+});
+
+test('a test call on a closed number says what happens, and can ring me all the same', async ({ world }) => {
+  await world.addNumber({ businessHours: {}, recordMode: 'all', recordReason: 'Test' });
+  const page = await world.sit(world.owner, '/settings/numbers');
+  await expect(page.getByText('Closed now. Callers hear your message and can leave one.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test call' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Test call' });
+  await expect(dialog.getByText('This number is closed now: the call goes to voicemail.')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Change the opening hours' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Ring me anyway' }).click();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  expect(await world.lastCall((c) => c.status === 'ended')).toMatchObject({
+    outcome: 'answered',
+    remote: '+33612345678',
+    capture: 'none',
+  });
+
+  // An ordinary call, just after: nobody rings.
+  await page.getByRole('button', { name: 'Test call' }).click();
+  await dialog.getByRole('button', { name: 'Call like a customer' }).click();
+  await expect.poll(async () => (await world.active())[0]?.status, { timeout: 20_000 }).toBe('voicemail');
+  expect((await world.active())[0]!.missedReason).toBe('out_of_hours');
 });
 
 test('nothing is written down before the staff is told, and customers can read what is kept', async ({
@@ -225,4 +306,39 @@ test('a colleague is never recorded, an owner included, and the length of a conv
   await expect
     .poll(async () => (await ok(world.owner.api.get('/api/me'))).workspace.conversationSec)
     .toBe(30);
+});
+
+test('a British organization gets its reasons and its summaries in English', async ({ world }) => {
+  const gail = await world.signUp('Gail Gardener');
+  await ok(
+    gail.api.post('/api/workspace', {
+      data: { name: 'Garden', country: 'GB', timezone: 'Europe/London' },
+    }),
+  );
+  const page = await world.sit(gail, '/settings/analysis');
+  await expect(page.getByRole('button', { name: 'English', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // Never a dimmed button without its reason.
+  await page.getByRole('button', { name: 'Save the provider' }).click();
+  await expect(page.getByText('Choose one of the providers above first.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.getByText('Choose a provider and save it first.')).toBeVisible();
+  await page.getByRole('button', { name: 'Start from our list' }).click();
+  await expect(page.getByText('Price and quote')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+  // The plan of this server is for France: a carrier comes first, and a pretend call needs nothing.
+  await page.getByRole('link', { name: 'Numbers', exact: true }).click();
+  await expect(page.getByText('Your plan does not cover your country (United Kingdom).')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take the included number (France)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try it with a pretend call' }).click();
+  await expect(page.getByText('Somebody can answer now.')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Test call' }).click();
+  const incoming = page.getByTestId('incoming');
+  await expect(incoming).toContainText('7400 123456');
+  await incoming.getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  await page.getByRole('button', { name: 'Hang up' }).click();
 });

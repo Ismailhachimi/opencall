@@ -8,8 +8,8 @@ import { Button } from '@/ui/kit';
 /** One message at a time. */
 let playing: HTMLAudioElement | null = null;
 
-/** Plays a short message, or stops it. Without `sound`, there is nothing to hear yet. */
-export function Listen({ name, sound, seconds }: { name: string; sound?: string; seconds?: number }) {
+/** Plays a short message, or stops it. */
+export function Listen({ name, sound, seconds }: { name: string; sound: string; seconds?: number }) {
   const t = useT();
   const audio = useRef<HTMLAudioElement>(null);
   const [on, setOn] = useState(false);
@@ -27,7 +27,6 @@ export function Listen({ name, sound, seconds }: { name: string; sound?: string;
       <Button
         size="sm"
         variant="secondary"
-        disabled={!sound}
         aria-label={on ? t(`Stop: ${name}`, `Arrêter : ${name}`) : t(`Listen: ${name}`, `Écouter : ${name}`)}
         onClick={toggle}
       >

@@ -1,38 +1,29 @@
 'use client';
-import type { NumberView, PromptKind } from '@opencall/contracts';
-import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import type { PromptKind } from '@opencall/contracts';
 import { useT } from '@/lib/i18n';
-import { Button, IconButton, Textarea } from '@/ui/kit';
-import { Refusal } from '../parts';
-import { Listen } from './listen';
-import { type Speaker, usePrompt } from './prompts';
+import { Textarea } from '@/ui/kit';
+import { MessageActions, type Messages, messageOf, type Speaker, Waiting } from './prompts';
 import { UploadSound } from './upload';
 
-/** One message played to callers: typed and read aloud, or uploaded. */
+/** One message played to callers: typed and read aloud, or uploaded. Saved with the page. */
 export function PromptEditor({
-  number,
+  messages,
   kind,
   title,
   hint,
-  example = '',
-  voice,
-  uploadOnly,
+  examples,
+  voice = 'en',
 }: {
-  number: NumberView;
+  messages: Messages;
   kind: PromptKind;
   title: string;
   hint?: string;
-  example?: string;
-  /** Who reads the text. */
+  /** In the language of the voice. Absent: a sound to upload, never a text. */
+  examples?: Record<Speaker, string>;
   voice?: Speaker;
-  uploadOnly?: boolean;
 }) {
   const t = useT();
-  const { prompt, save, sound } = usePrompt(number, kind);
-  const [text, setText] = useState(prompt?.text ?? '');
-  const ready = text.trim().length > 1;
-  const uploaded = prompt?.source === 'upload' && !uploadOnly;
+  const { prompt, saved, text, uploaded } = messageOf(messages, kind);
   return (
     <div
       className="grid gap-2 border-b border-rule pb-5 last:border-0 last:pb-0"
@@ -43,55 +34,29 @@ export function PromptEditor({
           <h3 className="font-semibold">{title}</h3>
           {hint && <p className="text-sm text-soft">{hint}</p>}
         </div>
-        <span className="flex gap-1">
-          <Listen name={title} sound={sound} seconds={prompt && prompt.durationMs / 1000} />
-          <IconButton
-            label={t(`Remove: ${title}`, `Supprimer : ${title}`)}
-            disabled={!prompt || save.isPending}
-            className="lg:size-7!"
-            onClick={() => {
-              setText('');
-              save.mutate(null);
-            }}
-          >
-            <Trash2 size={16} />
-          </IconButton>
-        </span>
+        <MessageActions messages={messages} kind={kind} name={title} />
       </div>
-      {!uploadOnly && (
+      {examples && (
         <Textarea
           rows={2}
           aria-label={title}
+          minLength={2}
           maxLength={600}
           placeholder={
             uploaded
               ? t('Your own recording is played.', 'Votre propre enregistrement est joué.')
-              : t(`For instance: ${example}`, `Par exemple : ${example}`)
+              : t(`For instance: ${examples[voice]}`, `Par exemple : ${examples[voice]}`)
           }
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={({ target: { value } }) =>
+            messages.change(kind, value === saved ? undefined : value || !prompt ? { text: value } : null)
+          }
         />
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {!uploadOnly && (
-          <Button
-            size="sm"
-            disabled={!ready || text.trim() === prompt?.text}
-            busy={save.isPending}
-            onClick={() => save.mutate({ text: text.trim(), voice: voice! })}
-          >
-            {t('Save this message', 'Enregistrer ce message')}
-          </Button>
-        )}
-        <UploadSound
-          busy={save.isPending}
-          onPick={(audio) => {
-            setText('');
-            save.mutate({ audio });
-          }}
-        />
+        <UploadSound onPick={(audio) => messages.change(kind, { audio })} />
+        <Waiting messages={messages} kind={kind} />
       </div>
-      <Refusal error={save.error} />
     </div>
   );
 }

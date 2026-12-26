@@ -1,22 +1,23 @@
 'use client';
-import { type ConnectionView, formatPhone, type NumberView } from '@opencall/contracts';
+import type { ConnectionView } from '@opencall/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Settings2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { api, post } from '@/lib/api';
+import { api } from '@/lib/api';
 import { countryName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
-import { useCan, useMe, useNumbers, usePlan } from '@/lib/queries';
-import { run } from '@/phone/run';
+import { useCan, useMembers, useNumbers, usePlan, useTeams } from '@/lib/queries';
 import { Button, Dialog, Failure, Skeleton } from '@/ui/kit';
-import { toast } from '@/ui/toast';
 import { ListHead, Page } from '../parts';
-import { modeName, noticeMissing, noticeMissingText } from '../privacy/recorded';
 import { AddNumber } from './add-number';
+import { reach, whereNumbersStand } from './callers';
 import { Carriers } from './carriers';
 import { ConnectCarrier } from './connect-carrier';
+import { FirstNumber } from './first-number';
 import { NumberEditor } from './number-editor';
+import { NumberRow } from './number-row';
+import { planSentence } from './plan';
 
 export default function NumbersPage() {
   return (
@@ -34,6 +35,8 @@ function Numbers() {
   const chosen = useSearchParams().get('number');
   const { data: numbers, isError, refetch } = useNumbers();
   const { data: plan } = usePlan();
+  const { data: members } = useMembers();
+  const { data: teams } = useTeams();
   const owner = useCan('owner');
   const { data: connections = [] } = useQuery({
     queryKey: ['numbers', 'connections'],
@@ -51,23 +54,17 @@ function Numbers() {
 
   const carriers = connections.filter((c) => !c.managed);
   const canAdd = !!plan || carriers.length > 0;
-  const places = plan?.countries.map((c) => countryName(c, language)).join(', ');
-  const openNow = numbers?.filter((n) => n.openNow).length ?? 0;
+  const states = members && teams && numbers?.map((n) => reach(n, members, teams));
 
   return (
     <Page
       title={t('Numbers', 'Numéros')}
       intro={
-        !!numbers?.length &&
-        (openNow
-          ? t(
-              `${openNow} of ${numbers.length} open now. Outside opening hours, callers hear your message.`,
-              `${openNow} sur ${numbers.length} en service maintenant. Hors horaires, l’appelant entend votre message.`,
-            )
-          : t(
-              'All closed now. Callers hear your message.',
-              'Tous fermés en ce moment. L’appelant entend votre message.',
-            ))
+        !!states?.length &&
+        whereNumbersStand(
+          states.map((r) => r.state),
+          t,
+        )
       }
     >
       {isError ? (
@@ -91,59 +88,29 @@ function Numbers() {
             )}
             {numbers.length ? (
               <ul>
-                {numbers.map((n) => (
+                {numbers.map((n, i) => (
                   <NumberRow
                     key={n.id}
                     number={n}
+                    now={states?.[i]}
                     simulated={connections.some((c) => c.id === n.connectionId && c.kind === 'simulator')}
                   />
                 ))}
               </ul>
             ) : (
-              <div className="py-5">
-                <p className="text-lg font-semibold">
-                  {canAdd
-                    ? t('Add your first number', 'Ajoutez votre premier numéro')
-                    : t('Connect a carrier first', 'Connectez d’abord un opérateur')}
-                </p>
-                <p className="mt-1.5 max-w-xl text-soft">
-                  {canAdd
-                    ? t(
-                        'Everyone in the organization will ring until you choose otherwise.',
-                        'Tout le monde sonnera, jusqu’à ce que vous choisissiez autrement.',
-                      )
-                    : t(
-                        'You plug in your own Twilio account or SIP trunk, choose a number here, and pay the carrier directly.',
-                        'Vous branchez votre compte Twilio ou votre trunk SIP, choisissez un numéro ici, et payez l’opérateur en direct.',
-                      )}
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {canAdd && (
-                    <Button onClick={() => setDialog('add')}>{t('Add a number', 'Ajouter un numéro')}</Button>
-                  )}
-                  {!carriers.length &&
-                    (owner ? (
-                      <Button variant={canAdd ? 'secondary' : 'primary'} onClick={() => setDialog('connect')}>
-                        {t('Connect a carrier', 'Connecter un opérateur')}
-                      </Button>
-                    ) : (
-                      !canAdd && (
-                        <p className="font-semibold">
-                          {t(
-                            'Ask an owner of your organization to do it.',
-                            'Demandez à un propriétaire de votre organisation de le faire.',
-                          )}
-                        </p>
-                      )
-                    ))}
-                </div>
-              </div>
+              <FirstNumber
+                carriers={carriers}
+                onAdd={() => setDialog('add')}
+                onConnect={() => setDialog('connect')}
+              />
             )}
             {plan && (
               <p className="mt-4 text-sm text-soft">
-                {t(
-                  `Your plan: ${plan.numbers.used} of ${plan.numbers.included} number(s) used, ${plan.minutes.used} of ${plan.minutes.included} outgoing minutes this month, to ${places}.`,
-                  `Votre offre : ${plan.numbers.used} numéro(s) sur ${plan.numbers.included}, ${plan.minutes.used} minutes d’appels sortants sur ${plan.minutes.included} ce mois-ci, vers : ${places}.`,
+                {planSentence(
+                  plan,
+                  plan.countries.map((c) => countryName(c, language)),
+                  t,
+                  language,
                 )}
               </p>
             )}
@@ -188,49 +155,5 @@ function Numbers() {
         />
       </Dialog>
     </Page>
-  );
-}
-
-function NumberRow({ number: n, simulated }: { number: NumberView; simulated: boolean }) {
-  const t = useT();
-  const { language } = useLanguage();
-  const router = useRouter();
-  const country = useMe().data?.workspace?.country;
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule py-2">
-      <span className="min-w-0 flex-1 basis-56">
-        <span className="block truncate font-semibold" title={n.label}>
-          {n.label}
-        </span>
-        <span className="block text-sm text-soft">
-          {t('Recorded: ', 'Enregistré : ')}
-          {modeName(n, t, language).toLowerCase()}
-          {noticeMissing(n) && <span className="text-wait">, {noticeMissingText(t)}</span>}
-        </span>
-      </span>
-      <span className="num sm:w-36">{formatPhone(n.e164, country)}</span>
-      <span className={`text-sm sm:w-14 ${n.openNow ? 'text-live' : 'text-soft'}`}>
-        {n.openNow ? t('Open', 'Ouvert') : t('Closed', 'Fermé')}
-      </span>
-      <span className="ml-auto flex justify-end gap-2 sm:w-56">
-        {simulated && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() =>
-              run(async () => {
-                await post('/simulator/call', { numberId: n.id });
-                toast(t('A test call is on its way', 'Un appel test arrive'));
-              })
-            }
-          >
-            {t('Test call', 'Appel test')}
-          </Button>
-        )}
-        <Button size="sm" variant="secondary" onClick={() => router.push(`/settings/numbers?number=${n.id}`)}>
-          <Settings2 size={16} /> {t('Set up', 'Configurer')}
-        </Button>
-      </span>
-    </li>
   );
 }

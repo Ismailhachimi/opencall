@@ -38,6 +38,8 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
   };
   const [form, setForm] = useState(start);
   const [replacing, setReplacing] = useState(false);
+  /** Why a button that was pressed did nothing. */
+  const [said, setSaid] = useState<string>();
   const { provider } = form;
   const save = useSaveAnalysis(() => {
     setReplacing(false);
@@ -52,6 +54,7 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
   const set = (patch: Partial<typeof form>) => {
     test.reset();
     save.reset();
+    setSaid(undefined);
     setForm((f) => ({ ...f, ...patch }));
   };
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
@@ -98,6 +101,14 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
   ];
   const priced = provider === 'openai';
   const submit = () => {
+    if (!dirty) {
+      return setSaid(
+        s.source === 'none'
+          ? t('Choose one of the providers above first.', 'Choisissez d’abord un des fournisseurs ci-dessus.')
+          : t('Nothing to save: nothing has changed.', 'Rien à enregistrer : rien n’a changé.'),
+      );
+    }
+    setSaid(undefined);
     if (!provider) return save.mutate({ provider: null });
     save.mutate({
       provider,
@@ -114,6 +125,19 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
           )
         : null,
     });
+  };
+  const tryIt = () => {
+    setSaid(
+      dirty
+        ? t(
+            'Save the provider first: the test uses what is saved.',
+            'Enregistrez d’abord le fournisseur : l’essai utilise ce qui est enregistré.',
+          )
+        : s.source === 'none'
+          ? t('Choose a provider and save it first.', 'Choisissez d’abord un fournisseur et enregistrez-le.')
+          : undefined,
+    );
+    if (!dirty && s.source !== 'none') test.mutate();
   };
   const modelField = (key: 'record' | 'advice', label: string, hint: string, empty: string) => (
     <Field label={label} hint={hint}>
@@ -317,19 +341,16 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
         )}
         <Refusal error={save.error ?? test.error} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!dirty} busy={save.isPending}>
+          <Button type="submit" busy={save.isPending}>
             {t('Save the provider', 'Enregistrer le fournisseur')}
           </Button>
-          <Button
-            variant="secondary"
-            disabled={dirty || s.source === 'none'}
-            busy={test.isPending}
-            onClick={() => test.mutate()}
-          >
+          <Button variant="secondary" busy={test.isPending} onClick={tryIt}>
             {t('Test', 'Tester')}
           </Button>
           <span role="status">
-            {test.isPending ? (
+            {said ? (
+              <span className="font-semibold">{said}</span>
+            ) : test.isPending ? (
               <span className="text-soft">{t('Asking…', 'Question posée…')}</span>
             ) : test.data?.ok ? (
               <span className="font-semibold text-live">{t('It works.', 'Ça marche.')}</span>
