@@ -1,4 +1,4 @@
-import type { CallbacksView, KbSearchHit } from '@opencall/contracts';
+import type { CallbacksView, CallView, KbSearchHit } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
 import { expect, ok, test } from './helpers.js';
 
@@ -11,11 +11,14 @@ const places = (page: Page) =>
         .filter((b) => b.getBoundingClientRect().left > innerWidth / 2)
         .map((b) => Math.round(b.getBoundingClientRect().left)),
     );
-const noOverflow = async (page: Page) =>
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    'the page does not scroll sideways',
-  ).toBeLessThanOrEqual(0);
+/** The bar changes shape just after the window: a moment is allowed. */
+const noOverflow = (page: Page) =>
+  expect
+    .poll(
+      () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      { message: 'the page does not scroll sideways', timeout: 2000 },
+    )
+    .toBeLessThanOrEqual(0);
 
 test('a call without the mouse, and no control moves', async ({ world }) => {
   await world.addNumber();
@@ -91,8 +94,8 @@ test('somebody who types does not answer by accident, and single keys can be tur
 
 test('to handle: who waits, what was promised, what is left to file', async ({ world }) => {
   await world.addNumber();
-  await world.ring();
   const page = await world.sit(world.owner);
+  await world.ring();
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await page.getByRole('button', { name: 'Hang up' }).click();
@@ -169,6 +172,9 @@ test('to handle: who waits, what was promised, what is left to file', async ({ w
   await first.focus();
   await page.keyboard.press('ArrowDown');
   await expect(second).toBeFocused();
+  await page.getByTestId('promise-row').click();
+  await page.getByRole('button', { name: 'It is done' }).click();
+  await expect.poll(() => sent.at(-1)).toEqual({ nextStepDone: true });
   await page.getByTestId('call-row').press('Enter');
   await page.keyboard.press('s');
   await page.keyboard.type('scratch');
@@ -216,10 +222,11 @@ test('on a small screen, ringing fills it and hang up is never where answer was'
 test('a missed call waits in the list until somebody takes it and is done', async ({ world }) => {
   await world.addNumber({ businessHours: {}, voicemailEnabled: false });
   const page = await world.sit(world.owner);
-  for (const _ of [1, 2]) {
+  for (const calls of [1, 2]) {
     await world.ring();
-    await expect.poll(async () => (await world.active()).length, { timeout: 20_000 }).toBe(1);
-    await expect.poll(async () => (await world.active()).length, { timeout: 20_000 }).toBe(0);
+    const ended = async (): Promise<number> =>
+      (await ok(world.owner.api.get('/api/calls?view=missed'))).filter((c: CallView) => c.endedAt).length;
+    await expect.poll(ended, { timeout: 20_000 }).toBe(calls);
   }
   const row = page.getByTestId('callback-row');
   // One line for the person, not one per call, and it comes by itself.
@@ -228,6 +235,7 @@ test('a missed call waits in the list until somebody takes it and is done', asyn
   await page.getByRole('button', { name: /^Take it/ }).click();
   await expect(row).toContainText('you');
   await row.click();
+  await expect(page.getByRole('button', { name: 'Mark done' })).toBeVisible();
   await page.keyboard.press('e');
   await expect(row).toBeHidden();
   await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
