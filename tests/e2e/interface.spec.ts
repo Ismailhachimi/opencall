@@ -1,0 +1,214 @@
+import type { CallbacksView, KbSearchHit } from '@opencall/contracts';
+import type { Page } from '@playwright/test';
+import { expect, ok, test } from './helpers.js';
+
+/** Where the controls of the bar are. Names change with the state, places do not. */
+const places = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Phone' })
+    .evaluate((bar) =>
+      [...bar.querySelectorAll<HTMLElement>('button')]
+        .filter((b) => b.getBoundingClientRect().left > innerWidth / 2)
+        .map((b) => Math.round(b.getBoundingClientRect().left)),
+    );
+const noOverflow = async (page: Page) =>
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    'the page does not scroll sideways',
+  ).toBeLessThanOrEqual(0);
+
+test('a call without the mouse, and no control moves', async ({ world }) => {
+  await world.addNumber();
+  const bob = await world.hire('Bob Agent');
+  await ok(bob.api.put('/api/me/availability', { data: { availability: 'away' } }));
+  const [page, bobPage] = await Promise.all([world.sit(world.owner), world.sit(bob)]);
+  const status = page.getByTestId('call-status');
+  const idle = await places(page);
+  expect(idle).toHaveLength(6);
+
+  await world.ring();
+  await expect(page.getByTestId('incoming')).toBeVisible();
+  expect(await places(page), 'ringing').toEqual(idle);
+  expect(await page.evaluate(() => document.activeElement?.tagName), 'ringing leaves the focus').toBe('BODY');
+  await page.keyboard.press('a');
+  await expect(status).toHaveText('In conversation');
+  expect(await places(page), 'talking').toEqual(idle);
+
+  await page.keyboard.press('h');
+  await expect(status).toHaveText('On hold');
+  expect(await places(page), 'on hold').toEqual(idle);
+  await expect(page.getByRole('button', { name: 'Resume' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  await expect(status).toHaveText('In conversation');
+  await page.keyboard.press('m');
+  await expect(page.getByRole('button', { name: 'Muted' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('m');
+
+  // The first free colleague that matches: type, then Enter to talk first.
+  await expect(page.getByRole('button', { name: 'Transfer' })).toBeEnabled();
+  await page.keyboard.press('t');
+  await page.keyboard.type('bob');
+  await page.keyboard.press('Enter');
+  await expect(bobPage.getByTestId('incoming')).toContainText('Olivia Owner transfers a call');
+  await bobPage.keyboard.press('a');
+  await expect(page.getByText('You are talking to Bob Agent')).toBeVisible();
+  await page.getByRole('button', { name: 'Hand over' }).press('Enter');
+  await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');
+  // Escape never ends a call.
+  await bobPage.keyboard.press('Escape');
+  await expect(bobPage.getByTestId('call-status')).toHaveText('In conversation');
+  await bobPage.keyboard.press('Shift+X');
+  await expect(bobPage.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+});
+
+test('somebody who types does not answer by accident, and single keys can be turned off', async ({
+  world,
+}) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  await page.keyboard.press('/');
+  await expect(page.getByLabel('Number to call')).toBeFocused();
+  await page.keyboard.type('ma');
+  await world.ring();
+  // The field gives its place to the caller while the person goes on typing.
+  for (const end = Date.now() + 15_000; Date.now() < end && !(await page.getByTestId('incoming').count()); ) {
+    await page.keyboard.type('a', { delay: 50 });
+  }
+  await page.keyboard.type('aa', { delay: 50 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('incoming')).toBeVisible();
+  await page.keyboard.press('Shift+X');
+  await page.waitForTimeout(1200);
+  if (await page.getByTestId('incoming').count()) await page.keyboard.press('Shift+X');
+  await expect(page.getByTestId('incoming')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Account and phone' }).click();
+  await page.getByRole('switch', { name: /Shortcuts with one key/ }).uncheck();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('/');
+  await expect(page.getByLabel('Number to call')).not.toBeFocused();
+});
+
+test('to handle: who waits, what was promised, what is left to file', async ({ world }) => {
+  await world.addNumber();
+  await world.ring();
+  const page = await world.sit(world.owner);
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  const call = await world.lastCall((c) => !!c.endedAt);
+  const waiting = (remote: string, more: object) => ({
+    remote,
+    contact: null,
+    callId: call.id,
+    attempts: 1,
+    since: new Date().toISOString(),
+    waitingSec: 600,
+    number: null,
+    tried: [],
+    assignee: null,
+    why: null,
+    whyKind: null,
+    doNotCall: false,
+    ...more,
+  });
+  const callbacks = {
+    people: [
+      waiting('+33639981204', {
+        contact: { id: '', name: 'Julien Faure', company: 'Menuiserie Faure' },
+        waitingSec: 15_300,
+        why: 'Nobody came this morning.',
+        whyKind: 'voicemail',
+      }),
+      waiting('+33639981205', { attempts: 3, tried: [{ by: { id: '', name: 'Hugo M' }, at: new Date() }] }),
+    ],
+    promises: [
+      {
+        callId: call.id,
+        remote: '+33639981211',
+        who: 'Thomas Girard',
+        text: 'Send the agreement',
+        due: '2020-01-02',
+        agent: null,
+      },
+    ],
+  } as unknown as CallbacksView;
+  const hit: KbSearchHit = {
+    id: '',
+    path: 'a.md',
+    title: 'Wood',
+    say: '',
+    excerpt: 'A \u0001scratch\u0002 is repaired',
+    internal: true,
+  };
+  const sent: unknown[] = [];
+  await page.route('**/api/callbacks', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: callbacks });
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200 });
+  });
+  await page.route('**/api/knowledge', (route) =>
+    route.fulfill({ json: [{ id: '', path: 'a.md', title: 'Wood' }] }),
+  );
+  await page.route('**/api/knowledge/search?*', (route) => route.fulfill({ json: [hit] }));
+  await page.route('**/insight', async (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200 });
+  });
+  await page.goto('/inbox');
+  for (const title of ['To call back', 'Promised on the phone', 'To file']) {
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  }
+  const [first, second] = [page.getByTestId('callback-row').first(), page.getByTestId('callback-row').last()];
+  await expect(first).toContainText('“Nobody came this morning.”');
+  await expect(second).toContainText('3 calls missed, Hugo tried');
+  await page.getByRole('button', { name: 'Take it, Julien Faure' }).click();
+  await expect.poll(() => sent).toEqual([{ remote: '+33639981204', assigneeId: world.owner.memberId }]);
+
+  // The keyboard goes down the list.
+  await first.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(second).toBeFocused();
+  await page.getByTestId('call-row').press('Enter');
+  await page.keyboard.press('s');
+  await page.keyboard.type('scratch');
+  await expect(page.getByText('For us only: do not read it out.')).toBeVisible();
+
+  await page.getByLabel('Why this call?').fill('Asks for a quote');
+  await page.getByRole('button', { name: 'Call back on…' }).click();
+  await page.getByLabel('Day to call back').fill('2030-03-02');
+  await page.getByRole('button', { name: 'Keep this day' }).click();
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({
+      why: 'Asks for a quote',
+      nextStep: 'Call back: Asks for a quote',
+      nextStepDue: '2030-03-02',
+    });
+  await expect(page.getByTestId('call-row')).toBeHidden();
+  await expect.poll(async () => (await world.lastCall()).archivedAt).toBeTruthy();
+});
+
+test('on a small screen, ringing fills it and hang up is never where answer was', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(page);
+  await world.ring();
+  const incoming = page.getByTestId('incoming');
+  const answer = incoming.getByRole('button', { name: 'Answer' });
+  const [no, yes] = [
+    await incoming.getByRole('button', { name: 'Decline' }).boundingBox(),
+    await answer.boundingBox(),
+  ];
+  expect(no!.x).toBeLessThan(yes!.x);
+  await answer.click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  const hangUp = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
+  expect(hangUp!.x + hangUp!.width).toBeLessThan(yes!.x);
+  for (const width of [390, 1024, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await noOverflow(page);
+  }
+  await page.getByRole('button', { name: 'Hang up' }).click();
+});

@@ -62,8 +62,8 @@ export default function NumbersPage() {
                 key={n.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule py-2"
               >
-                <span className="grid min-w-60 flex-1 grid-cols-[minmax(0,1fr)_4rem_10rem] items-baseline gap-3">
-                  <span className="font-semibold">{n.label}</span>
+                <span className="grid min-w-60 flex-1 grid-cols-[minmax(0,1fr)_4rem_10rem] max-sm:basis-full max-sm:grid-cols-[minmax(0,1fr)_4rem_auto] items-baseline gap-3">
+                  <span className="truncate font-semibold">{n.label}</span>
                   <span className={`text-sm ${n.openNow ? 'text-live' : 'text-soft'}`}>
                     {n.openNow ? t('Open', 'Ouvert') : t('Closed', 'Fermé')}
                   </span>

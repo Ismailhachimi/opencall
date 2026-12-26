@@ -49,7 +49,7 @@ export default function ContactsPage() {
           onChange={setSearch}
           label={t('Search contacts', 'Rechercher un contact')}
           placeholder={t('Name, company, number', 'Nom, entreprise, numéro')}
-          className="w-64!"
+          className="w-64! max-lg:w-auto! max-lg:min-w-0 max-lg:flex-1"
         />
         <Button onClick={() => setEditing('new')}>
           <Plus size={16} /> {t('New contact', 'Nouveau contact')}

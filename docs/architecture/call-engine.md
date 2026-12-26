@@ -49,4 +49,4 @@ So two agents who press Answer together are served one after the other. The firs
 
 ## Adding a behaviour
 
-Change the engine inside `change`, add the step to `describe` in `apps/web/src/app/(app)/inbox/call-detail.tsx`, and write a scenario in `tests/e2e`.
+Change the engine inside `change`, add the step to `describe` in `apps/web/src/app/(app)/calls/[id]/history.tsx`, and write a scenario in `tests/e2e`.

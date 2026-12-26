@@ -594,7 +594,7 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   return (
     <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-rule bg-paper px-6 py-3 max-lg:px-4">
       <h1 className="text-xl">{title}</h1>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:not-empty:grow">{children}</div>
     </header>
   );
 }
