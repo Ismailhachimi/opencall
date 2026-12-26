@@ -7,6 +7,8 @@ import type {
   CallView,
   CoachingView,
   InsightView,
+  KbAnswer,
+  KbGapView,
   ProgressView,
   ReviewView,
   TopicView,
@@ -377,6 +379,56 @@ test('a provider that fails', async ({ world }) => {
   sql(`update transcripts set updated_at = now() - interval '3 minutes' where call_id = '${tooMuch}'`);
   expect((await analysed(world.owner, tooMuch, 'skipped')).reason).toBe('limit');
   expect(ai.of(key)).toHaveLength(0);
+});
+
+test('questions of customers meet the knowledge base', async ({ world }) => {
+  await world.addNumber();
+  const agent = await world.hire('Ada Agent');
+  const { workspaceId, key } = await plug(world);
+  const call = async () => {
+    const id = pastCall(world, workspaceId, agent);
+    transcribe(id);
+    await wake(world.owner);
+    return { id, content: (await analysed(world.owner, id)).content! };
+  };
+  const gaps = (): Promise<KbGapView[]> => ok(world.owner.api.get('/api/knowledge/gaps'));
+  const ask = (question: string): Promise<KbAnswer> =>
+    ok(agent.api.post('/api/knowledge/ask', { data: { question } }));
+
+  const first = await call();
+  expect(first.content.questions).toMatchObject([{ documentId: null, evidence: { voice: 'them' } }]);
+  await expect
+    .poll(gaps)
+    .toMatchObject([{ question: 'Livrez-vous le samedi ?', calls: [{ callId: first.id, atMs: 15_000 }] }]);
+  expect(await ask('Livrez-vous le samedi ?')).toEqual({ answer: null, internal: false, sources: [] });
+
+  const page = (path: string, body: string, internal = false) =>
+    ok(world.owner.api.post('/api/knowledge', { data: { path, title: path, body, internal } }));
+  const { id: delivery } = await page('livraison.md', 'Nous livrons le samedi matin partout en France.');
+  await page('remises.md', 'Une remise de dix pour cent est possible après accord.', true);
+  const second = await call();
+  expect(second.content.questions).toMatchObject([{ documentId: delivery }]);
+  expect((await gaps())[0]!.calls, 'no longer missing').toHaveLength(1);
+
+  const quote = 'Nous livrons le samedi matin partout en France.';
+  expect(await ask('Livrez-vous le samedi ?')).toMatchObject({
+    internal: false,
+    sources: [{ documentId: delivery, quote }],
+  });
+  expect(
+    ai.of(key, 'answer').at(-1)!.system,
+    'internal pages come only when the others say nothing',
+  ).not.toContain('dix pour cent');
+  expect(await ask('Quelle remise puis-je faire ?')).toMatchObject({
+    internal: true,
+    sources: [{ path: 'remises.md' }],
+  });
+  await plug(world, 'liar');
+  expect((await ask('Livrez-vous le samedi ?')).answer, 'without a true quote, no answer').toBeNull();
+  await plug(world, 'ok', { monthlyLimitUsd: 0 });
+  const data = { question: 'Livrez-vous le samedi ?' };
+  const refused = await agent.api.post('/api/knowledge/ask', { data });
+  expect([refused.status(), (await refused.json()).reason]).toEqual([409, 'limit']);
 });
 
 test('what is not switched on is not analysed', async ({ world }) => {

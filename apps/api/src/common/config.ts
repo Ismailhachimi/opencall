@@ -89,6 +89,7 @@ const env = z.object({
   EMAIL_FROM: z.string().default('OpenCall <opencall@localhost>'),
   /** Proxies in front of our gateway (CIDR), so that rate limits see the real visitor. */
   TRUSTED_PROXIES: list(''),
+  /** Also for the web pages imported into the knowledge base. */
   WEBHOOKS_ALLOW_PRIVATE: flag,
   /**
    * The language model that reads transcripts, for every organization of this server that did not choose its own.
@@ -104,6 +105,11 @@ const env = z.object({
   AI_PRICES: prices,
   /** Per organization. */
   AI_MONTHLY_LIMIT_USD: z.coerce.number().min(0).default(20),
+  /**
+   * Knowledge base given to the language model, in tokens. Beyond it, only the closest pages are given. A model
+   * running on this server's own processor needs far less, about 4000.
+   */
+  KB_PROMPT_TOKENS: z.coerce.number().int().min(1000).max(500_000).default(60_000),
   PORT: z.coerce.number().default(4000),
 });
 

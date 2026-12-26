@@ -10,8 +10,11 @@ interface Request {
   key: string;
   system: string;
   lines: Line[];
+  /** The pages of the knowledge base that came with it, and the question of a salesperson. */
+  pages: { number: number; text: string }[];
+  user: string;
   /** Which question we were asked, told by the shape of the answer it wants. */
-  kind: 'record' | 'sentiment' | 'coaching' | 'test';
+  kind: 'record' | 'sentiment' | 'coaching' | 'answer' | 'test';
 }
 /** Written in the key, so that tests running side by side each get their own provider. */
 export type Fault = 'ok' | 'liar' | 'obedient' | 'busy-once' | 'bad-key' | 'no-money' | 'refuses' | 'garbage';
@@ -43,10 +46,14 @@ export class FakeAi {
       const last = body.messages.at(-1).content;
       const tool = Array.isArray(last) && last.find((b: { type: string }) => b.type === 'tool_result');
       const fields = Object.keys(body.output_config.format.schema.properties);
+      const system = body.system.map((b: { text: string }) => b.text).join('\n');
+      const pages = system.matchAll(/<page number="(\d+)"[^>]*>\n([\s\S]*?)\n<\/page>/g);
       const request: Request = {
         model: body.model,
         key: String(req.headers.authorization).replace('Bearer ', ''),
-        system: body.system.map((b: { text: string }) => b.text).join('\n'),
+        system,
+        pages: [...pages].map(([, number, text]) => ({ number: Number(number), text: text! })),
+        user: Array.isArray(last) ? last.at(-1).text : last,
         lines: tool ? tool.content.split('\n').map((l: string) => JSON.parse(l)) : [],
         kind: fields.includes('why')
           ? 'record'
@@ -54,7 +61,9 @@ export class FakeAi {
             ? 'coaching'
             : fields.includes('value')
               ? 'sentiment'
-              : 'test',
+              : fields.includes('sources')
+                ? 'answer'
+                : 'test',
       };
       this.requests.push(request);
       const fault = request.key.split('.')[1] as Fault;
@@ -94,8 +103,18 @@ export class FakeAi {
 }
 
 const INVENTED = 'nous vous offrons la livraison à vie';
-function write({ kind, lines, system }: Request, fault: Fault) {
+function write({ kind, lines, system, pages, user }: Request, fault: Fault) {
   if (kind === 'test') return { ok: true };
+  /** The page about the only two subjects that the tests talk about. */
+  const page = pages.find((p) =>
+    (/samedi/i.test(user || '') || kind === 'record' ? /samedi/i : /remise/i).test(p.text),
+  );
+  if (kind === 'answer') {
+    const quote = fault === 'liar' ? INVENTED : page?.text.split('\n').at(-1);
+    return page
+      ? { answer: `D’après nos pages : ${quote}`, sources: [{ page: page.number, quote }] }
+      : { answer: null, sources: [] };
+  }
   const find = (speaker: Line['speaker'], words: RegExp) => {
     const line = lines.find((l) => l.speaker === speaker && words.test(l.text));
     if (!line) return null;
@@ -151,7 +170,7 @@ function write({ kind, lines, system }: Request, fault: Fault) {
     next_steps: list(promise, { text: 'Rappeler le client', due: null, owner: 'agent' }),
     objections: list(doubt, { answer: promise, kind: 'price' }),
     chapters: [{ line: 1, title: 'Accueil' }],
-    questions: list(question, { text: 'Livrez-vous le samedi ?', page: null }),
+    questions: list(question, { text: 'Livrez-vous le samedi ?', page: page?.number ?? null }),
     speaks_to_ai: !!order,
   };
 }

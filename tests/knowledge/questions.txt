@@ -1,0 +1,50 @@
+direct | C'est combien la formule Pro par mois ? | tarifs/abonnements.md
+direct | Est-ce que l'essai gratuit est limité dans le temps ? | tarifs/essai.md
+direct | Vous êtes certifiés NF525 ? | juridique/conformite-fiscale.md
+direct | Quel est le préavis pour résilier un contrat annuel ? | juridique/resiliation.md
+direct | Le support est ouvert jusqu'à quelle heure le samedi ? | support/horaires.md objections/panne.md
+direct | Vous êtes compatibles avec Uber Eats ? | produits/livraison.md
+direct | Combien coûte l'installation sur place par un technicien ? | tarifs/mise-en-service.md
+direct | Où sont hébergées mes données ? | juridique/donnees-personnelles.md
+direct | Quelle remise je peux faire sans demander à mon responsable ? | tarifs/remises.md
+direct | C'est quoi la différence entre vous et Comptoria ? | concurrence/comptoria.md
+paraphrase | Alors moi ce qui me fait peur c'est que tout s'arrête en plein coup de feu | objections/panne.md
+paraphrase | Si la box Orange lâche, je peux quand même encaisser mes clients ? | produits/caisse.md objections/panne.md
+paraphrase | Les gens réservent et après ils viennent pas, vous avez un truc contre ça ? | produits/reservations.md
+paraphrase | Il me dit que son beau-frère a pris un truc qui coûte zéro euro, je réponds quoi ? | concurrence/gratuit.md
+paraphrase | Je dois en discuter avec ma femme avant de signer quoi que ce soit | objections/reflechir.md
+paraphrase | Mon plus vieux serveur sait à peine envoyer un texto, il va être perdu | objections/peur-changement.md
+paraphrase | Je vends mon resto dans quatre mois, je suis coincé avec vous ? | juridique/resiliation.md
+paraphrase | L'argent des clients, il arrive quand à la banque ? | tarifs/paiement-carte.md
+paraphrase | On a tapé 180 euros au lieu de 18, comment je rends la différence à la dame ? | support/remboursement-client.md
+paraphrase | Je sais jamais combien me rapporte vraiment un plat une fois les ingrédients payés | produits/stocks.md
+paraphrase | Et pour savoir qui a bossé combien d'heures à la fin du mois ? | produits/planning.md
+paraphrase | Le prospect n'était pas là à l'heure prévue pour la visio, je fais quoi ? | playbooks/rendez-vous-manque.md
+paraphrase | J'ai pas les sous pour tout sortir d'un coup, on peut étaler ? | tarifs/aides.md
+paraphrase | Je suis déjà lié à une autre boîte jusqu'en juin | objections/deja-equipe.md
+paraphrase | Le monsieur hurle parce que personne ne l'a rappelé, comment je le calme ? | playbooks/client-mecontent.md
+paraphrase | J'ai un inspecteur des impôts devant moi, il me demande un papier sur le logiciel | juridique/conformite-fiscale.md
+misspelt | conbien sa coute la tablete en plus | tarifs/abonnements.md produits/materiel.md
+misspelt | limprimente de la cuisine clignotte rouge | support/imprimante.md
+misspelt | vou prené les ticket restau swill et edenraide | tarifs/paiement-carte.md
+misspelt | jé oublier mon mots de passe | support/connexion.md
+misspelt | reservation en ligne comision par couver | produits/reservations.md
+misspelt | on peu changé les pri de la carte nous meme | support/modifier-carte.md
+misspelt | est ce que sa marche avec teur eat et délivrou | produits/livraison.md
+misspelt | le terminale de paiment repond plus | support/panne-terminal.md
+misspelt | conpatible avec penny lane pour la conta | produits/integrations.md
+misspelt | un programe de fidelitée pour les abitués | produits/fidelite.md
+english | How much is the Premium plan per month? | tarifs/abonnements.md
+english | Can customers order and pay from their phone at the table? | produits/commande-qr.md
+english | Can I cancel whenever I want? | objections/engagement.md juridique/resiliation.md
+english | I run four restaurants, can I manage them together? | produits/multi-etablissements.md
+none | Est-ce que vous faites aussi les sites web pour restaurants ? |
+none | Vous pouvez me connecter avec mon logiciel de gestion de cave à vin ? |
+none | Vous avez des bureaux à Lyon où je pourrais passer ? |
+none | Est-ce que la caisse parle arabe ou chinois pour mes cuisiniers ? |
+none | Vous proposez une assurance contre le vol des tablettes ? |
+none | On peut commander à la voix, sans toucher l'écran ? |
+none | Combien vous avez de clients en France ? |
+none | Vous reprenez les cartes cadeaux que j'ai déjà vendues ? |
+none | Est-ce que ça marche pour un salon de coiffure ? |
+none | Vous acceptez les paiements en bitcoin ? |

@@ -88,7 +88,8 @@ export class Ai {
           user: request.user,
           schema: request.schema,
           maxTokens,
-          effort: request.effort ?? 'medium',
+          // Somebody is waiting, maybe with a customer on the phone.
+          effort: request.effort ?? (interactive ? 'low' : 'medium'),
           // A model without a graphics card can take ten minutes for one call.
           timeoutMs: setup.provider === 'ollama' ? 15 * 60_000 : interactive ? 60_000 : 5 * 60_000,
         });

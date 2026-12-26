@@ -32,7 +32,14 @@ import {
 
 const { callInsights, calls, topics, workspaces } = schema;
 type Correction = z.infer<typeof correctInsightInput>;
-type Result = { content: InsightContent; topicId: string | null; model: string; reason: string | null };
+type Result = {
+  content: InsightContent;
+  topicId: string | null;
+  model: string;
+  reason: string | null;
+  /** The questions were compared to the pages, so one without a page is really missing from them. */
+  compared: boolean;
+};
 
 /** A server without a graphics card needs many minutes for a longer call. */
 const LOCAL_MAX_MINUTES = 15;
@@ -126,7 +133,7 @@ export class Insights implements OnApplicationBootstrap {
       if (!draft.ok) return draft.skipped;
       const { summary, why } = draft.value;
       const content = { ...emptyContent(), summary: clip(summary, 1500), why: clip(why, 200) };
-      return { content, topicId: null, model: draft.model, reason: 'draft' };
+      return { content, topicId: null, model: draft.model, reason: 'draft', compared: false };
     }
 
     const said = s.lines.filter((l) => l.voice !== 'us').map((l) => l.words.map((w) => w.text).join(' '));
@@ -149,10 +156,16 @@ export class Insights implements OnApplicationBootstrap {
       list,
       pages.pages,
     );
-    return { content, topicId, model: record.model, reason: request.cut ? 'first_part' : null };
+    return {
+      content,
+      topicId,
+      model: record.model,
+      reason: request.cut ? 'first_part' : null,
+      compared: request.compared,
+    };
   }
 
-  private async finish(s: Spoken, { content, topicId, model, reason }: Result) {
+  private async finish(s: Spoken, { content, topicId, model, reason, compared }: Result) {
     const { workspaceId, id: callId } = s.call;
     const saved = await this.db.transaction(async (tx) => {
       // A call erased in the meantime has no row left, and nothing is written.
@@ -184,7 +197,7 @@ export class Insights implements OnApplicationBootstrap {
         .where(eq(callInsights.callId, callId));
       return true;
     });
-    if (!saved) return;
+    if (!saved || !compared) return;
     for (const q of content.questions.filter((q) => !q.documentId)) {
       const { quote, atMs } = q.evidence;
       await this.knowledge.recordGap(workspaceId, { question: q.text, callId, quote, atMs });
