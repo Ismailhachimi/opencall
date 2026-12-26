@@ -117,7 +117,14 @@ export function Versions({ id }: { id: string }) {
                 </Button>
               )}
             </div>
-            {changed.length ? (
+            {!older && against === 'before' ? (
+              <p className="mt-6 text-soft">
+                {t(
+                  'This is the first version: there is nothing before it to compare with.',
+                  'C’est la première version : il n’y a rien avant elle à comparer.',
+                )}
+              </p>
+            ) : changed.length ? (
               changed.map(([label, key], i) => (
                 <section key={key} className="mt-6">
                   <SectionTitle note={i === 0 && <DifferenceKey />}>{label}</SectionTitle>

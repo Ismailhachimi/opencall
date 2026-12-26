@@ -16,7 +16,7 @@ export default function ProgressPage() {
         <p className="text-soft">
           {t(
             'Only you can open this page. No manager sees it.',
-            'Vous seul pouvez ouvrir cette page. Aucun responsable ne la voit.',
+            'Cette page n’est visible que par vous. Aucun responsable ne la voit.',
           )}
         </p>
       </PageHeader>
