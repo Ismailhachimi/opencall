@@ -88,6 +88,6 @@ Bug reports, translations, carrier reports and code are welcome: [CONTRIBUTING.m
 
 [MIT](LICENSE). Use it, change it, host it, sell it. Keep the copyright notice.
 
-The Docker images also use, as separate programs, [LiveKit](https://github.com/livekit) (Apache-2.0), [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with the voices LJSpeech (public domain) and [SIWIS](https://datashare.ed.ac.uk/handle/10283/2353) (CC BY 4.0), [Asterisk](https://www.asterisk.org) (GPL-2.0, simulator only) and FFmpeg. The typefaces are [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [B612](https://github.com/polarsys/b612) (OFL-1.1). Optional parts have their own licenses: see [NOTICE.md](NOTICE.md).
+The Docker images also use, as separate programs, [LiveKit](https://github.com/livekit) (Apache-2.0), [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with the voices LJSpeech (public domain) and [SIWIS](https://datashare.ed.ac.uk/handle/10283/2353) (CC BY 4.0), [Asterisk](https://www.asterisk.org) (GPL-2.0, for the simulator and for the registration with carriers) and FFmpeg. The typefaces are [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [B612](https://github.com/polarsys/b612) (OFL-1.1). Optional parts have their own licenses: see [NOTICE.md](NOTICE.md).
 
 OpenCall is an independent project, not affiliated with Aircall, Twilio or the other companies named here. Their names belong to them.
