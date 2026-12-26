@@ -3,7 +3,7 @@ import { type AccessLogView, formatPhone } from '@opencall/contracts';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { when } from '@/lib/format';
+import { dayAndTime } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, Failure, Skeleton } from '@/ui/kit';
@@ -66,8 +66,8 @@ export function Accesses() {
                 ) : (
                   <span className="num">{formatPhone(r.remote, country)}</span>
                 ))}
-              <time className="num text-right text-sm text-soft sm:w-32" dateTime={r.at}>
-                {when(r.at, language)}
+              <time className="num text-right text-sm text-soft sm:w-44" dateTime={r.at}>
+                {dayAndTime(r.at, language)}
               </time>
             </li>
           ))}

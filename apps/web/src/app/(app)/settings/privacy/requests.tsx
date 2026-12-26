@@ -1,12 +1,13 @@
 'use client';
 import { formatPhone, type PhoneRuleView } from '@opencall/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { fullDate } from '@/lib/format';
+import { dayAndTime } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
-import { Button, Failure, Field, Input, SearchField, Select, Skeleton } from '@/ui/kit';
+import { Button, Failure, Field, IconButton, Input, SearchField, Select, Skeleton } from '@/ui/kit';
 import { Confirm, ListHead, Refusal } from '../parts';
 
 type Wish = 'doNotCall' | 'neverRecord';
@@ -133,33 +134,36 @@ export function Requests() {
             {found.slice(0, shown).map((rule) => (
               <li
                 key={rule.e164}
-                className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule py-2"
+                className="flex min-h-11 flex-wrap items-center gap-x-4 border-b border-rule py-1.5"
               >
-                <span className="num basis-44 font-semibold">{formatPhone(rule.e164, country)}</span>
-                <span className="flex flex-1 flex-wrap items-center gap-2">
+                <span className="num basis-full font-semibold sm:basis-44">
+                  {formatPhone(rule.e164, country)}
+                </span>
+                <span className="flex flex-1 flex-wrap items-center gap-x-4">
                   {(['doNotCall', 'neverRecord'] as const).map(
                     (key) =>
                       rule[key] && (
-                        <Button
-                          key={key}
-                          size="sm"
-                          variant="secondary"
-                          aria-label={t(
-                            `Withdraw “${wishes[key]}” for ${rule.e164}`,
-                            `Retirer « ${wishes[key]} » pour ${rule.e164}`,
-                          )}
-                          onClick={() => {
-                            withdraw.reset();
-                            setWithdrawing({ rule, wish: key });
-                          }}
-                        >
+                        <span key={key} className="flex items-center gap-1 sm:basis-52">
                           {wishes[key]}
-                        </Button>
+                          <IconButton
+                            label={t(
+                              `Withdraw “${wishes[key]}” for ${rule.e164}`,
+                              `Retirer « ${wishes[key]} » pour ${rule.e164}`,
+                            )}
+                            className="lg:size-7!"
+                            onClick={() => {
+                              withdraw.reset();
+                              setWithdrawing({ rule, wish: key });
+                            }}
+                          >
+                            <X size={16} />
+                          </IconButton>
+                        </span>
                       ),
                   )}
                 </span>
                 <span className="text-sm text-soft">
-                  {fullDate(rule.at, language)}
+                  {dayAndTime(rule.at, language)}
                   {rule.by && `, ${rule.by}`}
                 </span>
               </li>

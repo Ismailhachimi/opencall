@@ -429,6 +429,39 @@ test('settings are for owners and admins, and a key stays where it was sent', as
   });
 });
 
+test('an owner repairs a refused key on the page, and never sees it again', async ({ world }) => {
+  await world.addNumber();
+  await plug(world, 'bad-key');
+  const page = await world.sit(world.owner, '/settings/analysis');
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.getByText('The key is refused. Type it again.').first()).toBeVisible();
+  await expect(page.getByText('Stopped.')).toBeVisible();
+
+  const good = `${randomBytes(6).toString('hex')}.ok`;
+  await page.getByRole('button', { name: 'Replace the key' }).click();
+  await page.getByLabel('Key', { exact: true }).fill(good);
+  await page.getByRole('button', { name: 'Save the provider' }).click();
+  await expect(page.getByText('It is never shown again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.getByText('It works.')).toBeVisible();
+  expect(ai.of(good, 'test').length).toBeGreaterThan(0);
+  expect(await page.content()).not.toContain(good);
+
+  await page.getByLabel('Limit per month, in dollars').fill('5');
+  await page.getByLabel('Advice per person and per week').fill('2');
+  await page.getByRole('button', { name: 'Save the limits' }).click();
+  await expect(page.getByText('Limit: $5.00')).toBeVisible();
+  expect(await ok(world.owner.api.get('/api/ai/settings'))).toMatchObject({
+    monthlyLimitUsd: 5,
+    coachingPerWeek: 2,
+  });
+
+  await page.getByText('Calls, recordings and search work the same.').click();
+  await page.getByRole('button', { name: 'Save the provider' }).click();
+  await expect(page.getByText('Nothing is spent without a provider.')).toBeVisible();
+  expect(await ok(world.owner.api.get('/api/ai/settings'))).toMatchObject({ source: 'none', hasKey: false });
+});
+
 test('people correct the record, and write it when there is no provider', async ({ world }) => {
   await world.addNumber();
   const [agent, other] = [await world.hire('Ada Agent'), await world.hire('Otto Other')];

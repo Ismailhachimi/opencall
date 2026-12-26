@@ -6,7 +6,7 @@ Analysis needs transcripts, the switches of the organization (privacy settings) 
 
 ## Choose who pays
 
-- **Each organization**: Settings, then provider and key. Nothing to do on the server.
+- **Each organization**: Settings, Call analysis: provider and key. Nothing to do on the server.
 - **The server, for everybody**: fill `AI_PROVIDER` and `AI_API_KEY` in `.env`, then `make up`. Each organization may spend `AI_MONTHLY_LIMIT_USD` a month (20 by default). One that sets its own key uses it instead.
 
 | Provider    | Settings                                                                                                            |

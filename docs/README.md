@@ -16,6 +16,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Know why X was chosen                                | [decisions/](decisions/)                                   |
 | See what the product does, against Aircall           | [features/README.md](features/README.md)                   |
 | Design a screen                                      | [features/design-system.md](features/design-system.md)     |
+| Change a page of the settings                        | [features/settings.md](features/settings.md)               |
 | Run, test or debug locally                           | [runbooks/development.md](runbooks/development.md)         |
 | Put it in production                                 | [runbooks/deployment.md](runbooks/deployment.md)           |
 | Put it on a VPS with Dokploy                         | [runbooks/dokploy.md](runbooks/dokploy.md)                 |

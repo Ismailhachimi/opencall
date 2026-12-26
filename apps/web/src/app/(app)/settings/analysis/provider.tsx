@@ -99,10 +99,9 @@ export function Provider({ settings: s }: { settings: AiSettingsView }) {
   const priced = provider === 'openai';
   const submit = () => {
     if (!provider) return save.mutate({ provider: null });
-    const anthropic = provider === 'anthropic';
     save.mutate({
       provider,
-      baseUrl: anthropic ? null : form.baseUrl.trim() || null,
+      baseUrl: form.baseUrl.trim() || null,
       ...(form.key.trim() && { key: form.key.trim() }),
       insightModel: form.record.trim() || null,
       coachingModel: provider === 'ollama' ? null : form.advice.trim() || null,
