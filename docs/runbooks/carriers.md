@@ -46,7 +46,7 @@ Settings, Numbers, **Connect a carrier**, SIP trunk.
 
 At the carrier, send calls to `sip:YOUR_SERVER:5060`.
 
-The server must have a public address: a name or an address on a private network is refused, except with `SIMULATOR=true`.
+The carrier's server must be on the internet: a name or an address on a private network is refused, except with `SIMULATOR=true`.
 
 ## A trunk that wants a registration
 
@@ -76,6 +76,6 @@ To read what the carrier says (names and numbers appear, passwords do not):
 docker compose exec sipgw asterisk -rx 'pjsip set logger on' && docker compose logs -f sipgw
 ```
 
-Limits: UDP only, and one connection per account. A second connection with the same username takes the calls of the first. After a carrier changes the password, connect it again: a saved password cannot be edited yet.
+Limits: UDP only, and one connection per account. A second connection with the same username takes the calls of the first. A saved password cannot be edited yet: if the carrier changes it, remove the numbers and the connection, then add them again. Their settings are lost, the history of calls stays.
 
 If your carrier can send calls to a fixed address instead, prefer that: one piece less.
