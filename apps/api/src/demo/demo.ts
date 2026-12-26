@@ -9,26 +9,14 @@ import type { PgTable } from 'drizzle-orm/pg-core';
 import { loadConfig } from '../common/config.js';
 import { seal } from '../common/crypto.js';
 import { refreshWords } from '../knowledge/pages.js';
-import {
-  ASIDES,
-  FIRST_NAMES,
-  GAPS,
-  LAST_NAMES,
-  PAGES,
-  SCRIPTS,
-  SLOTS,
-  TAGS,
-  TOPICS,
-  TRADES,
-  VOICEMAILS,
-} from './texts.js';
+import { TEXTS } from './texts.js';
 
 /**
- * Fills a demonstration organization on a development machine: `make demo`, and `make demo-remove` to delete it.
+ * Fills a demonstration organization on a development machine: `make demo`, in French with
+ * `DEMO_LANGUAGE=fr make demo`, and `make demo-remove` to delete it. The words are in one file per language.
  * Everything is invented, and drawn from a fixed seed: two runs on the same day give the same calls.
  */
 const WORKSPACE = '00000000-0000-7000-8000-00000000de30';
-const TIMEZONE = 'Europe/Paris';
 const WEEKS = 12;
 const [SECOND, MINUTE, HOUR, DAY] = [1000, 60_000, 3_600_000, 86_400_000];
 /** As in the privacy settings below: the sound and the words go, the summary stays. */
@@ -40,13 +28,14 @@ const FOLDER = 'recordings/demo';
 const HOURS: BusinessHours = Object.fromEntries(
   ['1', '2', '3', '4', '5'].map((day) => [day, [['09:00', '18:00']]]),
 );
-const PEOPLE = [
-  ['claire', 'Claire Fontaine', 'owner', 0.4],
-  ['hugo', 'Hugo Delorme', 'supervisor', 0.6],
-  ['emma', 'Emma Laurent', 'agent', 1.3],
-  ['malik', 'Malik Haddad', 'agent', 1.2],
-  ['sofia', 'Sofia Marchetti', 'agent', 1],
-  ['yanis', 'Yanis Belkacem', 'agent', 0.9],
+/** In the order of `people` in the texts. The weight is their share of the calls. */
+const ROLES = [
+  ['owner', 0.4],
+  ['supervisor', 0.6],
+  ['agent', 1.3],
+  ['agent', 1.2],
+  ['agent', 1],
+  ['agent', 0.9],
 ] as const;
 
 type Row<T extends PgTable> = T['$inferInsert'];
@@ -78,6 +67,13 @@ if (
   );
   process.exit(1);
 }
+const asked = process.env.DEMO_LANGUAGE || 'en';
+if (asked !== 'en' && asked !== 'fr') {
+  console.error(`DEMO_LANGUAGE is "en" or "fr", not "${asked}".`);
+  process.exit(1);
+}
+const TEXT = TEXTS[asked];
+const { language } = TEXT;
 const { db, pool } = createDb(config.DATABASE_URL);
 const folder = join(config.STORAGE_DIR, FOLDER);
 try {
@@ -109,6 +105,7 @@ async function fill(db: Db) {
     numbers,
     numberAssignees,
     privacySettings,
+    aiSettings,
     topics,
     tags,
     contacts,
@@ -117,14 +114,25 @@ async function fill(db: Db) {
     kbVersions,
     kbGaps,
   } = schema;
-  /** Midnight, `days` ago, on a clock in Paris. */
+  /** Midnight, `days` ago, on a clock of the company. */
   const midnight = (days: number) => {
-    const day = new Date(now - days * DAY).toLocaleDateString('sv-SE', { timeZone: TIMEZONE });
+    const day = new Date(now - days * DAY).toLocaleDateString('sv-SE', { timeZone: TEXT.timezone });
     const utc = Date.parse(`${day}T00:00:00Z`);
     const shift = Date.parse(
-      `${new Date(utc).toLocaleString('sv-SE', { timeZone: TIMEZONE }).replace(' ', 'T')}Z`,
+      `${new Date(utc).toLocaleString('sv-SE', { timeZone: TEXT.timezone }).replace(' ', 'T')}Z`,
     );
     return utc - (shift - utc);
+  };
+  /** Sundays, Christmas and the first of January. */
+  const dayOff = (noon: Date) =>
+    noon.getUTCDay() === 0 || ['12-25', '01-01'].includes(noon.toISOString().slice(5, 10));
+  /** Noon of the `n`th working day after this moment, or before it. */
+  const workday = (ms: number, n: number) => {
+    for (let left = Math.abs(n); ; ms += Math.sign(n) * DAY) {
+      const day = new Date(ms).toLocaleDateString('sv-SE', { timeZone: TEXT.timezone });
+      const noon = new Date(`${day}T12:00:00Z`);
+      if (noon.getUTCDay() !== 6 && !dayOff(noon) && left-- <= 0) return noon;
+    }
   };
   const today = new Date(midnight(0) + 12 * HOUR).getUTCDay() || 7;
   const firstDay = (WEEKS - 1) * 7 + today - 1;
@@ -132,17 +140,18 @@ async function fill(db: Db) {
   const at = (ms: number) => new Date(ms);
 
   // --- The organization ---
-  const people = PEOPLE.map(([key, name, role, weight]) => ({ key, name, role, weight, id: idAt(opened) }));
-  const claire = people[0]!;
-  const topicIds = TOPICS.map(() => idAt(opened));
-  const tagIds = TAGS.map(() => idAt(opened));
-  const pageIds = PAGES.map(() => idAt(opened));
-  const gapIds = GAPS.map(() => idAt(now - 20 * DAY));
+  const people = TEXT.people.map(([key, name], i) => {
+    const [role, weight] = ROLES[i]!;
+    return { key, name, role, weight, id: idAt(opened) };
+  });
+  const owner = people[0]!;
+  const topicIds = TEXT.topics.map(() => idAt(opened));
+  const tagIds = TEXT.tags.map(() => idAt(opened));
+  const pageIds = TEXT.pages.map(() => idAt(opened));
+  const gapIds = TEXT.gaps.map(() => idAt(now - 20 * DAY));
   const teamIds = [idAt(opened), idAt(opened)];
-  const lines = [
-    { id: idAt(opened), e164: '+33199004210', label: 'Ventes' },
-    { id: idAt(opened), e164: '+33199004211', label: 'Service clients' },
-  ];
+  const method = TEXT.pages.findIndex((page) => page.kind === 'method');
+  const lines = TEXT.lines.map((line) => ({ ...line, id: idAt(opened) }));
   const connectionId = idAt(opened);
   const hash = await hashPassword(password);
   await db.transaction(async (tx) => {
@@ -163,9 +172,13 @@ async function fill(db: Db) {
         password: hash,
       })),
     );
-    await tx
-      .insert(workspaces)
-      .values({ id: WORKSPACE, name: 'Atelier Lumen (démonstration)', createdAt: at(opened) });
+    await tx.insert(workspaces).values({
+      id: WORKSPACE,
+      name: TEXT.company,
+      country: TEXT.country,
+      timezone: TEXT.timezone,
+      createdAt: at(opened),
+    });
     await tx.insert(members).values(
       people.map((p) => ({
         id: p.id,
@@ -177,9 +190,7 @@ async function fill(db: Db) {
     );
     await tx
       .insert(teams)
-      .values(
-        ['Ventes', 'Service clients'].map((name, i) => ({ id: teamIds[i]!, workspaceId: WORKSPACE, name })),
-      );
+      .values(TEXT.lines.map(({ label }, i) => ({ id: teamIds[i]!, workspaceId: WORKSPACE, name: label })));
     await tx
       .insert(teamMembers)
       .values(people.slice(1).map((p, i) => ({ teamId: teamIds[i % 2]!, memberId: p.id })));
@@ -198,12 +209,12 @@ async function fill(db: Db) {
         ...n,
         workspaceId: WORKSPACE,
         connectionId,
-        timezone: TIMEZONE,
+        timezone: TEXT.timezone,
         businessHours: HOURS,
         recordMode: 'sample' as const,
         recordPercent: 60,
         analyseCalls: true,
-        guidePath: 'methode/appel.md',
+        guidePath: TEXT.pages[method]!.path,
       })),
     );
     await tx
@@ -215,12 +226,13 @@ async function fill(db: Db) {
       summaries: true,
       sentiment: true,
       coaching: true,
-      privacyContact: 'donnees@demo.example',
+      privacyContact: TEXT.privacyContact,
       staffInformedAt: at(opened),
-      staffInformedBy: claire.id,
+      staffInformedBy: owner.id,
     });
+    await tx.insert(aiSettings).values({ workspaceId: WORKSPACE, language });
     await tx.insert(topics).values(
-      TOPICS.map(([name, description], position) => ({
+      TEXT.topics.map(([name, description], position) => ({
         id: topicIds[position]!,
         workspaceId: WORKSPACE,
         name,
@@ -230,16 +242,19 @@ async function fill(db: Db) {
     );
     await tx
       .insert(tags)
-      .values(TAGS.map(([name, color], i) => ({ id: tagIds[i]!, workspaceId: WORKSPACE, name, color })));
-    const pages = PAGES.map((page, i) => ({
+      .values(TEXT.tags.map(([name, color], i) => ({ id: tagIds[i]!, workspaceId: WORKSPACE, name, color })));
+    const pages = TEXT.pages.map((page, i) => ({
       ...page,
       id: pageIds[i]!,
       workspaceId: WORKSPACE,
-      updatedBy: claire.id,
+      language,
+      createdAt: at(opened),
+      updatedAt: at(now - (4 + i * 9) * DAY),
+      updatedBy: owner.id,
     }));
     await tx.insert(kbDocuments).values(pages);
     await tx.insert(kbVersions).values(
-      pages.map(({ id, path, title, say, body }) => ({
+      pages.map(({ id, path, title, say, body, updatedAt }) => ({
         workspaceId: WORKSPACE,
         documentId: id,
         version: 1,
@@ -247,21 +262,22 @@ async function fill(db: Db) {
         title,
         say,
         body,
-        memberId: claire.id,
+        memberId: owner.id,
         reason: 'edit' as const,
+        createdAt: updatedAt,
       })),
     );
     await tx
       .insert(kbGaps)
-      .values(GAPS.map((question, i) => ({ id: gapIds[i]!, workspaceId: WORKSPACE, question })));
+      .values(TEXT.gaps.map((question, i) => ({ id: gapIds[i]!, workspaceId: WORKSPACE, question })));
     await refreshWords(tx, WORKSPACE);
   });
 
-  // --- The customers. 06 39 98 is kept for fiction by the French regulator ---
+  // --- The customers ---
   const customers = Array.from({ length: 420 }, (_, i) => {
-    const last = pick(LAST_NAMES);
+    const last = pick(TEXT.lastNames);
     return {
-      remote: `+3363998${String((i * 23 + 101) % 10_000).padStart(4, '0')}`,
+      remote: TEXT.customer(i),
       // A third of the callers are not in the contacts.
       contact:
         i % 3 === 2
@@ -269,9 +285,9 @@ async function fill(db: Db) {
           : {
               id: idAt(opened + i * MINUTE),
               workspaceId: WORKSPACE,
-              firstName: pick(FIRST_NAMES),
+              firstName: pick(TEXT.firstNames),
               lastName: last,
-              company: roll() < 0.7 ? `${pick(TRADES)} ${last}` : '',
+              company: roll() < 0.7 ? pick(TEXT.companies).replace('{name}', last) : '',
               createdAt: at(opened + i * MINUTE),
             },
     };
@@ -310,15 +326,21 @@ async function fill(db: Db) {
       }) ?? people[2]!
     );
   };
-  const filled = () => {
-    const place = below(SLOTS.place.length);
+  /** The same words for a whole call. `days`: when the next step is due. */
+  const filled = (startMs: number, me = '', days = 2) => {
+    const [place, site] = pick(TEXT.slots.places);
+    const weekday = (n: number) =>
+      workday(startMs, n).toLocaleDateString(TEXT.locale, { weekday: 'long', timeZone: 'UTC' });
     const slots: Record<string, string> = {
-      product: pick(SLOTS.product),
-      quantity: pick(SLOTS.quantity),
-      day: pick(SLOTS.day),
-      order: pick(SLOTS.order),
-      place: SLOTS.place[place]!,
-      site: SLOTS.site[place]!,
+      product: pick(TEXT.slots.product),
+      quantity: pick(TEXT.slots.quantity),
+      order: String(48_100 + below(4800)),
+      place,
+      site,
+      me: me.split(' ')[0]!,
+      past: weekday(-2),
+      due: weekday(days),
+      later: weekday(days + 2),
     };
     return (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => slots[key]!);
   };
@@ -376,7 +398,7 @@ async function fill(db: Db) {
       workspaceId: WORKSPACE,
       callId,
       status: 'done',
-      language: 'fr',
+      language,
       segments,
       body: segments.map((s) => s.text).join(' '),
       createdAt: at(startMs + durationMs),
@@ -427,13 +449,14 @@ async function fill(db: Db) {
 
   /** A conversation, with what it left behind. */
   const talk = (customer: Customer, startMs: number, direction: 'inbound' | 'outbound', agent: Person) => {
-    const script = pick(SCRIPTS);
-    const say = filled();
+    const script = pick(TEXT.scripts);
+    const say = filled(startMs, agent.name, script.next?.days ?? undefined);
     const brief = roll() < 0.22;
     // A few words about something else, when the subject changes. `places` finds the lines of the script again.
     const breaks = script.chapters.map(([, line]) => line).filter((line) => line > 0);
-    const left = [...ASIDES];
-    const asides = Array.from({ length: below(8) }, () => ({
+    const { any, project } = TEXT.asides;
+    const left = script.topic === 0 ? [...any, ...project] : [...any];
+    const asides = Array.from({ length: Math.min(below(8), left.length) }, () => ({
       before: pick(breaks),
       lines: left.splice(below(left.length), 1)[0]!,
     }));
@@ -441,7 +464,9 @@ async function fill(db: Db) {
     const places = script.lines.map(([voice, text], line) => {
       for (const aside of asides)
         if (aside.before === line) said.push(...aside.lines.map(([voice, text]) => ({ voice, text })));
-      return said.push({ voice, text: say(text) }) - 1;
+      return (
+        said.push({ voice, text: say(line === 0 && direction === 'outbound' ? TEXT.callback : text) }) - 1
+      );
     });
     const segments = speak(said);
     const talkMs = brief ? Math.round(between(8, 50) * SECOND) : segments.at(-1)!.endMs + 900;
@@ -450,7 +475,6 @@ async function fill(db: Db) {
     const age = now - startMs;
     const recorded = !brief && roll() < 0.6;
     const analysed = !brief && roll() < 0.9;
-    const dated = roll() < 0.78;
     const handedOver = roll() < 0.04 ? someone() : agent;
     const [noted, reviewed, late, tone] = [roll(), roll(), roll(), roll()];
     const call = place(customer, startMs, waitMs + talkMs, {
@@ -494,12 +518,7 @@ async function fill(db: Db) {
       return { recordingId, atMs: s.startMs, voice: s.voice, quote: s.text };
     };
     const { next, objection, question, decision } = script;
-    const due =
-      next?.days && dated
-        ? new Date(
-            `${new Date(midnight(Math.floor((now - startMs) / DAY) - next.days)).toLocaleDateString('sv-SE', { timeZone: TIMEZONE })}T12:00:00Z`,
-          )
-        : null;
+    const due = next?.days ? workday(startMs, next.days) : null;
     const dueDay = due?.toISOString().slice(0, 10) ?? null;
     // Kept promises, except a few of the last two weeks.
     const kept = due && due.getTime() < now && (age > 14 * DAY || late > 0.12);
@@ -507,9 +526,9 @@ async function fill(db: Db) {
     const content: InsightContent = {
       summary: say(script.summary),
       why: say(script.why),
-      outcome: { text: script.outcome[0], evidence: proof(script.outcome[1]) },
+      outcome: { text: say(script.outcome[0]), evidence: proof(script.outcome[1]) },
       decisions: decision ? [{ text: decision[0], evidence: proof(decision[1]) }] : [],
-      nextSteps: next ? [{ text: next.text, ours: true, due: dueDay, evidence: proof(next.line) }] : [],
+      nextSteps: next ? [{ text: say(next.text), ours: true, due: dueDay, evidence: proof(next.line) }] : [],
       objections: objection
         ? [
             {
@@ -543,7 +562,7 @@ async function fill(db: Db) {
       content,
       topicId: tone > 0.94 ? null : topicIds[script.topic]!,
       sentiment,
-      nextStep: next?.text ?? null,
+      nextStep: next ? say(next.text) : null,
       nextStepDue: due,
       nextStepDoneAt: kept ? due : null,
       correctedBy: noted > 0.97 ? handedOver.id : null,
@@ -592,10 +611,10 @@ async function fill(db: Db) {
           callId: id,
           memberId: handedOver.id,
           status: 'done',
-          advice: script.advice.map(({ line, ...advice }) => ({
+          advice: script.advice.map(({ line, method: byMethod, ...advice }) => ({
             ...advice,
             evidence: proof(line),
-            documentId: advice.skill === 'price' || advice.skill === 'discovery' ? pageIds[4]! : null,
+            documentId: byMethod ? pageIds[method]! : null,
             feedback: late > 0.8 ? ('useful' as const) : null,
           })),
           model: 'demo',
@@ -603,16 +622,18 @@ async function fill(db: Db) {
           createdAt: at(call.endMs),
         });
       }
-      if (reviewed < 0.04 && handedOver !== claire)
+      if (reviewed < 0.04 && handedOver !== owner) {
+        const [good, improve] = TEXT.reviews[Math.floor((reviewed / 0.04) * TEXT.reviews.length)]!;
         rows.reviews.push({
           workspaceId: WORKSPACE,
           callId: id,
           memberId: handedOver.id,
-          reviewerId: claire.id,
-          good: 'Ton calme, et la suite est annoncée clairement.',
-          improve: 'Reformuler la demande avant de répondre.',
+          reviewerId: owner.id,
+          good,
+          improve,
           createdAt: at(Math.min(call.endMs + DAY, now)),
         });
+      }
     }
     return call;
   };
@@ -620,8 +641,8 @@ async function fill(db: Db) {
   /** Nobody answers. Somebody calls back most of the time. */
   const miss = (customer: Customer | null, startMs: number, closed: boolean) => {
     const message = roll() < (closed ? 0.6 : 0.35);
-    const say = filled();
-    const [text, why, next] = pick(VOICEMAILS);
+    const say = filled(startMs);
+    const [text, why, next] = pick(TEXT.voicemails);
     const segments = speak([{ voice: 'them', text: say(text) }]);
     const spoken = segments[0]!.endMs + 700;
     const greeting = Math.round(between(14, 36) * SECOND);
@@ -665,7 +686,7 @@ async function fill(db: Db) {
     // Back to work at nine the next morning when we were closed.
     let back = startMs + between(8, 200) * MINUTE;
     const clock = (ms: number) =>
-      Number(new Date(ms).toLocaleString('en-GB', { timeZone: TIMEZONE, hour: '2-digit' }));
+      Number(new Date(ms).toLocaleString('en-GB', { timeZone: TEXT.timezone, hour: '2-digit' }));
     if (clock(back) >= 18) back += (24 - clock(back) + 9) * HOUR;
     else if (clock(back) < 9) back += (9 - clock(back)) * HOUR;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -685,8 +706,9 @@ async function fill(db: Db) {
 
   for (let day = firstDay; day >= 0; day--) {
     const start = midnight(day);
-    const weekday = new Date(start + 12 * HOUR).getUTCDay() || 7;
-    if (weekday === 7) continue;
+    const noon = new Date(start + 12 * HOUR);
+    if (dayOff(noon)) continue;
+    const weekday = noon.getUTCDay();
     const growth = 0.85 + (0.3 * (firstDay - day)) / firstDay;
     const received = Math.round((weekday === 6 ? 3 : weekday === 1 ? 31 : 25) * growth);
     // Each call starts from its own seed: what one of them draws never changes the next ones.
@@ -735,10 +757,11 @@ async function fill(db: Db) {
   ]);
   await db.execute(sql`analyze`);
   const files = await hum(rows.recordings);
-  console.log(`Atelier Lumen is ready: ${rows.calls.length} calls, ${rows.transcripts.length} transcripts, ${files} sound files, in ${((performance.now() - started) / 1000).toFixed(1)} s.
+  console.log(`${TEXT.company} is ready: ${rows.calls.length} calls, ${rows.transcripts.length} transcripts, ${files} sound files, in ${((performance.now() - started) / 1000).toFixed(1)} s.
 Sign in at ${config.APP_URL} with the password ${password}
 ${people.map((p) => `  ${`${p.key}@demo.example`.padEnd(22)}${p.role}`).join('\n')}
-To place calls from its two numbers: docker compose restart api`);
+To place calls from its two numbers: docker compose restart api
+${language === 'en' ? 'In French: DEMO_LANGUAGE=fr make demo' : 'In English: make demo'}`);
 }
 
 /** A soft hum in place of voices, cut to the length of each recording. */

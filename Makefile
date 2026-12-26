@@ -15,8 +15,8 @@ logs:      ## Follow the logs of our three apps
 	docker compose logs -f --tail 100 api media web
 ps:        ## Show what is running
 	docker compose ps
-demo:      ## Fill an invented organization on this machine, to see the screens with data
-	docker compose exec -T -e DEMO_PASSWORD="$$DEMO_PASSWORD" api node dist/demo/demo.js
+demo:      ## Fill an invented organization on this machine, to see the screens with data (DEMO_LANGUAGE=fr for French)
+	docker compose exec -T -e DEMO_PASSWORD="$$DEMO_PASSWORD" -e DEMO_LANGUAGE="$$DEMO_LANGUAGE" api node dist/demo/demo.js
 demo-remove: ## Delete that organization
 	docker compose exec -T api node dist/demo/demo.js --remove
 dokploy:   ## Rebuild compose.dokploy.yaml after a change in compose.yaml
