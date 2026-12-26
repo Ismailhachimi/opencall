@@ -37,6 +37,7 @@ import {
 } from '@opencall/contracts';
 import express, { type Request, type Response } from 'express';
 import type { z } from 'zod';
+import { Greeting } from '../assistant/greeting.js';
 import { AdminOnly, type Context, Ctx, OwnerOnly } from '../auth/context.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { valid } from '../common/zod.pipe.js';
@@ -56,6 +57,7 @@ export class TelephonyController {
     private readonly shop: NumberShop,
     private readonly allowance: Allowance,
     private readonly notices: Notices,
+    private readonly greeting: Greeting,
     private readonly testCalls: TestCalls,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
@@ -123,6 +125,7 @@ export class TelephonyController {
     @Body(valid(updateNumberInput)) input: UpdateNumberInput,
   ) {
     const more = await this.notices.beforeUpdate(ctx, id, input);
+    if (input.assistant && input.assistant !== 'off') await this.greeting.ofNumber(ctx.workspaceId, id);
     await this.telephony.updateNumber(ctx.workspaceId, id, { ...input, ...more });
   }
 

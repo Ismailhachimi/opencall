@@ -11,8 +11,18 @@ import { AT_ONCE, Eraser } from './eraser.js';
 import { ErasureJournal } from './erasure-journal.js';
 import { PhoneRules } from './rules.js';
 
-const { callInsights, calls, contactPhones, contacts, erasures, notes, recordings, transcripts, workspaces } =
-  schema;
+const {
+  callInsights,
+  callRequests,
+  calls,
+  contactPhones,
+  contacts,
+  erasures,
+  notes,
+  recordings,
+  transcripts,
+  workspaces,
+} = schema;
 /** Written in place of an erased number: what the carrier sends for a hidden one. */
 const NOBODY = 'anonymous';
 
@@ -267,7 +277,7 @@ export class Erasure {
     const rows = await this.db.select().from(calls).where(theirs).orderBy(asc(calls.id));
     const ids = rows.map((r) => r.id);
     const none = <T>(query: Promise<T[]>) => (ids.length ? query : Promise.resolve([] as T[]));
-    const [cards, phones, files, texts, noted, insights] = await Promise.all([
+    const [cards, phones, files, texts, noted, insights, requests] = await Promise.all([
       contactIds.length ? this.db.select().from(contacts).where(inArray(contacts.id, contactIds)) : [],
       contactIds.length
         ? this.db.select().from(contactPhones).where(inArray(contactPhones.contactId, contactIds))
@@ -283,8 +293,9 @@ export class Erasure {
       none(this.db.select().from(transcripts).where(inArray(transcripts.callId, ids)).execute()),
       none(this.db.select().from(notes).where(inArray(notes.callId, ids)).orderBy(asc(notes.id)).execute()),
       none(this.db.select().from(callInsights).where(inArray(callInsights.callId, ids)).execute()),
+      none(this.db.select().from(callRequests).where(inArray(callRequests.callId, ids)).execute()),
     ]);
-    for (const id of new Set([...files, ...texts].map((r) => r.callId))) {
+    for (const id of new Set([...files, ...texts, ...requests].map((r) => r.callId))) {
       await this.accessLog.record(ctx, 'export', id);
     }
     const of = <T extends { callId: string }>(list: T[], id: string) => list.filter((r) => r.callId === id);
@@ -312,6 +323,7 @@ export class Erasure {
           transcripts: of(texts, call.id).map((t) =>
             t.segments.map(({ voice, startMs, text }) => ({ voice, startMs, text })),
           ),
+          assistant: of(requests, call.id).flatMap((r) => r.lines.map(({ who, text }) => ({ who, text }))),
           summary: insight?.content?.summary ?? null,
           sentiment: ctx.viaKey ? null : (insight?.sentiment ?? null),
         };

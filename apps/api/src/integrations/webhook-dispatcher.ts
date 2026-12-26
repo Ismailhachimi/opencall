@@ -85,8 +85,12 @@ export class WebhookDispatcher implements OnApplicationBootstrap, OnApplicationS
       .where(and(eq(calls.id, job.callId), sql`${webhooks.events} ? ${job.event}`));
     if (!targets.length) return;
     const [call] = await this.views.find(eq(calls.id, job.callId), 1);
-    // `why` holds the words of a note or of a voicemail. They stay here: nobody could erase them elsewhere.
-    await this.deliver(targets, { event: job.event, at: job.at, call: call && { ...call, why: null } });
+    // `why` and `request` hold the words of a note or of a caller. They stay here: nobody could erase them elsewhere.
+    await this.deliver(targets, {
+      event: job.event,
+      at: job.at,
+      call: call && { ...call, why: null, request: null },
+    });
   }
 
   private async deliver(targets: { id: string }[], message: object) {

@@ -4,6 +4,7 @@ import {
   EgressClient,
   RoomServiceClient,
   SipClient,
+  TokenVerifier,
   TrackSource,
   WebhookReceiver,
 } from 'livekit-server-sdk';
@@ -55,6 +56,21 @@ export class LiveKit {
       canPublishData: false,
     });
     return token.toJwt();
+  }
+
+  /** Lets somebody talk with the assistant from their browser, in a room where nobody else is. */
+  tryToken(room: string, identity: string): Promise<string> {
+    const token = this.token(identity, '');
+    token.addGrant({ roomJoin: true, room, canSubscribe: true, canPublish: true });
+    return token.toJwt();
+  }
+
+  /** Whoever signs with our secret, such as our own workers. Null: nobody we know. */
+  async signer(authorization = ''): Promise<string | null> {
+    const claims = await new TokenVerifier(this.config.LIVEKIT_API_KEY, this.config.LIVEKIT_API_SECRET)
+      .verify(authorization.replace(/^Bearer /, ''))
+      .catch(() => null);
+    return claims?.sub ?? null;
   }
 
   private token(identity: string, name: string) {

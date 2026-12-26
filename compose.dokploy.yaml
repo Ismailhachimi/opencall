@@ -45,8 +45,12 @@ services:
       - AI_SERVER_MONTHLY_LIMIT_USD=${AI_SERVER_MONTHLY_LIMIT_USD:-}
       - APP_SECRET=${APP_SECRET:?set APP_SECRET}
       - APP_URL=https://${DOMAIN:?set DOMAIN}
+      - ASSISTANT_MAX_CALLS=${ASSISTANT_MAX_CALLS:-}
       - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-true}
       - DATABASE_URL=postgres://opencall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/opencall
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      - ELEVENLABS_URL=${ELEVENLABS_URL:-}
+      - ELEVENLABS_VOICE=${ELEVENLABS_VOICE:-}
       - EMAIL_FROM=${EMAIL_FROM:-}
       - KB_PROMPT_TOKENS=${KB_PROMPT_TOKENS:-}
       - LIVEKIT_API_KEY=opencall
@@ -449,6 +453,44 @@ services:
         max-file: "3"
         max-size: 10m
     restart: unless-stopped
+  voice:
+    build:
+      context: .
+      target: voice
+    depends_on:
+      api:
+        condition: service_started
+        required: true
+      livekit:
+        condition: service_started
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+    develop:
+      watch:
+        - action: rebuild
+          path: apps/voice
+        - action: rebuild
+          path: packages/contracts
+    environment:
+      API_URL: http://api:4000
+      LIVEKIT_API_KEY: opencall
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET}
+      LIVEKIT_URL: ws://livekit:7880
+      REDIS_URL: redis://redis:6379
+    image: opencall/voice
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 1g
+    profiles:
+      - assistant
+    restart: unless-stopped
+    stop_grace_period: 15s
+    user: "1001:0"
   web:
     build:
       context: .

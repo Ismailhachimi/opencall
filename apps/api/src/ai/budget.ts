@@ -67,7 +67,7 @@ export class Budget {
       workspaceId: string;
       paidByServer: boolean;
       callId: string | null;
-      purpose: 'insight' | 'coaching' | 'answer' | 'draft';
+      purpose: 'insight' | 'coaching' | 'answer' | 'draft' | 'assistant';
       provider: AiProvider;
       model: string;
     },

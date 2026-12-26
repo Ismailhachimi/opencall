@@ -79,5 +79,5 @@ it('sends the signed message, without reading the answer nor following it elsewh
 it('keeps the words of a note here', async () => {
   const { work, queued } = dispatcher('', true, { id: 'c', noteCount: 1, why: 'diabetic, will not pay' });
   await work({ type: 'event', event: 'call.ended', callId: 'c', at: '2026-01-05T10:00:00Z' });
-  expect(JSON.parse(queued[0]!.body).call).toEqual({ id: 'c', noteCount: 1, why: null });
+  expect(JSON.parse(queued[0]!.body).call).toEqual({ id: 'c', noteCount: 1, why: null, request: null });
 });

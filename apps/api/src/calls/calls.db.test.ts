@@ -8,6 +8,7 @@ import { createDb, schema } from '@opencall/db';
 import { and, eq } from 'drizzle-orm';
 import { EgressInfo, EgressStatus } from 'livekit-server-sdk';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Assistant } from '../assistant/assistant.js';
 import type { Context } from '../auth/context.js';
 import type { Config } from '../common/config.js';
 import type { LiveKit } from '../common/livekit.js';
@@ -149,6 +150,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
       eraser,
       {} as Telephony,
       { tester } as unknown as TestCalls,
+      {} as Assistant,
     );
   });
   beforeEach(() => {

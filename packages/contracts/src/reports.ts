@@ -12,6 +12,7 @@ export const CALL_SETS = [
   'missed.tried',
   'missed.untried',
   'missed.hidden',
+  'missed.requests',
   'open.answered',
   'open.missed',
   'conversations',
@@ -118,6 +119,8 @@ export interface WeeklyReport {
     untried: number;
     /** Calls, not people: withheld numbers cannot be told apart, nor called back. */
     hidden: number;
+    /** Calls, not people: the assistant wrote down what they want. They are missed too, and wait to be called back. */
+    requests: number;
     /** People on the list "To call back" at this moment: the whole organization, whatever the week. */
     toCallBack: number;
     /** Those of `toCallBack` that nobody took. */

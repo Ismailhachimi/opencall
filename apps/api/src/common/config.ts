@@ -57,6 +57,16 @@ const env = z.object({
   SPEECH_URL: z.url().optional(),
   SPEECH_KEY: z.string().optional(),
   SPEECH_MODEL: z.string().optional(),
+  /**
+   * With a key, the assistant hears and speaks with ElevenLabs. Without, with SPEECH_URL and the voice of this server.
+   * See docs/runbooks/assistant.md
+   */
+  ELEVENLABS_API_KEY: z.string().optional(),
+  ELEVENLABS_URL: z.url().default('https://api.elevenlabs.io'),
+  /** Any voice of the account. This one speaks French and English. */
+  ELEVENLABS_VOICE: z.string().default('JBFqnCBsd6RMkjVDRZzb'),
+  /** Conversations at the same time, for the whole server. The next caller gets the voicemail. */
+  ASSISTANT_MAX_CALLS: z.coerce.number().int().min(0).default(4),
   /** With a bucket, recordings are kept in this S3-compatible storage instead of STORAGE_DIR. */
   S3_BUCKET: z.string().optional(),
   S3_ENDPOINT: z.url().optional(),

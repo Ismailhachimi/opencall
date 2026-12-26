@@ -15,6 +15,11 @@ import { AiController } from './ai/ai.controller.js';
 import { Ai } from './ai/ai.js';
 import { Budget } from './ai/budget.js';
 import { AiSettings } from './ai/settings.js';
+import { AssistantController, AssistantWorkerController } from './assistant/assistant.controller.js';
+import { Assistant } from './assistant/assistant.js';
+import { Greeting } from './assistant/greeting.js';
+import { AssistantStages } from './assistant/stages.js';
+import { AssistantTries } from './assistant/tries.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
 import { CallsController } from './calls/calls.controller.js';
@@ -158,6 +163,8 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     ReviewsController,
     PrivacyController,
     KnowledgeController,
+    AssistantController,
+    AssistantWorkerController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -198,6 +205,10 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Pages,
     Gaps,
     Imports,
+    AssistantStages,
+    Greeting,
+    Assistant,
+    AssistantTries,
     CallEngine,
     PrivacySettings,
     PhoneRules,

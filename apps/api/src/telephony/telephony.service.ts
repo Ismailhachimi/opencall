@@ -247,6 +247,7 @@ export class Telephony {
       timezone: n.timezone,
       businessHours: n.businessHours,
       voicemailEnabled: n.voicemailEnabled,
+      assistant: n.assistant,
       recordMode: n.recordMode,
       recordPercent: n.recordPercent,
       recordReason: n.recordReason,
@@ -426,6 +427,11 @@ export class Telephony {
     text: string,
     voice: 'fr' | 'en',
   ) {
+    await this.setPrompt(workspaceId, numberId, kind, await this.speak(text, voice), text);
+  }
+
+  /** Read by the voice of this server. */
+  async speak(text: string, voice: 'fr' | 'en'): Promise<Buffer> {
     const response = await fetch(this.config.TTS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -433,7 +439,7 @@ export class Telephony {
       signal: AbortSignal.timeout(30_000),
     }).catch(() => null);
     if (!response?.ok) throw new BadRequestException('The voice service is not available');
-    await this.setPrompt(workspaceId, numberId, kind, Buffer.from(await response.arrayBuffer()), text);
+    return Buffer.from(await response.arrayBuffer());
   }
 
   async setPrompt(
@@ -442,6 +448,7 @@ export class Telephony {
     kind: PromptKind,
     audio: Buffer,
     text: string | null = null,
+    voice: string | null = null,
   ) {
     await this.number(workspaceId, numberId);
     const [previous] = await this.db
@@ -456,6 +463,7 @@ export class Telephony {
       text,
       file,
       durationMs,
+      voice,
       updatedAt: new Date(),
     };
     await this.db

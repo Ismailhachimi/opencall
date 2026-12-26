@@ -10,7 +10,11 @@ export type Timer =
   | { type: 'agent-check'; callId: string; memberId: string }
   | { type: 'voicemail-limit'; callId: string }
   /** The notice should be over: the media worker may be down. */
-  | { type: 'notice-limit'; callId: string };
+  | { type: 'notice-limit'; callId: string }
+  /** The voice worker may be dead, or the conversation too long. Repeated while they talk. */
+  | { type: 'assistant-check'; callId: string }
+  /** The greeting is over: the assistant should be listening by now. */
+  | { type: 'assistant-late'; callId: string };
 
 /** Delayed work that survives a restart of the API. A timer only says "look again": the engine decides. */
 @Injectable()

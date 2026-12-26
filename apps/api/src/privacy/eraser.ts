@@ -9,6 +9,7 @@ const {
   recordings,
   callInsights,
   callMetrics,
+  callRequests,
   callReviews,
   coachingNotes,
   kbGapCalls,
@@ -86,6 +87,7 @@ export class Eraser {
     await tx.delete(callInsights).where(and(inArray(callInsights.callId, callIds), madeByModel));
     await tx.delete(coachingNotes).where(inArray(coachingNotes.callId, callIds));
     await tx.delete(callMetrics).where(inArray(callMetrics.callId, callIds));
+    await tx.delete(callRequests).where(inArray(callRequests.callId, callIds));
     await this.gaps(tx, inArray(kbGapCalls.callId, callIds));
   }
 

@@ -18,6 +18,7 @@ const {
   accessLog,
   callInsights,
   callMetrics,
+  callRequests,
   callReviews,
   calls,
   coachingNotes,
@@ -101,6 +102,10 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
     let files = await this.recordings(kept('call', days.recordingDays));
     files += await this.recordings(kept('voicemail', days.voicemailDays));
 
+    // What was said instead of a voicemail.
+    const spoken = daysAgo(days.voicemailDays, now);
+    await this.rows(callRequests, callRequests.callId, free, lt(callRequests.createdAt, spoken));
+
     const old = daysAgo(days.insightDays, now);
     await this.rows(callInsights, callInsights.callId, free, lt(callInsights.createdAt, old));
     await this.rows(callReviews, callReviews.callId, free, lt(callReviews.createdAt, old));
@@ -125,7 +130,7 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
 
   /** Work on a conversation may end after it was refused or erased, and write its result then. */
   private async leftovers(free: SQL | undefined) {
-    const made = [callInsights, coachingNotes, callMetrics, kbGapCalls].map((table) =>
+    const made = [callInsights, coachingNotes, callMetrics, callRequests, kbGapCalls].map((table) =>
       exists(
         this.db
           .select()
