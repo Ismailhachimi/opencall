@@ -446,13 +446,14 @@ export function average(all: MetricsView[]): MetricsView | null {
 
 /**
  * One thing to work on: the skill that came up most in the last month, the latest one when equal. Advice the person
- * disagreed with does not count. Its moments also show where it already went well. `acquired`: done well at least twice, and not what we ask to work on.
+ * disagreed with does not count. Its moments also show where it already went well. `acquired`: done well at least
+ * twice, and not what we ask to work on.
  */
 export function lessons(notes: CoachingView[], now = Date.now()) {
   const all = notes.flatMap((n) =>
     n.advice
-      .filter((a) => a.feedback !== 'disagree')
-      .map((a) => ({ ...a, callId: n.callId, who: n.who, at: n.at })),
+      .map((a, index) => ({ ...a, index, callId: n.callId, who: n.who, at: n.at }))
+      .filter((a) => a.feedback !== 'disagree'),
   );
   const count = (items: typeof all) => {
     const by = new Map<CoachingSkill, number>();

@@ -79,6 +79,7 @@ export const correctInsightInput = z
     nextStepDone: z.boolean(),
   })
   .partial();
+export type CorrectInsightInput = z.infer<typeof correctInsightInput>;
 
 export const COACHING_SKILLS = [
   'opening',
@@ -132,6 +133,8 @@ export interface AroundView {
 }
 export type ProgressMoment = CoachingAdvice & {
   callId: string;
+  /** Its place among the advice of this call, to say what one thinks of it. */
+  index: number;
   who: string;
   at: string;
   around: AroundView | null;

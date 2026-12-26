@@ -25,6 +25,14 @@ function describe(event: CallEventView, call: CallDetailView, t: T): string {
     'transfer.cancelled': t('Transfer cancelled', 'Transfert annulé'),
     transferred: t(`${who} took over the call`, `${who} reprend l’appel transféré`),
     voicemail: t('Sent to voicemail', 'Envoyé sur la messagerie'),
+    notice: who
+      ? t(`${who} said that the call is recorded`, `${who} annonce l’enregistrement`)
+      : t('Heard that the call may be recorded', 'Annonce d’enregistrement entendue'),
+    'recording.paused': t(`${who} paused the recording`, `${who} suspend l’enregistrement`),
+    'recording.resumed': t(`${who} resumed the recording`, `${who} reprend l’enregistrement`),
+    'recording.refused': t('Recording refused, and deleted', 'Enregistrement refusé, et supprimé'),
+    kept: t(`${who} keeps this call for a dispute`, `${who} conserve cet appel pour un litige`),
+    released: t(`${who} no longer keeps this call`, `${who} ne conserve plus cet appel`),
     listened: t(`${who} listened in`, `${who} a écouté l’appel`),
     'agent.lost': t(`${who} lost the connection`, `${who} a perdu la connexion`),
     failed: t(`Not connected (${event.data.detail})`, `Non abouti (${event.data.detail})`),
@@ -48,7 +56,7 @@ export function History({ call }: { call: CallDetailView }) {
             <time className="num min-w-18 shrink-0 whitespace-nowrap text-sm text-soft">
               {new Date(event.createdAt).toLocaleTimeString(language)}
             </time>
-            {describe(event, call, t)}
+            <span className="min-w-0 break-words">{describe(event, call, t)}</span>
           </li>
         ))}
       </ol>
