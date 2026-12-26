@@ -1,5 +1,5 @@
 'use client';
-import { type CallCapture, type LiveState, speaksFrench, spokenNotice } from '@opencall/contracts';
+import { type CallCapture, companyLanguage, type LiveState, spokenNotice } from '@opencall/contracts';
 import { french } from '@/lib/french';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
@@ -23,7 +23,7 @@ type Current = NonNullable<LiveState['current']>;
 export function Notice({ call, className }: { call: Current; className?: string }) {
   const country = useMe().data?.workspace?.country;
   if (!country) return null;
-  const language = speaksFrench(country) ? 'fr' : 'en';
+  const language = companyLanguage(country);
   const words = spokenNotice(language, call.transcribed);
   return (
     <span lang={language} className={className}>

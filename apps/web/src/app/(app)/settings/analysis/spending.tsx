@@ -80,7 +80,8 @@ export function Spending({ settings: s }: { settings: AiSettingsView }) {
         className="grid gap-5"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(change);
+          if (Object.keys(change).length) save.mutate(change);
+          else toast(t('Nothing to save: nothing has changed.', 'Rien à enregistrer : rien n’a changé.'));
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
@@ -144,7 +145,7 @@ export function Spending({ settings: s }: { settings: AiSettingsView }) {
         </div>
         <Refusal error={save.error} />
         <div>
-          <Button type="submit" disabled={!Object.keys(change).length} busy={save.isPending}>
+          <Button type="submit" busy={save.isPending}>
             {t('Save the limits', 'Enregistrer les limites')}
           </Button>
         </div>

@@ -57,8 +57,7 @@ export default function PublicNotice() {
     [
       n.transcription ? t('What is made of it', 'Ce qu’on en fait') : t('Who has access', 'Qui y a accès'),
       [
-        n.transcription &&
-          t('Software may write down the call.', 'Un logiciel peut mettre l’appel par écrit.'),
+        n.transcription && t('Software may transcribe the call.', 'Un logiciel peut transcrire l’appel.'),
         n.summaries && t('It may write a summary.', 'Il peut en écrire un résumé.'),
         n.sentiment &&
           t(

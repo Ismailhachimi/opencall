@@ -1,19 +1,18 @@
 'use client';
-import {
-  type AvailableNumberView,
-  type ConnectionView,
-  examplePhone,
-  formatPhone,
-} from '@opencall/contracts';
+import { type AvailableNumberView, type ConnectionView, formatPhone } from '@opencall/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, post } from '@/lib/api';
-import { useT } from '@/lib/i18n';
+import { countryName } from '@/lib/format';
+import { useLanguage, useT } from '@/lib/i18n';
 import { useMe, usePlan } from '@/lib/queries';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
 import { PhoneInput } from '@/ui/phone-input';
-import { Refusal } from '../parts';
+import { Notice, Refusal } from '../parts';
 import { BuyNumber } from './buy-number';
+import { carrierName } from './carriers';
+import { listOf } from './plan';
+import { pretendNumber } from './pretend';
 
 const PLAN = 'plan';
 
@@ -28,18 +27,25 @@ export function AddNumber({
   onDone: (id?: string) => void;
 }) {
   const t = useT();
+  const { language } = useLanguage();
+  const home = useMe().data?.workspace?.country ?? 'FR';
   const { data: plan, isPending } = usePlan();
   const [picked, setPicked] = useState(preferred);
   const [existing, setExisting] = useState(false);
   if (isPending || (!plan && !connections.length)) return <Loading />;
   const planLeft = !!plan && plan.numbers.used < plan.numbers.included;
-  const source = picked ?? (planLeft || !connections.length ? PLAN : connections.at(-1)!.id);
+  const covered = !!plan?.countries.includes(home);
+  const source = picked ?? ((planLeft && covered) || !connections.length ? PLAN : connections.at(-1)!.id);
   const connection = connections.find((c) => c.id === source);
   // Just connected, and the list is still being refreshed.
   if (source !== PLAN && !connection) return <Loading />;
+  const places = listOf(
+    (plan?.countries ?? []).map((c) => countryName(c, language)),
+    language,
+  );
   const sources = [
     ...(plan ? [{ id: PLAN, label: t('Included in your plan', 'Inclus dans votre offre') }] : []),
-    ...connections,
+    ...connections.map((c) => ({ id: c.id, label: carrierName(c, t) })),
   ];
   return (
     <div className="grid gap-5">
@@ -81,12 +87,24 @@ export function AddNumber({
       )}
       {!connection ? (
         planLeft ? (
-          <BuyNumber onDone={onDone} />
+          <>
+            {!covered && (
+              <Notice>
+                <p>
+                  {t(
+                    `This number does not come from your country (${countryName(home, language)}), but from: ${places}. For one there, connect a carrier.`,
+                    `Ce numéro ne vient pas de votre pays (${countryName(home, language)}), mais de : ${places}. Pour en avoir un là-bas, connectez un opérateur.`,
+                  )}
+                </p>
+              </Notice>
+            )}
+            <BuyNumber onDone={onDone} />
+          </>
         ) : (
           <p>
             {t(
-              'All the numbers of your plan are used. An owner can connect a Twilio account or a SIP trunk to add as many as you want.',
-              'Tous les numéros de votre offre sont utilisés. Un propriétaire peut connecter un compte Twilio ou un trunk SIP pour en ajouter autant que vous voulez.',
+              'All the numbers of your plan are used. An owner can connect a carrier to add as many as you want.',
+              'Tous les numéros de votre offre sont utilisés. Un propriétaire peut connecter un opérateur pour en ajouter autant que vous voulez.',
             )}
           </p>
         )
@@ -113,11 +131,7 @@ function ExistingNumber({
   const [e164, setE164] = useState('');
   const [label, setLabel] = useState('');
   useEffect(() => {
-    // Any number works with the simulator: suggest one.
-    if (connection.kind === 'simulator') {
-      const any = String(Math.floor(Math.random() * 1e5)).padStart(5, '0');
-      setE164(examplePhone(country ?? 'FR').slice(0, -5) + any);
-    }
+    if (connection.kind === 'simulator') setE164(pretendNumber(country));
   }, [connection.kind, country]);
   const available = useQuery({
     queryKey: ['numbers', 'available', connection.id],

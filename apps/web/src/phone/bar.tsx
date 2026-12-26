@@ -603,7 +603,8 @@ function FullRinging({ call }: { call: NonNullable<ReturnType<typeof useCallStat
   const button =
     'h-16 rounded-md text-lg font-semibold text-white [--focus:var(--on-signal)] [--focus-offset:2px]';
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-signal px-4 pb-8 pt-6">
+    // Over the messages of the application too: they would hide Answer.
+    <div className="fixed inset-0 z-60 flex flex-col bg-signal px-4 pb-8 pt-6">
       <Logo plain />
       <p className="num mt-10">{ringText(call, t, now)}</p>
       <p className="num mt-1 break-words text-2xl font-semibold">{name}</p>

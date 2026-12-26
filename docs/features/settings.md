@@ -22,8 +22,10 @@ A supervisor sees only the requests from people, the reasons for calling and the
 - A switch that waits for another one says so on itself, before its explanation.
 - A refusal is said next to the button: `meta: { shown: true }` on the mutation, then `<Refusal error />`. Without it, a message appears at the bottom.
 - The API answers in English. The French is in `lib/errors.ts`: add yours there when you add an error.
-- The editor of a number is saved whole, by one button. Messages are saved at once, because reading a text takes time.
-- The first notice is the exception: saving the number saves the one on the screen, so callers hear what was read.
+- The editor of a number is saved whole, by one button: settings, typed messages, uploaded sounds, removals. Until then, callers hear what they heard before. Order: messages, settings, removals.
+- A number says what callers get now (`numbers/callers.ts`). It repeats the rules of `receive` and `ringNext` in the engine: change both.
+- What we write or say for an organization is in the language of its country, `companyLanguage` in `contracts`, until somebody chooses another. This holds for greetings, notices, summaries and ready-made reasons.
+- On the page of a number, French says "Valider" for saving: "enregistrer" also means recording.
 
 ## Who rings
 

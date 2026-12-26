@@ -20,7 +20,7 @@ cd opencall
 make up
 ```
 
-Open http://localhost:8080 and create your account. In Settings, connect the **Simulator**, add a number, and press **Test call**: your browser rings.
+Open http://localhost:8080 and create your account. In Settings, Numbers, press **Try it with a pretend call**, then **Test call**: your browser rings.
 
 To look around with data, `make demo` fills an invented company, 6 people and 12 weeks of calls, and prints how to sign in. `make demo-remove` deletes it.
 

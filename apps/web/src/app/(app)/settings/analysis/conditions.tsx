@@ -30,18 +30,18 @@ export function Conditions({
     {
       ok: met.uses,
       text: met.uses
-        ? t('Writing down and summaries are on', 'La mise par écrit et les résumés sont activés')
-        : t('Writing down or summaries are off', 'La mise par écrit ou les résumés sont coupés'),
+        ? t('Transcription and summaries are on', 'La transcription et les résumés sont activés')
+        : t('Transcription or summaries are off', 'La transcription ou les résumés sont coupés'),
       href: '/settings/privacy',
       link: t('Recording and privacy', 'Enregistrement et vie privée'),
     },
     {
       ok: met.speech,
       text: met.speech
-        ? t('This server can write down calls', 'Ce serveur sait mettre les appels par écrit')
+        ? t('This server can transcribe calls', 'Ce serveur sait transcrire les appels')
         : t(
-            'This server does not write down calls: ask the person who runs it',
-            'Ce serveur ne met pas les appels par écrit : demandez à la personne qui le gère',
+            'This server does not transcribe calls: ask the person who runs it',
+            'Ce serveur ne transcrit pas les appels : demandez à la personne qui le gère',
           ),
     },
     {

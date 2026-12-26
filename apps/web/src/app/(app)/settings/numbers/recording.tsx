@@ -1,11 +1,12 @@
 'use client';
-import type { NumberView, RecordMode } from '@opencall/contracts';
+import type { RecordMode } from '@opencall/contracts';
 import Link from 'next/link';
 import { useLanguage, useT } from '@/lib/i18n';
-import { useCan, usePrivacy } from '@/lib/queries';
+import { useCan, useMe, usePrivacy } from '@/lib/queries';
 import { Field, Input, Switch, Textarea } from '@/ui/kit';
 import { ModeRow, Section } from '../parts';
-import { type NoticeDraft, NoticeEditor, useNoticeTexts } from './notice-editor';
+import { NoticeEditor, useNoticeTexts } from './notice-editor';
+import type { Messages } from './prompts';
 
 export interface RecordingForm {
   recordMode: RecordMode;
@@ -14,29 +15,36 @@ export interface RecordingForm {
   analyseCalls: boolean;
 }
 
+/** Callers are recorded without anybody deciding during the call: they must hear a notice. */
+export const recordsByItself = (mode: RecordMode) => mode === 'sample' || mode === 'all';
+
 /** Which calls of this number are recorded, and what people are told. */
 export function Recording({
-  number,
+  messages,
   form,
-  draft,
   onChange,
 }: {
-  number: NumberView;
+  messages: Messages;
   form: RecordingForm;
-  draft: NoticeDraft;
   onChange: (change: Partial<RecordingForm>) => void;
 }) {
   const t = useT();
   const { language } = useLanguage();
+  const { number } = messages;
   const owner = useCan('owner');
+  const french = useMe().data?.workspace?.country === 'FR';
   const { data: privacy } = usePrivacy();
   const { data: texts } = useNoticeTexts(number.id);
   const { recordMode: mode } = form;
-  const byItself = mode === 'sample' || mode === 'all';
+  const byItself = recordsByItself(mode);
   const row = (value: RecordMode) => ({
     name: 'record-mode',
     checked: mode === value,
-    onChange: () => onChange({ recordMode: value }),
+    onChange: () => {
+      // The notice that was going to be removed is needed again.
+      if (recordsByItself(value) && messages.drafts.notice === null) messages.change('notice', undefined);
+      onChange({ recordMode: value });
+    },
   });
   return (
     <>
@@ -103,10 +111,17 @@ export function Recording({
         {mode === 'all' && (
           <Field
             label={t('Why every call?', 'Pourquoi tous les appels ?')}
-            hint={t(
-              'Your name and the date are kept with this reason. Training the team is not enough: the French authority has fined companies for it.',
-              'Votre nom et la date sont gardés avec cette raison. Former l’équipe ne suffit pas : la CNIL a sanctionné des entreprises pour cela.',
-            )}
+            hint={
+              french
+                ? t(
+                    'Your name and the date are kept with this reason. Training the team is not enough: the French authority has fined companies for it.',
+                    'Votre nom et la date sont gardés avec cette raison. Former l’équipe ne suffit pas : la CNIL a sanctionné des entreprises pour cela.',
+                  )
+                : t(
+                    'Your name and the date are kept with this reason. Training the team is rarely a good enough reason to record everybody.',
+                    'Votre nom et la date sont gardés avec cette raison. Former l’équipe est rarement une raison suffisante pour enregistrer tout le monde.',
+                  )
+            }
           >
             {(id) => (
               <Textarea
@@ -127,7 +142,7 @@ export function Recording({
         )}
 
         {(byItself || number.prompts.some((p) => p.kind === 'notice')) && (
-          <NoticeEditor number={number} needed={byItself} draft={draft} />
+          <NoticeEditor messages={messages} needed={byItself} />
         )}
         {mode !== 'off' && texts && (
           <div>
@@ -156,8 +171,8 @@ export function Recording({
                     'Seulement les messages vocaux, tant que les conversations ne sont pas enregistrées.',
                   )
                 : t(
-                    'Recorded calls are written down, then summed up.',
-                    'Les appels enregistrés sont mis par écrit, puis résumés.',
+                    'Recorded calls are transcribed, then summed up.',
+                    'Les appels enregistrés sont transcrits, puis résumés.',
                   )
           }
           checked={form.analyseCalls}

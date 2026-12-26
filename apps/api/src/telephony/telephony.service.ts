@@ -14,6 +14,7 @@ import {
   type ConnectInput,
   type ConnectionView,
   type ConnectSipInput,
+  companyLanguage,
   isOpen,
   type NumberView,
   nextOpening,
@@ -29,7 +30,6 @@ import { CONFIG, type Config } from '../common/config.js';
 import { open, seal } from '../common/crypto.js';
 import { DB } from '../common/infra.module.js';
 import { INBOUND_PREFIX, LiveKit } from '../common/livekit.js';
-import { speaksFrench } from '../common/mailer.js';
 import { sipHostProblem } from '../common/private-address.js';
 import { Storage } from '../common/storage.js';
 import { Realtime } from '../realtime/realtime.js';
@@ -340,11 +340,12 @@ export class Telephony {
     // Works out of the box: everybody rings, and callers hear a proper voicemail greeting.
     const people = await this.directory.members(workspaceId);
     await this.db.insert(numberAssignees).values(people.map((m) => ({ numberId: row.id, memberId: m.id })));
-    const french = speaksFrench(workspace!.country);
-    const greeting = french
-      ? `Bonjour, vous êtes bien chez ${workspace!.name}. Nous ne pouvons pas vous répondre pour le moment. Laissez-nous un message après le bip, nous vous rappellerons.`
-      : `Hello, you have reached ${workspace!.name}. We cannot take your call right now. Please leave a message after the tone and we will call you back.`;
-    await this.setPromptText(workspaceId, row.id, 'voicemail', greeting, french ? 'fr' : 'en').catch((e) =>
+    const language = companyLanguage(workspace!.country);
+    const greeting =
+      language === 'fr'
+        ? `Bonjour, vous êtes bien chez ${workspace!.name}. Nous ne pouvons pas vous répondre pour le moment. Laissez-nous un message après le bip, nous vous rappellerons.`
+        : `Hello, you have reached ${workspace!.name}. We cannot take your call right now. Please leave a message after the tone and we will call you back.`;
+    await this.setPromptText(workspaceId, row.id, 'voicemail', greeting, language).catch((e) =>
       this.log.warn(`No default greeting for ${e164}: ${e.message}`),
     );
     this.realtime.changed(workspaceId, 'numbers');

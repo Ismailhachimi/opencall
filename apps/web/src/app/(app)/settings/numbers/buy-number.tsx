@@ -31,6 +31,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
   const [contains, setContains] = useState('');
   const [e164, setE164] = useState('');
   const [label, setLabel] = useState('');
+  const [missing, setMissing] = useState(false);
   const typeNames = {
     local: t('Local', 'Fixe'),
     mobile: t('Mobile', 'Mobile'),
@@ -68,7 +69,8 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
       className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        buy.mutate();
+        if (chosen && (managed || price)) buy.mutate();
+        else setMissing(true);
       }}
     >
       {managed && me?.features.mustConfirmEmail && (
@@ -217,7 +219,20 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
         )}
       </Field>
       <Refusal error={buy.error} />
-      <Button type="submit" disabled={!chosen || (!managed && !price)} busy={buy.isPending}>
+      {missing && !(chosen && (managed || price)) && (
+        <p role="alert" className="font-semibold text-stop">
+          {chosen
+            ? t(
+                'Twilio gave no price for these numbers, so none can be bought. Try another kind or country.',
+                'Twilio n’a pas donné de prix pour ces numéros, donc aucun ne peut être acheté. Essayez un autre type ou un autre pays.',
+              )
+            : t(
+                'Choose a number in the list first. If it is empty, try other digits or another country.',
+                'Choisissez d’abord un numéro dans la liste. Si elle est vide, essayez d’autres chiffres ou un autre pays.',
+              )}
+        </p>
+      )}
+      <Button type="submit" busy={buy.isPending}>
         {managed
           ? t('Take this number', 'Prendre ce numéro')
           : price

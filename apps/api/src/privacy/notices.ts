@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   atLeast,
+  companyLanguage,
   incomingNotice,
   type NoticeFacts,
   type NoticeTextsView,
@@ -22,7 +23,6 @@ import { type Db, schema } from '@opencall/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
-import { speaksFrench } from '../common/mailer.js';
 import { Telephony } from '../telephony/telephony.service.js';
 import { type PrivacyRow, PrivacySettings } from './settings.js';
 
@@ -92,7 +92,7 @@ export class Notices {
       const mine = played.filter((p) => p.numberId === number.id);
       const notice = mine.find((p) => p.kind === 'notice');
       const facts = this.facts(workspace, privacy, number, mine);
-      const language = notice ? readyMadeNotice(notice.text) : speaksFrench(workspace.country) ? 'fr' : 'en';
+      const language = notice ? readyMadeNotice(notice.text) : companyLanguage(workspace.country);
       if (!language) {
         if (facts.transcribed) this.assertTold(number.label, notice!.text);
         continue;

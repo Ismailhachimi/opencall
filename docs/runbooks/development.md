@@ -29,7 +29,7 @@ The report tests need a database of their own, which they fill: `TEST_DATABASE_U
 
 ## Making test calls
 
-Connect the **Simulator** in Settings, add any number, press **Test call**. To call out, the last two digits decide what happens:
+In Settings, Numbers, press **Try it with a pretend call**, then **Test call**. The pretend customer has a number of the same country. When the number is closed or nobody is available, **Ring me anyway** rings you alone. To call out, the last two digits decide what happens:
 
 | Ends with | The other phone                   |
 | --------- | --------------------------------- |

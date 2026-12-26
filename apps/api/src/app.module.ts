@@ -68,6 +68,7 @@ import { NumberShop } from './telephony/number-shop.js';
 import { SipGateway } from './telephony/sip-gateway.js';
 import { TelephonyController } from './telephony/telephony.controller.js';
 import { Telephony } from './telephony/telephony.service.js';
+import { TestCalls } from './telephony/test-calls.js';
 import { Twilio } from './telephony/twilio.js';
 import { Directory } from './workspace/directory.js';
 import { InvitationsController } from './workspace/invitations.controller.js';
@@ -169,6 +170,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Twilio,
     SipGateway,
     Telephony,
+    TestCalls,
     Allowance,
     NumberShop,
     CallViews,

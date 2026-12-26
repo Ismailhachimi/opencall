@@ -1,5 +1,10 @@
 import { BadRequestException, Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import type { AiProvider, AiSettingsInput, AiSettingsView } from '@opencall/contracts';
+import {
+  type AiProvider,
+  type AiSettingsInput,
+  type AiSettingsView,
+  companyLanguage,
+} from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { CONFIG, type Config } from '../common/config.js';
@@ -10,7 +15,7 @@ import { Budget } from './budget.js';
 import { DEFAULT_MODELS, missingForProvider } from './prices.js';
 import type { PauseReason } from './provider.js';
 
-const { aiSettings } = schema;
+const { aiSettings, workspaces } = schema;
 type Prices = Record<string, { input: number; output: number }>;
 const MICROS = 1_000_000;
 
@@ -55,8 +60,19 @@ export class AiSettings implements OnApplicationBootstrap {
 
   /** Language of the texts, and how many calls a week each person gets advice on. */
   async preferences(workspaceId: string) {
-    const row = await this.row(workspaceId);
-    return { language: row?.language ?? ('fr' as const), coachingPerWeek: row?.coachingPerWeek ?? 4 };
+    const [row] = await this.db
+      .select({
+        country: workspaces.country,
+        language: aiSettings.language,
+        coachingPerWeek: aiSettings.coachingPerWeek,
+      })
+      .from(workspaces)
+      .leftJoin(aiSettings, eq(aiSettings.workspaceId, workspaces.id))
+      .where(eq(workspaces.id, workspaceId));
+    return {
+      language: row?.language ?? companyLanguage(row?.country ?? ''),
+      coachingPerWeek: row?.coachingPerWeek ?? 4,
+    };
   }
 
   async setup(workspaceId: string): Promise<AiSetup | null> {

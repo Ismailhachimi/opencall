@@ -178,12 +178,15 @@ export const webhookInput = z.object({
 export const apiKeyInput = z.object({ name });
 export const simulateCallInput = z.object({
   numberId: id,
+  /** Absent: a mobile number of the country of the number called. */
   from: z
     .string()
     .regex(/^\+\d{6,15}$/)
-    .default('+33612345678'),
+    .optional(),
   scenario: z
     .string()
     .regex(/^(talk|say|press\d|refuse)$/)
     .default('talk'),
+  /** Rings the person who asks, whatever the opening hours and who answers this number. */
+  ringMe: z.boolean().default(false),
 });

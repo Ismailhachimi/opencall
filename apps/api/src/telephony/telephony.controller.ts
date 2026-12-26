@@ -22,9 +22,11 @@ import {
   buyNumberInput,
   type ConnectInput,
   connectInput,
+  examplePhone,
   type PlanView,
   PROMPT_KINDS,
   type PromptKind,
+  phoneCountry,
   promptTextInput,
   removeNumberInput,
   type SearchNumbersInput,
@@ -42,6 +44,7 @@ import { Notices } from '../privacy/notices.js';
 import { Allowance } from './allowance.js';
 import { NumberShop } from './number-shop.js';
 import { Telephony } from './telephony.service.js';
+import { TestCalls } from './test-calls.js';
 
 const Kind = new ParseEnumPipe(Object.fromEntries(PROMPT_KINDS.map((k) => [k, k])));
 const readAudio = express.raw({ type: () => true, limit: '15mb' });
@@ -53,6 +56,7 @@ export class TelephonyController {
     private readonly shop: NumberShop,
     private readonly allowance: Allowance,
     private readonly notices: Notices,
+    private readonly testCalls: TestCalls,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -198,9 +202,11 @@ export class TelephonyController {
     if (!this.config.SIMULATOR) throw new BadRequestException('The simulator is not enabled on this server');
     const number = (await this.telephony.numbers(ctx.workspaceId)).find((n) => n.id === input.numberId);
     if (!number) throw new BadRequestException('Unknown number');
+    const from = input.from ?? examplePhone(phoneCountry(number.e164) ?? 'FR');
+    await this.testCalls.expect(number.id, from, input.ringMe ? ctx.memberId : null);
     const query = new URLSearchParams({
       endpoint: `PJSIP/${number.e164}@to-opencall`,
-      callerId: `<${input.from}>`,
+      callerId: `<${from}>`,
       context: 'caller',
       extension: input.scenario,
       priority: '1',

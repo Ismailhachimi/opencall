@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useTopics } from '@/lib/queries';
 import { Button, Dialog, Failure, Field, IconButton, Input, Skeleton, Textarea } from '@/ui/kit';
+import { toast } from '@/ui/toast';
 import { Confirm, ListHead, Refusal } from '../parts';
 
 const MOST = 12;
@@ -19,9 +20,13 @@ export function Topics() {
   const [editing, setEditing] = useState<TopicView | 'new' | null>(null);
   const [removing, setRemoving] = useState<TopicView | null>(null);
   const refresh = () => queries.invalidateQueries({ queryKey: ['settings', 'topics'] });
+  const saved = async () => {
+    await refresh();
+    toast(t('Saved', 'C’est enregistré'));
+  };
   const suggest = useMutation({
     mutationFn: () => api('/topics/starting-list', { method: 'POST' }),
-    onSuccess: refresh,
+    onSuccess: saved,
     meta: { shown: true },
   });
   const remove = useMutation({
@@ -45,7 +50,19 @@ export function Topics() {
           )
         }
       >
-        <Button variant="secondary" disabled={!topics || full} onClick={() => setEditing('new')}>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            full
+              ? toast(
+                  t(
+                    `${MOST} reasons at most: remove or change one first.`,
+                    `${MOST} motifs au plus : retirez-en ou changez-en un d’abord.`,
+                  ),
+                )
+              : setEditing('new')
+          }
+        >
           <Plus size={16} /> {t('Add a reason', 'Ajouter un motif')}
         </Button>
       </ListHead>
@@ -105,7 +122,7 @@ export function Topics() {
             topic={editing === 'new' ? undefined : editing}
             onDone={() => {
               setEditing(null);
-              void refresh();
+              void saved();
             }}
           />
         )}
@@ -153,7 +170,14 @@ function TopicForm({ topic, onDone }: { topic?: TopicView; onDone: () => void })
     >
       <Field label={t('Name', 'Nom')}>
         {(id) => (
-          <Input id={id} required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id={id}
+            required
+            pattern=".*\S.*"
+            maxLength={60}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         )}
       </Field>
       <Field
@@ -174,7 +198,7 @@ function TopicForm({ topic, onDone }: { topic?: TopicView; onDone: () => void })
         )}
       </Field>
       <Refusal error={save.error} />
-      <Button type="submit" disabled={!name.trim()} busy={save.isPending}>
+      <Button type="submit" busy={save.isPending}>
         {topic ? t('Save', 'Enregistrer') : t('Add', 'Ajouter')}
       </Button>
     </form>

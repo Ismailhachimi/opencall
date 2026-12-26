@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { incomingNotice, readyMadeNotice, spokenNotice, tellsTranscription } from './notice.js';
+import {
+  companyLanguage,
+  incomingNotice,
+  readyMadeNotice,
+  spokenNotice,
+  tellsTranscription,
+} from './notice.js';
+
+it('speaks the language of the businesses of a country until somebody chooses', () => {
+  for (const country of ['FR', 'BE', 'MA', 'TN', 'DZ', 'SN', 'CI'])
+    expect(companyLanguage(country)).toBe('fr');
+  for (const country of ['GB', 'US', 'CH', 'CA', 'DE', '']) expect(companyLanguage(country)).toBe('en');
+});
 
 describe('incomingNotice', () => {
   const facts = { company: 'Acme & Fils (Paris)', transcribed: false, site: null, greeting: true };

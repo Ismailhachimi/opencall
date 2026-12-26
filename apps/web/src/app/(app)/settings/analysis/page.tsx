@@ -54,8 +54,8 @@ function ForAdmins() {
           </span>
         ) : works ? (
           t(
-            'Recorded calls are written down, then summed up.',
-            'Les appels enregistrés sont mis par écrit, puis résumés.',
+            'Recorded calls are transcribed, then summed up.',
+            'Les appels enregistrés sont transcrits, puis résumés.',
           )
         ) : (
           t(

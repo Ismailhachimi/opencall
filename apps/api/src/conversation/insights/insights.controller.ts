@@ -15,6 +15,7 @@ import { correctInsightInput, type TopicView, topicInput } from '@opencall/contr
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
+import { AiSettings } from '../../ai/settings.js';
 import { type Context, Ctx, SupervisorOnly } from '../../auth/context.js';
 import { DB } from '../../common/infra.module.js';
 import { valid } from '../../common/zod.pipe.js';
@@ -22,7 +23,7 @@ import { Realtime } from '../../realtime/realtime.js';
 import { Insights } from './insights.js';
 import { STARTING_TOPICS } from './starting-topics.js';
 
-const { aiSettings, topics, workspaces } = schema;
+const { topics, workspaces } = schema;
 /** Beyond that, neither people nor models choose well. */
 const MAX_TOPICS = 12;
 const columns = { id: topics.id, name: topics.name, description: topics.description };
@@ -32,6 +33,7 @@ export class InsightsController {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly insights: Insights,
+    private readonly settings: AiSettings,
     private readonly realtime: Realtime,
   ) {}
 
@@ -68,13 +70,10 @@ export class InsightsController {
   /** The list we suggest, in the language of the summaries. Only what is missing is added. */
   @Post('topics/starting-list')
   @SupervisorOnly()
-  addStartingList(@Ctx() ctx: Context): Promise<TopicView[]> {
+  async addStartingList(@Ctx() ctx: Context): Promise<TopicView[]> {
+    const { language } = await this.settings.preferences(ctx.workspaceId);
     return this.change(ctx, async (tx, present) => {
-      const [settings] = await tx
-        .select({ language: aiSettings.language })
-        .from(aiSettings)
-        .where(eq(aiSettings.workspaceId, ctx.workspaceId));
-      const missing = STARTING_TOPICS[settings?.language ?? 'fr']
+      const missing = STARTING_TOPICS[language]
         .filter((t) => !present.some((p) => same(p.name, t.name)))
         .slice(0, MAX_TOPICS - present.length);
       if (missing.length) {

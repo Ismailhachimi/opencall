@@ -126,6 +126,8 @@ test('one person, several organizations', async ({ world }) => {
   await page.getByRole('button', { name: 'Change organization, now Acme' }).click();
   await page.getByRole('link', { name: 'New organization' }).click();
   await page.getByLabel('Company').fill('Second');
+  // The form guesses the country of this computer. The included number is for France.
+  await page.getByLabel('Country').selectOption('FR');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('button', { name: 'Change organization, now Second' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'First steps' })).toBeVisible();

@@ -69,9 +69,11 @@ test('a wrong password is told at once, and later if it changes', async ({ world
   await page.getByRole('button', { name: 'Connect a carrier' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('SIP trunk').click();
+  await dialog.getByLabel('Who is your carrier?').selectOption({ label: 'Another one' });
   await dialog.getByLabel('Server').fill('carrier-sim:5060');
   await dialog.getByLabel('Username').fill(account);
   await dialog.getByLabel('Password').fill('not this one');
+  await dialog.getByText('Advanced settings', { exact: true }).click();
   await dialog.getByLabel('This carrier wants a registration').check();
   await dialog.getByLabel('How this carrier writes numbers').selectOption('national');
   await dialog.getByRole('button', { name: 'Connect', exact: true }).click();

@@ -659,7 +659,8 @@ export const aiSettings = pgTable('ai_settings', {
   prices: jsonb().$type<Record<string, { input: number; output: number }>>(),
   monthlyLimitMicros: bigint({ mode: 'number' }).notNull().default(20_000_000),
   coachingPerWeek: integer().notNull().default(4),
-  language: text().$type<'fr' | 'en'>().notNull().default('fr'),
+  /** Null: the language of the country of the organization. */
+  language: text().$type<'fr' | 'en'>(),
   /** Set when retrying cannot work, for instance a wrong key. */
   pausedReason: text(),
   updatedAt: createdAt(),

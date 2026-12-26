@@ -39,6 +39,7 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 - On your own carrier, no spending limit on outgoing calls: set one at the carrier.
 - French numbers: the company documents are filed in the Twilio console.
 - A person cannot change their email address ([why](../architecture/security.md)).
+- Organizations that set up call analysis before migration 0006 keep French for their summaries: nothing says whether it was chosen. Change it in Settings, Call analysis.
 
 ## Next, in this order
 

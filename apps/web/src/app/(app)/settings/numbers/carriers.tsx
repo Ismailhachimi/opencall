@@ -9,6 +9,10 @@ import { useCan, useMe } from '@/lib/queries';
 import { Button, IconButton } from '@/ui/kit';
 import { Confirm, ListHead, Refusal } from '../parts';
 
+/** The simulator is ours, so its name follows the language. The others have the name they were given. */
+export const carrierName = (c: ConnectionView, t: T) =>
+  c.kind === 'simulator' ? t('Simulator', 'Simulateur') : c.label;
+
 /** What the carrier answers when we say that we are here. A trunk that does not ask for it says nothing. */
 export function registrationText({ registration }: ConnectionView, t: T) {
   if (!registration) return null;
@@ -88,9 +92,13 @@ export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; 
             <li key={c.id} className="flex items-center gap-3 border-b border-rule py-2">
               <span className="grid min-w-0 flex-1 gap-x-4 sm:grid-cols-2">
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{c.label}</span>
-                  <span className="num block truncate text-sm text-soft">{c.detail}</span>
-                  {c.numberFormat && (
+                  <span className="block truncate font-semibold">{carrierName(c, t)}</span>
+                  <span className="num block truncate text-sm text-soft">
+                    {c.kind === 'simulator'
+                      ? t('Pretend calls, on this server only', 'De faux appels, sur ce serveur seulement')
+                      : c.detail}
+                  </span>
+                  {c.numberFormat && c.kind !== 'simulator' && (
                     <span className="num block text-sm text-soft">
                       {t('Numbers written', 'Numéros écrits')} {numberFormats(country)[c.numberFormat]}
                     </span>
@@ -108,7 +116,7 @@ export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; 
               </span>
               {owner && (
                 <IconButton
-                  label={t(`Disconnect ${c.label}`, `Déconnecter ${c.label}`)}
+                  label={t(`Disconnect ${carrierName(c, t)}`, `Déconnecter ${carrierName(c, t)}`)}
                   onClick={() => {
                     disconnect.reset();
                     setLeaving(c);
@@ -124,7 +132,11 @@ export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; 
       <Confirm
         open={!!leaving}
         onClose={() => setLeaving(null)}
-        title={t(`Disconnect ${leaving?.label}?`, `Déconnecter ${leaving?.label} ?`)}
+        title={
+          leaving
+            ? t(`Disconnect ${carrierName(leaving, t)}?`, `Déconnecter ${carrierName(leaving, t)} ?`)
+            : ''
+        }
         action={t('Disconnect', 'Déconnecter')}
         busy={disconnect.isPending}
         onConfirm={() => leaving && disconnect.mutate(leaving.id)}

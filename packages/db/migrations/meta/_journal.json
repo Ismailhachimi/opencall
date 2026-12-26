@@ -43,6 +43,13 @@
       "when": 1798303443067,
       "tag": "0005_advice_tries",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798308973023,
+      "tag": "0006_analysis_language",
+      "breakpoints": true
     }
   ]
 }
