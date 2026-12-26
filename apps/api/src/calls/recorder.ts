@@ -13,7 +13,7 @@ import {
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { MEDIA_IDENTITY } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { type EgressInfo, EgressStatus, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
 import { DB } from '../common/infra.module.js';
 import { LiveKit } from '../common/livekit.js';
@@ -132,6 +132,16 @@ export class Recorder {
       await this.storage.remove(file);
       await this.db.delete(recordings).where(eq(recordings.id, id));
     }
+  }
+
+  /** Stopped before it began, for instance paused at once. That is what was asked, not a failure to show. */
+  async forgetEmpty(callId: string) {
+    const failed = await this.db
+      .select({ id: recordings.id, egressId: recordings.egressId })
+      .from(recordings)
+      .where(and(eq(recordings.callId, callId), eq(recordings.status, 'failed')));
+    const empty = failed.filter((r) => r.egressId && this.stopped.has(r.egressId)).map((r) => r.id);
+    if (empty.length) await this.db.delete(recordings).where(inArray(recordings.id, empty));
   }
 
   async markSpeech(callId: string) {
