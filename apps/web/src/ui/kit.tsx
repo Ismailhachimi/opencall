@@ -391,8 +391,8 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      // Also fires, a moment later, when we close it ourselves: only report what the user did.
-      onClose={() => open && onClose()}
+      // Also fires, a moment later, when we close it ourselves, maybe once it is open again: only report what the user did.
+      onClose={(e) => open && !e.currentTarget.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={() => {}}
       className={`max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded-md border border-field bg-paper text-ink ${large ? 'max-w-2xl' : 'max-w-md'}`}

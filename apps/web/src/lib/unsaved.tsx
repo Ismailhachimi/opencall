@@ -33,7 +33,14 @@ export function useUnsaved(dirty: boolean, title: string) {
   );
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty) {
+      // Saved, and still here: the added entry would make Back do nothing once.
+      if (guarded.current) {
+        guarded.current = false;
+        history.back();
+      }
+      return;
+    }
     free.current = false;
     if (!guarded.current) {
       history.pushState(null, '', location.href);

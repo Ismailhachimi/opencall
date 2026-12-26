@@ -52,7 +52,7 @@ function Unanswered() {
   const { data: gaps } = useGaps('open', writes);
   if (!writes || !gaps) return null;
   return (
-    <section>
+    <section aria-label={t('Not answered here', 'Questions sans réponse ici')}>
       <SectionTitle under note={gaps.length > 0 && t('calls', 'appels')}>
         {t('Not answered here', 'Questions sans réponse ici')}
       </SectionTitle>

@@ -13,11 +13,13 @@ import { api } from '@/lib/api';
 // The server announces `knowledge` when a page, a folder or a question changes.
 export const useTree = () =>
   useQuery({ queryKey: ['knowledge'], queryFn: () => api<KbTreeItem[]>('/knowledge') });
-export const usePage = (id: string | null) =>
+/** `fresh` asks the server even if we have a copy. */
+export const usePage = (id: string | null, fresh = false) =>
   useQuery({
     queryKey: ['knowledge', 'page', id],
     queryFn: () => api<KbDocumentView>(`/knowledge/${id}`),
     enabled: !!id,
+    refetchOnMount: fresh ? 'always' : true,
   });
 export const useVersions = (id: string) =>
   useQuery({

@@ -39,7 +39,7 @@ export const textOf = (page: KbDocumentView): Text => ({
 
 /** Changes a page that exists. The text on the screen stays the one the person started from, whatever arrives. */
 export function EditPage({ id, items }: { id: string; items: KbTreeItem[] }) {
-  const { data, isError, refetch, isFetchedAfterMount } = usePage(id);
+  const { data, isError, refetch, isFetchedAfterMount } = usePage(id, true);
   const [page, setPage] = useState<KbDocumentView>();
   // Not the copy we had in memory: somebody may have saved since.
   if (!page && data && isFetchedAfterMount) setPage(data);
