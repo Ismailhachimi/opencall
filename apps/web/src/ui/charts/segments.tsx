@@ -80,7 +80,21 @@ export function Segments({
         {parts.map((p) => (
           <li key={p.key} className={p.tone === 'miss' && p.value ? 'font-semibold' : ''}>
             <Key tone={p.tone}>
-              <span className="num">{p.value}</span> {p.label}
+              {onOpen && p.value ? (
+                // The part of the bar is the control: these words are a larger target for the mouse.
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => onOpen(p.key)}
+                  className="text-left hover:underline"
+                >
+                  <span className="num">{p.value}</span> {p.label}
+                </button>
+              ) : (
+                <>
+                  <span className="num">{p.value}</span> {p.label}
+                </>
+              )}
             </Key>
           </li>
         ))}

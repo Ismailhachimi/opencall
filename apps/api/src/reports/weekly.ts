@@ -73,7 +73,7 @@ export class Weekly {
       const reached = row?.reached ?? 0;
       return { week: w.week, dialled: reached + (row?.never ?? 0), reached };
     });
-    const usual = reachOf.slice(1, 5);
+    const usual = reachOf.slice(1, 5).filter((w) => w.dialled);
     return {
       week: week.week,
       from: week.from.toISOString(),
@@ -90,7 +90,7 @@ export class Weekly {
       },
       reach: {
         weeks: reachOf.toReversed(),
-        usual: usual.some((w) => w.dialled)
+        usual: usual.length
           ? { dialled: median(usual.map((w) => w.dialled))!, reached: median(usual.map((w) => w.reached))! }
           : null,
       },

@@ -1,7 +1,7 @@
 'use client';
 import { type ReactNode } from 'react';
 import { useT } from '@/lib/i18n';
-import { Chart, Tip, useMarks, useWidth } from './frame';
+import { Chart, type ChartData, Tip, useMarks, useWidth } from './frame';
 
 /** Red says that somebody was lost. */
 const MISSED = [
@@ -22,6 +22,8 @@ const COUNTS = [
 /** 0, 1 to 2, 3 to 7, 8 to 12, 13 and more. */
 export const heatStep = (n: number) => (n <= 0 ? 0 : n < 3 ? 1 : n < 8 ? 2 : n < 13 ? 3 : 4);
 
+const sum = (values: (number | null)[]) => values.reduce<number>((total, n) => total + (n ?? 0), 0);
+
 /** When it happens: a table whose cells also have a colour. It needs no other table. */
 export function Heat({
   title,
@@ -30,31 +32,37 @@ export function Heat({
   rows,
   describe,
   missed,
+  data,
   onOpen,
+  onOpenRow,
 }: {
   title: string;
   note?: string;
   columns: string[];
   /** `null`: closed at that time. */
-  rows: { label: string; values: (number | null)[] }[];
+  rows: { label: string; short?: string; values: (number | null)[] }[];
   /** The numbers are missed calls. */
   missed?: boolean;
   /** The values of a cell, in words. */
   describe: (row: number, column: number) => ReactNode;
+  /** More than the drawing says, such as the calls that the missed ones are taken from. */
+  data?: ChartData;
   onOpen?: (row: number, column: number) => void;
+  /** Opens what the total of a row counts. */
+  onOpenRow?: (row: number) => void;
 }) {
   const t = useT();
   const [ref, width] = useWidth<HTMLDivElement>();
   const { active, mark, group } = useMarks(rows.length * columns.length, columns.length);
   const max = Math.max(1, ...rows.flatMap((r) => r.values.map((v) => v ?? 0)));
   const look = (n: number) => (missed ? MISSED[heatStep(n)] : COUNTS[Math.ceil((n / max) * 4)]);
-  const HEAD = width < 520 ? 44 : 72;
-  const TOTAL = 44;
-  const cell = Math.max(26, (width - HEAD - TOTAL) / columns.length);
+  const HEAD = width < 440 ? 40 : 72;
+  const TOTAL = 36;
+  const cell = Math.max(20, (width - HEAD - TOTAL) / columns.length);
   const row = active === null ? 0 : Math.floor(active / columns.length);
   const column = active === null ? 0 : active % columns.length;
   return (
-    <Chart title={title} note={note}>
+    <Chart title={title} note={note} data={data}>
       <div ref={ref} className="overflow-x-auto pt-px">
         <div className="relative" style={{ width: HEAD + TOTAL + cell * columns.length }}>
           <table className="w-full table-fixed border-separate border-spacing-0 text-sm" onKeyDown={group}>
@@ -79,7 +87,13 @@ export function Heat({
                     scope="row"
                     className="h-7 truncate pr-2 text-left font-normal text-soft first-letter:uppercase"
                   >
-                    {r.label}
+                    {width < 440 && r.short ? (
+                      <abbr title={r.label} className="no-underline">
+                        {r.short}
+                      </abbr>
+                    ) : (
+                      r.label
+                    )}
                   </th>
                   {r.values.map((n, x) => (
                     <td key={columns[x]} className="h-7 p-0 pb-px pr-px">
@@ -90,21 +104,32 @@ export function Heat({
                         aria-label={`${r.label}, ${columns[x]}: ${n ?? t('closed', 'fermé')}`}
                         className={`num focus-inset block h-6.75 w-full [--focus-offset:-3px] ${
                           n === null ? 'bg-paper' : look(n)
-                        } ${onOpen ? '' : 'cursor-default'}`}
+                        } ${onOpen && n ? '' : 'cursor-default'}`}
                       >
                         {n || ''}
                       </button>
                     </td>
                   ))}
-                  <td className="num text-center font-semibold">
-                    {r.values.reduce<number>((sum, n) => sum + (n ?? 0), 0)}
+                  <td className="num p-0 text-center font-semibold">
+                    {onOpenRow ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenRow(y)}
+                        aria-label={`${r.label}, total: ${sum(r.values)}`}
+                        className="focus-inset h-7 w-full hover:bg-well"
+                      >
+                        {sum(r.values)}
+                      </button>
+                    ) : (
+                      sum(r.values)
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {active !== null && rows[row] && (
-            <Tip x={HEAD + cell * (column + 0.5)} y={28 * (row + 1)}>
+            <Tip x={HEAD + cell * (column + 0.5)} y={28 * (row + 1) + 5}>
               {describe(row, column)}
             </Tip>
           )}

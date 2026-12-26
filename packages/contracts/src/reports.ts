@@ -100,7 +100,7 @@ export interface WeeklyReport {
   };
   reach: {
     weeks: { week: string; dialled: number; reached: number }[];
-    /** The middle of the four whole weeks before. Null without any call in them. */
+    /** The middle of the four weeks before, each one whole, without those when nobody dialled. */
     usual: { dialled: number; reached: number } | null;
   };
   /**
