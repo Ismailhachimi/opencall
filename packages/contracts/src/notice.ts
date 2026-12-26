@@ -9,8 +9,14 @@ export interface NoticeFacts {
 }
 export type NoticeLanguage = 'fr' | 'en';
 
-/** Countries whose people get French texts from us when we do not know their language. */
-export const speaksFrench = (country: string) => ['FR', 'BE', 'LU', 'MA', 'MC'].includes(country);
+/**
+ * Countries whose people get French texts from us when we do not know their language. Where several are spoken, the
+ * one of most businesses: Switzerland (mostly German) and Canada (mostly English) get English, and can change it.
+ */
+export const speaksFrench = (country: string) =>
+  ['FR', 'BE', 'LU', 'MC', 'MA', 'TN', 'DZ', 'SN', 'CI'].includes(country);
+/** The language of what we write or say for an organization, until somebody chooses another. */
+export const companyLanguage = (country: string): NoticeLanguage => (speaksFrench(country) ? 'fr' : 'en');
 
 /** Played to a caller before the phones ring. The star key is listened to while it plays. */
 export function incomingNotice(language: NoticeLanguage, f: NoticeFacts): string {

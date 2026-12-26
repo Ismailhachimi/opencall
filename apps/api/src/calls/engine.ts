@@ -38,6 +38,7 @@ import { Realtime } from '../realtime/realtime.js';
 import { Allowance } from '../telephony/allowance.js';
 import { fromCarrier } from '../telephony/number-format.js';
 import { Telephony } from '../telephony/telephony.service.js';
+import { TestCalls } from '../telephony/test-calls.js';
 import { Directory } from '../workspace/directory.js';
 import { planCapture, shouldRecord } from './capture.js';
 import { Media, newVersion } from './media.js';
@@ -119,6 +120,7 @@ export class CallEngine implements OnApplicationBootstrap {
     private readonly rules: PhoneRules,
     private readonly eraser: Eraser,
     private readonly telephony: Telephony,
+    private readonly testCalls: TestCalls,
   ) {}
 
   onApplicationBootstrap() {
@@ -177,6 +179,8 @@ export class CallEngine implements OnApplicationBootstrap {
       const number = await this.numberOf(tx, call);
       if (!number) return this.end(tx, call, fx);
       await this.event(tx, call, 'started');
+      const tester = await this.testCalls.tester(number.id, call.remote);
+      if (tester) return this.ringTester(tx, call, number, tester, fx);
       if (!isOpen(number.businessHours, number.timezone)) {
         return this.leaveToVoicemail(tx, call, number, fx, 'out_of_hours');
       }
@@ -186,6 +190,15 @@ export class CallEngine implements OnApplicationBootstrap {
       if (plan === 'play') return this.playNotice(tx, call, files, fx);
       await this.welcome(tx, call, number, fx);
     });
+  }
+
+  /** "Ring me": only this person rings, at once, and nothing is recorded. The deadline is past, so nobody else follows. */
+  private async ringTester(tx: Tx, call: Call, number: Number_, memberId: string, fx: Effects) {
+    const now = new Date();
+    await tx.update(calls).set({ queueDeadline: now }).where(eq(calls.id, call.id));
+    call.queueDeadline = now;
+    const until = new Date(now.getTime() + number.ringTimeoutSec * 1000);
+    await this.ring(tx, call, [memberId], 'queue', until, fx);
   }
 
   /** The menu if there is one, otherwise the queue. */

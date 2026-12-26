@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  companyLanguage,
   type KbDocumentView,
   type KbSearchHit,
   type KbTreeItem,
@@ -20,7 +21,6 @@ import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
-import { speaksFrench } from '../common/mailer.js';
 import { Realtime } from '../realtime/realtime.js';
 import { clean, languageOf } from './markdown.js';
 import { searchPages } from './search.js';
@@ -342,7 +342,7 @@ export class Pages {
         .from(workspaces)
         .where(eq(workspaces.id, workspaceId))
         .for('no key update');
-      const result = await work(tx, speaksFrench(workspace!.country) ? 'fr' : 'en');
+      const result = await work(tx, companyLanguage(workspace!.country));
       await refreshWords(tx, workspaceId);
       return result;
     });

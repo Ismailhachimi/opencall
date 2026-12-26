@@ -21,6 +21,7 @@ import type { Presence } from '../realtime/presence.js';
 import type { Realtime } from '../realtime/realtime.js';
 import type { Allowance } from '../telephony/allowance.js';
 import type { Telephony } from '../telephony/telephony.service.js';
+import type { TestCalls } from '../telephony/test-calls.js';
 import { Directory } from '../workspace/directory.js';
 import { CallEngine } from './engine.js';
 import type { Media } from './media.js';
@@ -73,6 +74,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
   const schedule = vi.fn(async () => {});
   const play = vi.fn(async (..._: unknown[]) => {});
   const emit = vi.fn();
+  const tester = vi.fn(async (): Promise<string | null> => null);
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'opencall-calls-'));
@@ -146,6 +148,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
       rules,
       eraser,
       {} as Telephony,
+      { tester } as unknown as TestCalls,
     );
   });
   beforeEach(() => {
@@ -323,6 +326,20 @@ describe.skipIf(!url)('calls, when something is lost', () => {
 
   const started = (callId: string, createdAt: Date) =>
     db.insert(callEvents).values({ callId, type: 'started', createdAt });
+
+  it('"Ring me" rings one person at once, without a notice, and nobody after them', async () => {
+    const call = await makeCall();
+    tester.mockResolvedValueOnce(ctx.memberId);
+    await engine.reconcile();
+    const rings = () => db.select().from(callRings).where(eq(callRings.callId, call.id));
+    expect(await rings()).toMatchObject([{ memberId: ctx.memberId, state: 'ringing' }]);
+    expect(await read(call.id)).toMatchObject({ mediaPhase: null, capture: 'none' });
+    await engine.reconcile();
+    expect(await rings(), 'the housekeeping leaves it alone').toHaveLength(1);
+    await engine.decline(ctx, call.id);
+    expect(await read(call.id)).toMatchObject({ mediaPhase: 'voicemail', missedReason: 'timeout' });
+    expect(await rings()).toHaveLength(1);
+  });
 
   it('welcomes a caller again when the API stopped just after the call arrived', async () => {
     const call = await makeCall();
