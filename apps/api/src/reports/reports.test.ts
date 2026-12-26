@@ -5,6 +5,7 @@ import {
   type CallSet,
   type CallSetInput,
   callSetInput,
+  listCallsInput,
   type Role,
   type WeekInput,
 } from '@opencall/contracts';
@@ -12,6 +13,7 @@ import { createDb, schema } from '@opencall/db';
 import { eq } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CallsController } from '../calls/calls.controller.js';
 import { CallViews } from '../calls/views.js';
 import type { Realtime } from '../realtime/realtime.js';
 import type { Directory } from '../workspace/directory.js';
@@ -516,6 +518,31 @@ describe.skipIf(!url)('reports', () => {
         .values([insight(voicemail, 'Devis'), insight(talk, 'Secret'), insight(mine, 'Livraison')]);
 
       const agent = { ...o.ctx, memberId: emma, role: 'agent' as Role };
+
+      // The search finds words, and their beginnings, only in what the person may read.
+      const [said] = await db
+        .insert(schema.recordings)
+        .values({ callId: talk, kind: 'call', status: 'ready', file: 'x' })
+        .returning();
+      await db.insert(schema.transcripts).values({
+        recordingId: said!.id,
+        workspaceId: o.workspaceId,
+        callId: talk,
+        status: 'done',
+        body: 'Parlons du devis confidentiel.',
+      });
+      const inbox = new CallsController(db, null!, views, directory, realtime, null!);
+      const search = async (ctx: typeof agent, text: string, spoken = 'true') =>
+        (await inbox.list(ctx as never, listCallsInput.parse({ view: 'all', search: text, spoken }))).map(
+          (c) => c.id,
+        );
+      expect((await search(o.ctx, 'devi')).sort()).toEqual([voicemail, talk].sort());
+      expect(await search(agent, 'devi')).toEqual([voicemail]);
+      expect(await search(agent, 'confidentiel')).toEqual([]);
+      expect(await search(o.ctx, 'devis', 'false')).toEqual([]);
+      expect(await search(o.ctx, "devis' | !x & (")).toEqual([]);
+      expect(await search((await office_()).ctx, 'devis')).toEqual([]);
+
       const read = async (viewer?: typeof agent) =>
         [voicemail, talk, mine].map((id) => found(viewer).then((all) => all.get(id)?.text));
       const found = (viewer?: typeof agent) => views.reasons([voicemail, talk, mine], viewer);
