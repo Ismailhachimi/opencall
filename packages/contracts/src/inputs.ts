@@ -57,13 +57,29 @@ export const connectSipInput = z.object({
   /** How this carrier writes numbers. */
   numberFormat: z.enum(['e164', '00', 'national']).default('e164'),
 });
+/** The registration gateway writes the username in SIP addresses, and speaks UDP only. */
+const registers = (sip: z.infer<typeof connectSipInput>, ctx: z.RefinementCtx) => {
+  if (!sip.register) return;
+  if (!/^[a-z0-9._+-]+$/i.test(sip.username)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['username'],
+      message: 'Needed to register: letters, digits and . _ + -',
+    });
+  }
+  if (!sip.password) ctx.addIssue({ code: 'custom', path: ['password'], message: 'Needed to register' });
+  if (!['auto', 'udp'].includes(sip.transport)) {
+    ctx.addIssue({ code: 'custom', path: ['transport'], message: 'Registration works over UDP only' });
+  }
+};
 export const connectSimulatorInput = z.object({ kind: z.literal('simulator') });
 export const connectInput = z.discriminatedUnion('kind', [
   connectTwilioInput,
-  connectSipInput,
+  connectSipInput.superRefine(registers),
   connectSimulatorInput,
 ]);
 export type ConnectInput = z.infer<typeof connectInput>;
+export type ConnectSipInput = z.infer<typeof connectSipInput>;
 
 export const addNumberInput = z.object({ connectionId: id, e164: z.string().max(40), label: name });
 export const searchNumbersInput = z.object({

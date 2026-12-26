@@ -11,6 +11,8 @@ services:
       - "${SIP}/udp"
       - "${SIP}/tcp"
       - "${RTP}/udp"
+  sipgw:
+    ports: ["${SIPGW}/udp", "${SIPGW_RTP}/udp"]
   carrier-sim: !reset null
   web: { develop: !reset null }
   media: { develop: !reset null }
