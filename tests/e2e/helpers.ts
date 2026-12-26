@@ -7,6 +7,7 @@ import type {
   LiveState,
   MemberView,
   Role,
+  TranscriptView,
 } from '@opencall/contracts';
 import {
   type APIRequestContext,
@@ -169,6 +170,42 @@ export class World {
     for (const line of mine) carrier('asterisk', '-rx', `channel request hangup ${line.split('!')[0]}`);
     expect(mine.length, 'the caller is on the line').toBeGreaterThan(0);
   }
+}
+
+/** Switches transcription on, for the organization and for the calls of its number. */
+export async function transcribeCalls(world: World) {
+  await world.configure({ analyseCalls: true });
+  await ok(world.owner.api.patch('/api/privacy', { data: { transcription: true, staffInformed: true } }));
+}
+/** What was written down for a call, once the work is over. */
+export async function transcriptsOf(world: World, callId: string): Promise<TranscriptView[]> {
+  let views: TranscriptView[] = [];
+  await expect(async () => {
+    views = await ok(world.owner.api.get(`/api/calls/${callId}/transcripts`));
+    expect(views.length).toBeGreaterThan(0);
+    expect(
+      views.every((v) => !['pending', 'running'].includes(v.status)),
+      JSON.stringify(views),
+    ).toBe(true);
+  }).toPass({ timeout: 60_000, intervals: [500] });
+  return views;
+}
+/** Both channels of a recording, at 8 kHz: the person on the phone, then our side. */
+export async function channelsOf(
+  world: World,
+  call: CallDetailView,
+  n = 0,
+): Promise<[Float32Array, Float32Array]> {
+  const path = `/api/calls/${call.id}/recordings/${call.recordings[n]!.id}`;
+  const input = await (await world.owner.api.get(path)).body();
+  const decode = ['ffmpeg', '-v', 'error', '-i', '-', '-ar', '8000', '-ac', '2', '-f', 's16le', '-'];
+  const raw = execFileSync('docker', ['exec', '-i', 'opencall-e2e-api-1', ...decode], {
+    input,
+    maxBuffer: 1e8,
+  });
+  const side = (c: number) =>
+    Float32Array.from({ length: raw.length >> 2 }, (_, i) => raw.readInt16LE(i * 4 + c * 2) / 32768);
+  return [side(0), side(1)];
 }
 
 export const test = base.extend<{ world: World }>({

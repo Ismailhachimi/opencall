@@ -34,6 +34,10 @@ const env = z.object({
   SIPGW_PASSWORD: z.string().optional(),
   TTS_URL: z.string().default('http://tts:5000'),
   STORAGE_DIR: z.string().default('/storage'),
+  /** Turns recordings into text. Any service with the requests of OpenAI. Empty: nothing is transcribed. */
+  SPEECH_URL: z.url().optional(),
+  SPEECH_KEY: z.string().optional(),
+  SPEECH_MODEL: z.string().optional(),
   /** With a bucket, recordings are kept in this S3-compatible storage instead of STORAGE_DIR. */
   S3_BUCKET: z.string().optional(),
   S3_ENDPOINT: z.url().optional(),
@@ -98,6 +102,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   if (!accountSid !== !authToken) {
     throw new Error('Set both MANAGED_TWILIO_ACCOUNT_SID and MANAGED_TWILIO_AUTH_TOKEN, or neither');
   }
+  if (c.SPEECH_URL && !c.SPEECH_MODEL) throw new Error('SPEECH_URL needs SPEECH_MODEL');
   const managedAccount = accountSid && authToken ? { accountSid, authToken } : null;
   if (managedAccount && c.OPEN_SIGNUP && !c.SMTP_URL) {
     // Anybody could then create accounts without end and spend your money.

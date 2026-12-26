@@ -29,6 +29,9 @@ import { DB, InfraModule } from './common/infra.module.js';
 import { Mailer } from './common/mailer.js';
 import { ContactsController } from './contacts/contacts.controller.js';
 import { Pipeline } from './conversation/pipeline.js';
+import { Speech } from './conversation/transcripts/speech.js';
+import { TranscriptsController } from './conversation/transcripts/transcripts.controller.js';
+import { Transcripts } from './conversation/transcripts/transcripts.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Gaps } from './knowledge/gaps.js';
@@ -125,6 +128,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     TagsController,
     TelephonyController,
     CallsController,
+    TranscriptsController,
     LiveKitController,
     ContactsController,
     AnalyticsController,
@@ -158,6 +162,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
+    Speech,
+    Transcripts,
+    AccessLog,
     Ai,
     Knowledge,
     Pages,

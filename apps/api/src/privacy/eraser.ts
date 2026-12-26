@@ -42,7 +42,10 @@ export class Eraser {
         );
       }
     });
-    if (gone.length) await this.db.delete(recordings).where(inArray(recordings.id, gone));
+    if (!gone.length) return 0;
+    await this.db.delete(recordings).where(inArray(recordings.id, gone));
+    // Somebody silencing a card number may have put a file back before its row was gone. Not after: they look.
+    await this.storage.remove(rows.filter((r) => gone.includes(r.id)).map((r) => r.file));
     return gone.length;
   }
 

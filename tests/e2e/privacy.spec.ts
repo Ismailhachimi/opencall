@@ -2,7 +2,19 @@ import { randomInt } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { CallDetailView, NumberView, PhoneRuleView } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { expect, heardByPhone, loudness, ok, sql, test, type World } from './helpers';
+import {
+  channelsOf,
+  expect,
+  heardByPhone,
+  loudness,
+  ok,
+  sql,
+  test,
+  toneShare,
+  transcribeCalls,
+  transcriptsOf,
+  type World,
+} from './helpers';
 import { inStorage } from './voicemail';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -165,6 +177,50 @@ test('pausing leaves no trace of what is said, and a hold pauses by itself', asy
   await expect
     .poll(() => sql(`select count(*) from recordings where call_id = '${quick}' and status = 'failed'`))
     .toBe('0');
+});
+
+test('both voices, on both sides of a pause, then a refusal after the end', async ({ world }) => {
+  test.setTimeout(120_000);
+  await world.addNumber(EVERY_CALL);
+  await transcribeCalls(world);
+  await world.say('notice', 'This call may be recorded and transcribed.');
+  const page = await world.sit(world.owner);
+  await world.ring();
+  await answer(page);
+  const { id } = (await world.live()).current!;
+  await wait(6000);
+  await world.recorder(id, 'pause');
+  await wait(4000);
+  await world.recorder(id, 'resume');
+  await wait(5000);
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  const call = await world.lastCall((c) => c.recordings.length === 2 && settled(c));
+  expect(call.events.map((e) => e.type)).toEqual(
+    expect.arrayContaining(['notice', 'answered', 'recording.paused', 'recording.resumed']),
+  );
+  expect(call.recordings).toMatchObject([
+    { status: 'ready', separated: true },
+    { status: 'ready', separated: true },
+  ]);
+  for (const n of [0, 1]) {
+    const [left, right] = (await channelsOf(world, call, n)).map((side) => side.slice(8000, 3 * 8000));
+    expect(toneShare(left!, 8000, 440), 'the person on the phone, on the left').toBeGreaterThan(0.9);
+    expect(toneShare(right!, 8000, 1000), 'our side, on the right').toBeGreaterThan(0.8);
+    expect(call.recordings[n]!.durationMs).toBeLessThan([6000, 5000][n]! + 1200);
+  }
+  const written = await transcriptsOf(world, id);
+  expect(written.map((t) => [t.status, t.segments.length > 0])).toEqual([
+    ['done', true],
+    ['done', true],
+  ]);
+  await expect.poll(() => sql(`select count(*) from call_metrics where call_id = '${id}'`)).toBe('1');
+
+  const kept = files(id);
+  await world.recorder(id, 'refuse');
+  expect(files(id)).toEqual(['']);
+  expect(kept.map(inStorage)).toEqual([false, false]);
+  expect(await ok(world.owner.api.get(`/api/calls/${id}/transcripts`))).toEqual([]);
+  expect(sql(`select count(*) from call_metrics where call_id = '${id}'`)).toBe('0');
 });
 
 test('"do not record this call" deletes what was already recorded', async ({ world }) => {
