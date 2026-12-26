@@ -374,7 +374,7 @@ export class CallViews {
     const fromUser = aliasedTable(user, 'from_user');
     const to = aliasedTable(members, 'to_member');
     const toUser = aliasedTable(user, 'to_user');
-    const [ringRows, transferRows] = await Promise.all([
+    const [ringRows, transferRows, [paused]] = await Promise.all([
       this.db
         .select({ ring: callRings })
         .from(callRings)
@@ -407,6 +407,10 @@ export class CallViews {
             or(eq(callTransfers.fromId, memberId), eq(callTransfers.toId, memberId)),
           ),
         ),
+      this.db
+        .select({ until: members.pausedUntil })
+        .from(members)
+        .where(and(eq(members.id, memberId), gt(members.pausedUntil, new Date()))),
     ]);
     const consulting = transferRows.find(
       (t) => t.transfer.toId === memberId && t.transfer.status === 'accepted',
@@ -434,6 +438,7 @@ export class CallViews {
     };
     return {
       current: mine ? { ...mine, transfer: describe(mine.id), ...(await this.liveExtras(mine)) } : null,
+      pausedUntil: mine ? null : (paused?.until?.toISOString() ?? null),
       ringing: ringing.map((call) => {
         const { ring } = ringRows.find((r) => r.ring.callId === call.id)!;
         return {

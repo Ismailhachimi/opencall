@@ -26,6 +26,7 @@ import { useDialer } from './dialer';
 import { Keypad } from './keypad';
 import { useRememberLastCall } from './last-call';
 import { Dialer, LineChoice, NewCall, useDialing } from './new-call';
+import { PauseLeft, Ready } from './pause';
 import { RecordingPanel, useCaptureName } from './recording-panel';
 import { run } from './run';
 import { justTyped, useShortcut } from './shortcuts';
@@ -506,6 +507,7 @@ function Colleagues() {
   const t = useT();
   const me = useMe().data?.member;
   const { data: members = [] } = useMembers();
+  const pausedUntil = phone.usePhone((s) => s.live.pausedUntil);
   const others = members.filter((m) => m.id !== me?.id);
   const named = (presence: MemberPresence) =>
     others.filter((m) => m.presence === presence).map((m) => m.name);
@@ -517,6 +519,21 @@ function Colleagues() {
           {t('No call rings here', 'Aucun appel ne sonne ici')}
         </span>
       </p>
+    );
+  }
+  if (pausedUntil) {
+    return (
+      <div className="flex min-w-0 items-center gap-4" role="status">
+        <p className="num hidden min-w-0 @sm:block">
+          <span className="block text-sm text-soft">
+            {t('Pause after your call', 'Pause après votre appel')}
+          </span>
+          <span className="block truncate font-semibold">
+            <PauseLeft until={pausedUntil} />
+          </span>
+        </p>
+        <Ready />
+      </div>
     );
   }
   if (!others.length) return null;

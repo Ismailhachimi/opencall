@@ -111,6 +111,8 @@ export const workspaces = pgTable('workspaces', {
   includedMinutes: integer(),
   /** Answered calls shorter than this are not conversations: many are voicemail boxes. */
   conversationSec: integer().notNull().default(60),
+  /** After a conversation, time to write it down before the next call may ring. Zero: none. */
+  pauseSec: integer().notNull().default(0),
   createdAt: createdAt(),
 });
 const workspaceId = () =>
@@ -130,6 +132,8 @@ export const members = pgTable(
     availability: text().$type<Availability>().notNull().default('available'),
     /** Feeds the "longest idle first" strategy. */
     lastCallAt: at(),
+    /** The pause after their last conversation. Calls of the queue do not ring them before it. */
+    pausedUntil: at(),
     /** Set when someone leaves: their name stays on past calls. */
     removedAt: at(),
     /** Calls of this person are never recorded, for instance a staff representative. */

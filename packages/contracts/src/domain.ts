@@ -10,7 +10,7 @@ export type NumberType = (typeof NUMBER_TYPES)[number];
 /** What a person chose. What the team sees also depends on presence and calls: see MemberPresence. */
 export const AVAILABILITIES = ['available', 'away'] as const;
 export type Availability = (typeof AVAILABILITIES)[number];
-export type MemberPresence = 'available' | 'away' | 'on_call' | 'offline';
+export type MemberPresence = 'available' | 'away' | 'on_call' | 'after_call' | 'offline';
 
 export const CALL_STATUSES = ['ringing', 'in_progress', 'voicemail', 'ended'] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];

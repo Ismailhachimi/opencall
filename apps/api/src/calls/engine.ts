@@ -243,7 +243,7 @@ export class CallEngine implements OnApplicationBootstrap {
   /**
    * Rings whoever should ring now.
    * - `ringing`: at least one person is ringing.
-   * - `waiting`: everyone is busy on another call. The first to finish will be offered this one.
+   * - `waiting`: everyone is busy on another call, or has just ended one. The first to finish will be offered this one.
    * - `nobody`: no one can take this call.
    */
   private async ringNext(tx: Tx, call: Call, number: Number_, fx: Effects) {
@@ -262,7 +262,10 @@ export class CallEngine implements OnApplicationBootstrap {
     const rings = await tx.select().from(callRings).where(eq(callRings.callId, call.id));
     const live = rings.filter((r) => r.state === 'ringing' && r.expiresAt > now);
     const rung = new Set(rings.map((r) => r.memberId));
-    const free: Candidate[] = reachable.filter((m) => !busy.has(m.id));
+    /** On a call, or writing down the one that has just ended: they come back. */
+    const taken = (m: (typeof reachable)[number]) =>
+      busy.has(m.id) || (!!m.pausedUntil && m.pausedUntil > now);
+    const free: Candidate[] = reachable.filter((m) => !taken(m));
 
     if (deadline > now) {
       const pick = pickRings(number.ringStrategy, free, rung, live.length > 0, now, deadline);
@@ -271,7 +274,7 @@ export class CallEngine implements OnApplicationBootstrap {
         return 'ringing' as const;
       }
       if (live.length) return 'ringing' as const;
-      if (reachable.some((m) => busy.has(m.id) && !rung.has(m.id))) {
+      if (reachable.some((m) => taken(m) && !rung.has(m.id))) {
         fx.run(() => this.timers.schedule({ type: 'ring', callId: call.id }, deadline));
         return 'waiting' as const;
       }
@@ -280,7 +283,12 @@ export class CallEngine implements OnApplicationBootstrap {
   }
 
   private async audience(tx: Tx, numberId: string, teamId: string | null) {
-    const columns = { id: members.id, availability: members.availability, lastCallAt: members.lastCallAt };
+    const columns = {
+      id: members.id,
+      availability: members.availability,
+      lastCallAt: members.lastCallAt,
+      pausedUntil: members.pausedUntil,
+    };
     const inTeams = (ids: string[]) =>
       ids.length
         ? tx
@@ -850,11 +858,41 @@ export class CallEngine implements OnApplicationBootstrap {
 
   private async releaseAgent(tx: Tx, call: Call, memberId: string, fx: Effects) {
     await tx.update(calls).set({ agentId: null }).where(eq(calls.id, call.id));
-    await tx.update(members).set({ lastCallAt: new Date() }).where(eq(members.id, memberId));
+    await this.conversationOver(tx, call, memberId, fx);
     call.agentId = null;
     fx.tell(memberId);
     fx.someoneIsFree = true;
     fx.run(() => this.removeFromRoom(call.room, memberId));
+  }
+
+  /** This person is done with this call. When the organization wants it, they get time to write it down. */
+  private async conversationOver(tx: Tx, call: Call, memberId: string, fx: Effects) {
+    const now = Date.now();
+    const [settings] = await tx
+      .select({ pauseSec: workspaces.pauseSec })
+      .from(workspaces)
+      .where(eq(workspaces.id, call.workspaceId));
+    // Nobody picked up: there is nothing to write down.
+    const pause = call.answeredAt && settings?.pauseSec;
+    const pausedUntil = pause ? new Date(now + pause * 1000) : null;
+    await tx
+      .update(members)
+      .set({ lastCallAt: new Date(now), ...(pausedUntil && { pausedUntil }) })
+      .where(eq(members.id, memberId));
+    if (!pausedUntil) return;
+    const { workspaceId } = call;
+    fx.run(() => this.timers.schedule({ type: 'pause', workspaceId, memberId }, pausedUntil));
+  }
+
+  /** The person says that they are ready, before the end of the pause. */
+  async endPause(workspaceId: string, memberId: string) {
+    await this.db.update(members).set({ pausedUntil: null }).where(eq(members.id, memberId));
+    await this.pauseOver(workspaceId, memberId);
+  }
+
+  private async pauseOver(workspaceId: string, memberId: string) {
+    await this.publish(workspaceId, [memberId]);
+    await this.offerWaitingCalls(workspaceId);
   }
 
   private async openTransfer(tx: Tx, callId: string): Promise<Transfer | undefined> {
@@ -916,6 +954,7 @@ export class CallEngine implements OnApplicationBootstrap {
   }
 
   private async onTimer(timer: Timer) {
+    if (timer.type === 'pause') return this.pauseOver(timer.workspaceId, timer.memberId);
     if (timer.type === 'agent-check') return this.checkAgent(timer.callId, timer.memberId);
     await this.change(timer.callId, async (tx, call, fx) => {
       if (call.status === 'ended') return;
@@ -1121,7 +1160,7 @@ export class CallEngine implements OnApplicationBootstrap {
       await this.setTransfer(tx, transfer, 'cancelled');
       fx.tell(transfer.fromId, transfer.toId);
     }
-    if (call.agentId) await tx.update(members).set({ lastCallAt: now }).where(eq(members.id, call.agentId));
+    if (call.agentId) await this.conversationOver(tx, call, call.agentId, fx);
     await tx.update(calls).set(next).where(eq(calls.id, call.id));
     await this.event(tx, call, 'ended', null, { outcome });
     fx.tell(call.agentId);

@@ -7,6 +7,7 @@
 | Calls in the browser, in and out                                             | yes            | yes               |
 | Shared numbers, everyone rings or one by one                                 | yes            | yes               |
 | Waiting with music when everyone is busy                                     | yes            | yes               |
+| A pause after each call before the next one rings, as a setting               | yes            | yes               |
 | Opening hours, with a message when closed                                    | yes            | yes               |
 | Phone menu ("press 1")                                                       | one level      | yes               |
 | Voicemail                                                                    | yes            | yes               |

@@ -64,6 +64,13 @@
       "when": 1798323691739,
       "tag": "0008_follow_up_message",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798324029530,
+      "tag": "0009_pause_after_calls",
+      "breakpoints": true
     }
   ]
 }

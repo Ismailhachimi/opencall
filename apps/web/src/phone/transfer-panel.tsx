@@ -17,7 +17,7 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
   const busy = usePhone((s) => s.busy);
   const presence = usePresenceNames();
   const [search, setSearch] = useState('');
-  const free = (p: keyof typeof presence) => p === 'available' || p === 'away';
+  const free = (p: keyof typeof presence) => p === 'available' || p === 'after_call' || p === 'away';
   const others = members
     .filter((m) => m.id !== me?.member?.id)
     .sort((a, b) => Number(free(b.presence)) - Number(free(a.presence)) || a.name.localeCompare(b.name));

@@ -21,7 +21,7 @@ export const createWorkspaceInput = z.object({
   timezone: timezone.default('Europe/Paris'),
 });
 export const updateWorkspaceInput = createWorkspaceInput
-  .extend({ conversationSec: z.number().int().min(5).max(600) })
+  .extend({ conversationSec: z.number().int().min(5).max(600), pauseSec: z.number().int().min(0).max(600) })
   .partial();
 export const availabilityInput = z.object({ availability: z.enum(AVAILABILITIES) });
 export const personNameInput = z.object({ name });

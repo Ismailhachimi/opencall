@@ -297,6 +297,7 @@ async function fill(db: Db) {
               workspaceId: WORKSPACE,
               firstName: pick(TEXT.firstNames),
               lastName: last,
+              email: i % 3 ? `client.${i}@demo.example` : '',
               company: roll() < 0.7 ? pick(TEXT.companies).replace('{name}', last) : '',
               createdAt: at(opened + i * MINUTE),
             },

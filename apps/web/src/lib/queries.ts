@@ -46,6 +46,7 @@ export function usePresenceNames(): Record<MemberPresence, string> {
     available: t('Available', 'Disponible'),
     away: t('Away', 'Absent'),
     on_call: t('On a call', 'Au téléphone'),
+    after_call: t('After a call', 'Après un appel'),
     offline: t('Offline', 'Hors ligne'),
   };
 }

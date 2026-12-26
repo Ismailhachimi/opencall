@@ -6,10 +6,12 @@ import { usePathname } from 'next/navigation';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { asksWhy, clock, phoneName } from '@/lib/format';
 import { type T, useT } from '@/lib/i18n';
+import { useDesk } from '@/lib/media';
 import { secondsSince, useNow } from '@/lib/now';
 import { useActiveCalls, useCall, useMe } from '@/lib/queries';
 import { Button } from '@/ui/kit';
 import { forgetLastCall, useLastCall } from './last-call';
+import { PauseLeft, Ready } from './pause';
 import { Notice } from './recording-panel';
 import { run } from './run';
 import * as phone from './store';
@@ -25,6 +27,7 @@ type Ringing = LiveState['ringing'][number];
 export function ContextRow() {
   const { live, known, online, micError, audioCallId, busy, listening } = usePhone();
   const { current, ringing } = live;
+  const desk = useDesk();
   const [ignored, setIgnored] = useState<string[]>([]);
   const others = (current ? ringing : ringing.slice(1)).filter((c) => !ignored.includes(c.id));
   const first = (): ReactNode => {
@@ -57,6 +60,11 @@ export function ContextRow() {
         <Another key={call.id} call={call} />
       ))}
       {!ringing.length && <Ended />}
+      {!ringing.length && !desk && live.pausedUntil && (
+        <Row dark={false} role="status" actions={<Ready />}>
+          <PauseLeft until={live.pausedUntil} />
+        </Row>
+      )}
     </>
   );
 }

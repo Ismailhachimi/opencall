@@ -47,9 +47,7 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 
 1. The VPS with Dokploy ([steps](../runbooks/dokploy.md)), one real number, one real call. Fix what the simulator could not show.
 2. The quality gate with a real model, on 30 calls: under 6 dollars.
-3. A short pause after each call before the next one rings, as a setting.
-4. HubSpot, then Pipedrive: the call, its summary and its promises in the CRM.
-5. Transfer to an outside number.
-6. An app that rings when the page is closed.
-7. Payment, optional, for people who host OpenCall for others ([0005](../decisions/0005-organizations-and-numbers.md)).
-8. The first voice agent: a participant in the room, like the media worker.
+3. HubSpot, then Pipedrive: the call, its summary and its promises in the CRM.
+4. Transfer to an outside number.
+5. Payment, optional, for people who host OpenCall for others ([0005](../decisions/0005-organizations-and-numbers.md)).
+6. The first voice agent: a participant in the room, like the media worker.
