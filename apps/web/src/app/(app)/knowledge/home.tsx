@@ -21,7 +21,7 @@ export function Home({ items }: { items: KbTreeItem[] }) {
   const { language } = useLanguage();
   const recent = [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, RECENT);
   return (
-    <div className="grid min-h-0 content-start overflow-y-auto xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)] xl:content-stretch xl:overflow-hidden min-[90rem]:grid-cols-[minmax(0,1fr)_384px]">
+    <div className="grid min-h-0 content-start overflow-y-auto bg-paper xl:has-[aside]:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)] xl:content-stretch xl:overflow-hidden min-[90rem]:has-[aside]:grid-cols-[minmax(0,1fr)_384px]">
       <div className="xl:min-h-0 xl:overflow-y-auto">
         <div className="max-w-[704px] px-8 pb-14 pt-6 max-lg:px-4">
           <h1 className="text-xl">{t('Knowledge', 'Savoir')}</h1>

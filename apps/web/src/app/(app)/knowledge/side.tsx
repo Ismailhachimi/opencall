@@ -5,10 +5,13 @@ import { useLanguage, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/queries';
 import { SectionTitle } from '@/ui/kit';
 import { AskBox } from './ask-box';
-import { at, useGaps } from './data';
+import { at, useCanAsk, useGaps } from './data';
 
 /** Beside the pages: a question to ask, and what customers ask that nobody wrote down yet. */
 export function Side({ page }: { page?: KbDocumentView }) {
+  const writes = useCan('supervisor');
+  const asks = useCanAsk();
+  if (!page && !writes && !asks) return null;
   return (
     <aside className="@container grid content-start gap-7 border-rule bg-sheet px-5 py-5 max-xl:border-t max-lg:px-4 xl:min-h-0 xl:overflow-y-auto xl:border-l">
       <AskBox />
