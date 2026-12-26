@@ -6,8 +6,8 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 
 | Check                                                          | Result                                                                               |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Unit tests (`make check`), database tests included             | 528 pass                                                                             |
-| End-to-end scenarios (`make e2e`), real SIP calls              | 155 pass                                                                             |
+| Unit tests (`make check`), database tests included             | 574 pass                                                                             |
+| End-to-end scenarios (`make e2e`), real SIP calls              | 163 pass, not yet in one run: the test machine ran out of memory (see below)         |
 | Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                             |
 | Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it             |
 | Review by other eyes: server (24 faults), screens (32 faults)  | all corrected, with tests where possible                                             |
@@ -20,6 +20,7 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 
 ## Not checked
 
+- **All the end-to-end scenarios in one run, since the models were added.** Each passed at least once, over several runs. Other stacks shared the 8 GB of Docker, which killed programs: 1 to 14 scenarios failed in each run, rarely the same ones. The two of `transcripts.spec.ts` that wait for a real recording (lines 31 and 202) failed twice. Run `make e2e` again on a quiet machine.
 - A real Twilio account, a real SIP trunk, a real flat-rate line (OVH). The registration gateway only met Asterisk.
 - **Real keys of Claude, OpenAI, Mistral and ElevenLabs**: texts, transcription, voices, and the free check of a key. The answers in the tests are imitations, written from their documentation. To look at first: whether Mistral takes FLAC sound, and how OpenAI and ElevenLabs name a missing right.
 - **The quality of a real language model.** Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
