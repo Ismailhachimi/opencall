@@ -117,6 +117,8 @@ test('nothing is written down before the staff is told, and customers can read w
   expect((await privacyOf(world)).recordingDays).toBe(30);
   await page.getByRole('button', { name: 'Shorten and delete' }).click();
   await expect.poll(async () => (await privacyOf(world)).recordingDays).toBe(15);
+  // Nothing can be typed behind the question while it is there.
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByLabel('Whom to write to').fill('privacy@example.com');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
