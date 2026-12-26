@@ -94,11 +94,18 @@ test('a wrong password is told at once, and later if it changes', async ({ world
   carrier('asterisk', '-rx', 'module reload res_pjsip.so');
   const gateway = (command: string) =>
     execFileSync('docker', ['exec', 'opencall-e2e-sipgw-1', 'asterisk', '-rx', command]).toString();
-  await expect(async () => {
-    gateway(`pjsip send register ${connection.id}`);
-    await page.waitForTimeout(500);
-    expect(await world.registration(connection.id)).toEqual({ state: 'refused', code: 401 });
-  }).toPass({ timeout: 15_000 });
+  try {
+    await expect(async () => {
+      gateway(`pjsip send register ${connection.id}`);
+      await page.waitForTimeout(500);
+      expect(await world.registration(connection.id)).toEqual({ state: 'refused', code: 401 });
+    }).toPass({ timeout: 15_000 });
+  } finally {
+    // As it was, for the next run.
+    carrier('sed', '-i', '/^password=changed$/d', '/etc/asterisk/pjsip.conf');
+    carrier('asterisk', '-rx', 'module reload res_pjsip.so');
+    await ok(world.owner.api.delete(`/api/connections/${connection.id}`));
+  }
 });
 
 test('two registered trunks at once, and removing one leaves the calls of the other', async ({ world }) => {
@@ -133,7 +140,8 @@ test('two registered trunks at once, and removing one leaves the calls of the ot
   await ok(world.owner.api.delete(`/api/numbers/${other.numberId}`));
   await ok(world.owner.api.delete(`/api/connections/${other.connectionId}`));
   const contacts = () => carrier('asterisk', '-rx', 'pjsip show contacts');
-  await expect.poll(contacts).not.toContain(second);
+  // The carrier has already agreed when the answer comes.
+  expect(contacts()).not.toContain(second);
   expect(contacts()).toContain(first);
   expect(((await ok(world.owner.api.get('/api/numbers'))) as NumberView[]).map((n) => n.id)).toEqual([
     numberId,

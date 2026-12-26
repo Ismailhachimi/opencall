@@ -18,6 +18,7 @@ carrier  <-- REGISTER, calls, sound -->  sipgw  <-->  sip (LiveKit)  <-->  livek
 - **One password per connection between the gateway and LiveKit**, derived from `APP_SECRET`. A connection can only ring its own numbers, and nobody else can call through it.
 - **The gateway does not know about number formats.** It passes what is written. `number-format.ts` reads and writes them, for direct trunks as well.
 - **A refusal is told in the carrier's own code** (401, 403...). Asterisk only writes it in its log, so a few lines of awk keep the last one where the API can read it.
+- **Leaving is said to the carrier before we forget the password**, because it asks for it once more. Otherwise it would send us the calls of a removed number for up to five minutes. A carrier that is down is not waited for longer than 4 seconds.
 - After a refusal we wait 10 minutes. Carriers ban addresses that insist.
 
 ## Rejected

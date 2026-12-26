@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  carrier,
   expect,
   heardByAgent,
   heardByPhone,
@@ -159,6 +160,19 @@ test('the storage of recordings is down: messages wait on the disk, and leave wh
   } finally {
     docker('start', 'opencall-e2e-garage-1');
   }
+});
+
+test('a distant carrier learns that a trunk was removed', async ({ world }) => {
+  const account = '0033199001007';
+  const { connectionId, numberId } = await world.addRegisteredNumber(account);
+  await ok(world.owner.api.delete(`/api/numbers/${numberId}`));
+  // The simulator is so near that it would answer before we forget the password. A real carrier takes longer.
+  docker('pause', 'opencall-e2e-carrier-sim-1');
+  const removed = world.owner.api.delete(`/api/connections/${connectionId}`);
+  await wait(500);
+  docker('unpause', 'opencall-e2e-carrier-sim-1');
+  await ok(removed);
+  expect(carrier('asterisk', '-rx', 'pjsip show contacts')).not.toContain(account);
 });
 
 test('the registration gateway stops, says so, and gets its accounts back', async ({ world }) => {
