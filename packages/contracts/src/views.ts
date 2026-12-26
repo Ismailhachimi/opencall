@@ -189,6 +189,8 @@ export interface RecordingView {
   kind: 'call' | 'voicemail';
   status: 'recording' | 'ready' | 'failed';
   durationMs: number;
+  /** When its first sound was recorded. Places it on the clock of the call, which may have several of them. */
+  startedAt: string | null;
   /** The two voices are on separate channels: 1 is the person on the phone, 2 is our side. */
   separated: boolean;
   /** Loudness, 0 to 100, four values a second: [them, us]. */
@@ -200,6 +202,7 @@ export interface NoteView {
   id: string;
   author: string;
   body: string;
+  /** Time since the call was answered. For a voicemail, since the beginning of the message. */
   atMs: number | null;
   createdAt: string;
 }

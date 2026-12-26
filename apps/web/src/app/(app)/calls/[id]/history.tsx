@@ -56,7 +56,7 @@ export function History({ call }: { call: CallDetailView }) {
             <time className="num min-w-18 shrink-0 whitespace-nowrap text-sm text-soft">
               {new Date(event.createdAt).toLocaleTimeString(language)}
             </time>
-            {describe(event, call, t)}
+            <span className="min-w-0 break-words">{describe(event, call, t)}</span>
           </li>
         ))}
       </ol>

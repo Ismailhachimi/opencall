@@ -56,7 +56,7 @@ describe('the record of a call', () => {
     expect(content.outcome.evidence?.atMs).toBe(10_000);
     expect(content.nextSteps).toMatchObject([{ ours: true, due: '2026-01-06' }]);
     expect(content.objections[0]!.answer?.voice).toBe('us');
-    expect(content.chapters).toEqual([{ title: 'Livraison', atMs: 5000 }]);
+    expect(content.chapters).toEqual([{ title: 'Livraison', recordingId: 'r', atMs: 5000 }]);
     expect(content.questions[0]!.documentId).toBeNull();
     expect(build({ questions: [{ ...good.questions[0]!, page: 1 }] }).content.questions[0]!.documentId).toBe(
       'p1',

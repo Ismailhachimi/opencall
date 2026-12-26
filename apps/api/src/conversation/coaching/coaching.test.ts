@@ -2,7 +2,7 @@ import type { CoachingAdvice, CoachingView } from '@opencall/contracts';
 import { describe, expect, it } from 'vitest';
 import { toLines } from '../lines.js';
 import { type AdviceOutput, adviceRequest, toAdvice } from './advice.js';
-import { average, lessons } from './coaching.js';
+import { average, cutAround, lessons } from './coaching.js';
 
 const segment = (voice: 'us' | 'them', startMs: number, text: string) => ({
   voice,
@@ -77,6 +77,31 @@ describe('progress', () => {
     expect(focus?.skill).toBe('price');
     expect(focus?.moments.map((m) => m.callId)).toEqual(['2026-01-30', '2026-01-20']);
     expect(acquired).toEqual([{ skill: 'listening', count: 2 }]);
+  });
+  it('shows next to it the calls where the same thing already went well', () => {
+    const { focus } = lessons(
+      [
+        note('2026-01-30', { skill: 'price', kind: 'again' }),
+        ...['29', '28', '27', '26', '25'].map((d) => note(`2026-01-${d}`, { skill: 'price' })),
+        note('2025-11-02', { skill: 'price' }),
+      ],
+      now,
+    );
+    expect(focus).toMatchObject({ seenIn: 5, readCalls: 6 });
+    expect(focus?.moments.map((m) => m.kind)).toEqual(['again', 'try', 'try', 'try', 'try']);
+  });
+  it('cuts the seconds around an instant, also at the very beginning of a call', () => {
+    const them = Array.from({ length: 200 }, (_, i) => i);
+    const said = [
+      { voice: 'them' as const, startMs: 0, endMs: 1500, text: 'a' },
+      { voice: 'us' as const, startMs: 40_000, endMs: 41_000, text: 'b' },
+    ];
+    const { peaks, lines, fromMs, toMs } = cutAround([them, []], said, 2000);
+    expect(peaks![0]).toHaveLength((toMs - fromMs) / 250);
+    // The instant itself is 10 seconds after the beginning of the cut.
+    expect(peaks![0][40]).toBe(8);
+    expect(peaks![0][0]).toBe(0);
+    expect(lines).toEqual([{ voice: 'them', startMs: -2000, endMs: -500, text: 'a' }]);
   });
   it('is empty at first', () => expect(lessons([], now)).toEqual({ focus: null, acquired: [] }));
   it('averages what is known', () => {

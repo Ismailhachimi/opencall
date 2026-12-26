@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, useMemo } from 'react';
 import { clock } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useWidth } from './frame';
-import { PITCH, slices, tracePath } from './trace';
+import { heights, PITCH, speech, tracePath } from './trace';
 
 export interface Chapter {
   title: string;
@@ -11,8 +11,8 @@ export interface Chapter {
 }
 export interface Marker {
   id: string;
-  /** Written in the square. */
-  number: number;
+  /** Written in the square: one or two characters. */
+  number: number | string;
   /** Read aloud: what is at this place. */
   label: string;
   atMs: number;
@@ -31,9 +31,11 @@ export function Voice({
   chapters = [],
   markers = [],
   onMarker,
+  breaks = [],
+  alone = false,
   height = 96,
 }: {
-  /** Loudness, 0 to 100, at regular intervals: [them, us]. Null: not measured, the line stays bare. */
+  /** Loudness, 0 to 100, in decibels, at regular intervals: [them, us]. Null: not measured, the line stays bare. */
   peaks: readonly [readonly number[], readonly number[]] | null;
   /** False when the two voices are in one track: one grey shape, and no claim about who speaks. */
   separated: boolean;
@@ -43,6 +45,10 @@ export function Voice({
   chapters?: Chapter[];
   markers?: Marker[];
   onMarker?: (id: string) => void;
+  /** Where one recording ends and the next one begins. */
+  breaks?: number[];
+  /** Only the customer speaks, as in a voicemail. */
+  alone?: boolean;
   height?: number;
 }) {
   const t = useT();
@@ -54,13 +60,31 @@ export function Voice({
   const paths = useMemo(() => {
     const count = Math.floor(width / PITCH);
     if (!peaks || !count) return null;
-    const [them, us] = peaks.map((voice) => slices(voice, count)) as [number[], number[]];
+    const [them, us] = speech(peaks).map((voice) => heights(voice, count)) as [number[], number[]];
     const half = height / 2 - 2;
     if (separated)
       return { them: tracePath(them, middle, half, 'up'), us: tracePath(us, middle, half, 'down') };
     const both = Array.from({ length: count }, (_, i) => Math.max(them[i] ?? 0, us[i] ?? 0));
     return { mixed: tracePath(both, middle, half, 'both') };
   }, [peaks, separated, width, height, middle]);
+
+  const placed = useMemo(() => {
+    const lefts = new Map<string, number>();
+    let free = 0;
+    const at = (ms: number) => (durationMs ? (Math.min(durationMs, ms) / durationMs) * width : 0);
+    // Squares side by side: the second one never hides the first.
+    for (const m of [...markers].sort((a, b) => a.atMs - b.atMs)) {
+      const left = Math.max(free, at(m.atMs) - 10);
+      lefts.set(m.id, left);
+      free = left + 22;
+    }
+    let limit = width - 20;
+    for (const [id, left] of [...lefts].reverse()) {
+      lefts.set(id, Math.min(left, limit));
+      limit = Math.min(left, limit) - 22;
+    }
+    return lefts;
+  }, [markers, durationMs, width]);
 
   const seekTo = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -90,6 +114,9 @@ export function Voice({
             <path key={c.atMs} d={`M${Math.round(x(c.atMs)) + 0.5} 0V${full}`} className="stroke-rule" />
           ))}
           <path d={`M0 ${middle}H${width}`} className="stroke-field" />
+          {breaks.map((ms) => (
+            <path key={ms} d={`M${x(ms)} ${head}V${full}`} strokeDasharray="3 3" className="stroke-soft" />
+          ))}
           {paths && 'them' in paths && (
             <>
               <path d={paths.them} strokeWidth={2} className="stroke-them" />
@@ -97,7 +124,7 @@ export function Voice({
             </>
           )}
           {paths && 'mixed' in paths && (
-            <path d={paths.mixed} strokeWidth={2} className="stroke-chart-base" />
+            <path d={paths.mixed} strokeWidth={2} className={alone ? 'stroke-them' : 'stroke-chart-base'} />
           )}
           <path d={`M${x(positionMs)} ${head}V${full}`} strokeWidth={2} className="stroke-ink" />
           <path d={`M${x(positionMs) - 5} ${head}h10v5l-5 5l-5 -5z`} className="fill-ink" />
@@ -148,7 +175,7 @@ export function Voice({
             title={m.label}
             onClick={() => (onMarker ? onMarker(m.id) : onSeek(m.atMs))}
             className="num absolute grid size-5 place-items-center rounded-sm bg-ink text-xs font-semibold text-paper outline-paper"
-            style={{ left: Math.min(width - 20, Math.max(0, x(m.atMs) - 10)), top: head }}
+            style={{ left: placed.get(m.id), top: head }}
           >
             {m.number}
           </button>

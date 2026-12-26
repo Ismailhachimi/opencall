@@ -221,6 +221,7 @@ export class CallViews {
           kind: r.kind,
           status: r.status,
           durationMs: r.durationMs,
+          startedAt: r.startedAt?.toISOString() ?? null,
           separated: r.separated,
           peaks: r.peaks,
           expiresAt: expiresAt(r, kept!, days).toISOString(),

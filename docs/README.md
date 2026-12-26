@@ -16,6 +16,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Know what the knowledge pages do                     | [features/knowledge.md](features/knowledge.md)             |
 | Know why X was chosen                                | [decisions/](decisions/)                                   |
 | See what the product does, against Aircall           | [features/README.md](features/README.md)                   |
+| Change the page of a call, or Progress               | [features/one-call.md](features/one-call.md)               |
 | Design a screen                                      | [features/design-system.md](features/design-system.md)     |
 | Change a page of the settings                        | [features/settings.md](features/settings.md)               |
 | Run, test or debug locally                           | [runbooks/development.md](runbooks/development.md)         |
