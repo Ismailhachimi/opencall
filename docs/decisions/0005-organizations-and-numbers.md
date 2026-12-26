@@ -8,10 +8,12 @@ Prices read on 2026-12-26, per person and per month, billed yearly.
 
 | Product                                        | From | Numbers included | Extra number | Outgoing calls                                          |
 | ---------------------------------------------- | ---- | ---------------- | ------------ | ------------------------------------------------------- |
-| [Aircall](https://aircall.io/pricing/)         | $30  | 1 per company    | $6           | Unlimited in the US and Canada only. Minimum 3 people   |
+| [Aircall](https://aircall.io/pricing/)         | $30  | 1 per company    | $6           | By country, see below. Minimum 3 people                 |
 | [Quo](https://www.quo.com/pricing) (OpenPhone) | $15  | 1 per person     | $5           | US and Canada, fair use                                 |
 | [CloudTalk](https://www.cloudtalk.io/pricing/) | €25  | 1 per company    | €6           | 500 minutes per person on the first plan, then fair use |
 | [JustCall](https://justcall.io/pricing/)       | $29  | 2 per company    | not checked  | not checked. Minimum 2 people                           |
+
+Aircall's [French page](https://aircall.io/fr/prix/) (read on 2026-12-26) includes calls inside one's own country, France among them: 1,000 minutes per person and month with Essentials (€30), unlimited landlines and mobiles with Professional (€50). An earlier version of this record said the US and Canada only: that was wrong for France.
 
 Ringover: its price page could not be read.
 

@@ -6,3 +6,8 @@ services:
       - "5060:5060/udp"
       - "5060:5060/tcp"
       - "10000-10200:10000-10200/udp"
+  # Only started with the profile `register`.
+  sipgw:
+    ports:
+      - "5070:5070/udp"
+      - "10300-10500:10300-10500/udp"

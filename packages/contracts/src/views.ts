@@ -14,6 +14,7 @@ import type {
   WebhookEvent,
 } from './domain.js';
 import type { BusinessHours } from './hours.js';
+import type { ConnectSipInput } from './inputs.js';
 import type { CallCapture, RecordMode } from './recording.js';
 
 export interface WorkspaceView {
@@ -73,6 +74,16 @@ export interface InvitationView {
   role: Role;
   expiresAt: string;
 }
+/** What the carrier says of our registration, for carriers that want one. */
+export interface RegistrationView {
+  /**
+   * `refused`: the carrier answered no, `code` says how. `unreachable`: it does not answer.
+   * `off`: this server runs without its registration service (Compose profile `register`).
+   */
+  state: 'registered' | 'pending' | 'refused' | 'unreachable' | 'off';
+  /** The carrier's SIP answer. 401, 403 and 404: wrong username or password. */
+  code: number | null;
+}
 export interface ConnectionView {
   id: string;
   kind: 'twilio' | 'sip' | 'simulator';
@@ -80,6 +91,10 @@ export interface ConnectionView {
   detail: string;
   /** Opened and paid by whoever runs this server. */
   managed: boolean;
+  /** Only for a SIP trunk that wants us to register. */
+  registration?: RegistrationView;
+  /** Only for a SIP trunk. */
+  numberFormat?: ConnectSipInput['numberFormat'];
 }
 export interface AvailableNumberView {
   e164: string;
