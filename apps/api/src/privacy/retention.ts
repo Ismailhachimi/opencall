@@ -9,7 +9,7 @@ import { type Db, schema } from '@opencall/db';
 import { and, asc, eq, exists, gt, inArray, isNull, like, lt, or, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { DB } from '../common/infra.module.js';
-import { Eraser } from './eraser.js';
+import { Eraser, madeByModel } from './eraser.js';
 import { Erasure } from './erasure.js';
 import { daysAgo } from './expiry.js';
 import { PrivacySettings } from './settings.js';
@@ -123,7 +123,12 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
   /** Work on a conversation may end after it was refused or erased, and write its result then. */
   private async leftovers(free: SQL | undefined) {
     const made = [callInsights, coachingNotes, callMetrics, kbGapCalls].map((table) =>
-      exists(this.db.select().from(table).where(eq(table.callId, calls.id))),
+      exists(
+        this.db
+          .select()
+          .from(table)
+          .where(and(eq(table.callId, calls.id), table === callInsights ? madeByModel : undefined)),
+      ),
     );
     const unwanted = or(eq(calls.capture, 'refused'), like(calls.room, 'erased-%'));
     const rows = await this.db

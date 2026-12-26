@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { correctInsightInput, InsightContent, TopicView } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { Ai } from '../../ai/ai.js';
 import { AiSettings } from '../../ai/settings.js';
@@ -15,6 +15,7 @@ import type { Context } from '../../auth/context.js';
 import { CallViews } from '../../calls/views.js';
 import { DB } from '../../common/infra.module.js';
 import { Knowledge } from '../../knowledge/knowledge.js';
+import { ifKept } from '../../privacy/kept.js';
 import { Realtime } from '../../realtime/realtime.js';
 import { clip } from '../lines.js';
 import { Pipeline } from '../pipeline.js';
@@ -71,6 +72,14 @@ export class Insights implements OnApplicationBootstrap {
   async run(callId: string) {
     const s = await this.spoken.load(callId);
     if (!s) return;
+    if (s.call.capture === 'refused') {
+      // What a person wrote by hand stays, and nothing is left to do.
+      await this.db
+        .update(callInsights)
+        .set({ status: 'skipped', reason: 'by_hand' })
+        .where(and(eq(callInsights.callId, callId), inArray(callInsights.status, ['pending', 'running'])));
+      return;
+    }
     const [row] = await this.db.select().from(callInsights).where(eq(callInsights.callId, callId));
     if (row?.status !== 'done') {
       if (!(await this.work(s, row?.createdAt ?? new Date()))) return;
@@ -167,11 +176,9 @@ export class Insights implements OnApplicationBootstrap {
 
   private async finish(s: Spoken, { content, topicId, model, reason, compared }: Result) {
     const { workspaceId, id: callId } = s.call;
-    const saved = await this.db.transaction(async (tx) => {
-      // A call erased in the meantime has no row left, and nothing is written.
+    const saved = await ifKept(this.db, callId, async (tx) => {
       const [row] = await tx.select().from(callInsights).where(eq(callInsights.callId, callId)).for('update');
-      if (!row) return false;
-      const byHand = row.correctedAt ? row : null;
+      const byHand = row?.correctedAt ? row : null;
       const step = mainStep(content.nextSteps);
       await tx
         .update(callInsights)
@@ -195,7 +202,6 @@ export class Insights implements OnApplicationBootstrap {
           updatedAt: new Date(),
         })
         .where(eq(callInsights.callId, callId));
-      return true;
     });
     if (!saved || !compared) return;
     for (const q of content.questions.filter((q) => !q.documentId)) {
@@ -207,10 +213,12 @@ export class Insights implements OnApplicationBootstrap {
   private async mark(s: Spoken, status: 'pending' | 'running' | 'skipped' | 'failed', reason: string | null) {
     const { id: callId, workspaceId } = s.call;
     const set = { status, reason, updatedAt: new Date() };
-    await this.db
-      .insert(callInsights)
-      .values({ callId, workspaceId, ...set })
-      .onConflictDoUpdate({ target: callInsights.callId, set });
+    await ifKept(this.db, callId, (tx) =>
+      tx
+        .insert(callInsights)
+        .values({ callId, workspaceId, ...set })
+        .onConflictDoUpdate({ target: callInsights.callId, set }),
+    );
   }
 
   private topics(workspaceId: string): Promise<TopicView[]> {

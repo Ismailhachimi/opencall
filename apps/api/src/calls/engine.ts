@@ -579,15 +579,17 @@ export class CallEngine implements OnApplicationBootstrap {
     call.onHold = onHold;
     fx.tell(call.agentId);
     const music = call.numberId ? (await this.promptFiles(tx, call.numberId)).hold : undefined;
-    // What is said while the caller waits is not theirs to be kept, nor ours.
-    if (onHold) fx.run(() => this.syncRecorder(call.id));
     fx.run(async () => {
       // Order matters: first make sure nobody overhears, then start the music.
       await this.media.applyHold(call.room, call.remoteIdentity, onHold);
-      if (onHold) await this.media.play(call.id, call.room, newVersion(), [{ type: 'music', file: music }]);
-      else await this.media.stop(call.room);
+      await Promise.all([
+        onHold
+          ? this.media.play(call.id, call.room, newVersion(), [{ type: 'music', file: music }])
+          : this.media.stop(call.room),
+        // What is said while the caller waits is not to be kept.
+        this.syncRecorder(call.id),
+      ]);
     });
-    if (!onHold) fx.run(() => this.syncRecorder(call.id));
   }
 
   /** A track appeared in the room: put it in line with the hold state. Browsers wait for this before unmuting. */

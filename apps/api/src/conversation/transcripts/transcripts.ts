@@ -14,15 +14,13 @@ import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { DB } from '../../common/infra.module.js';
 import { cutPieces, listen, type Moment, type Piece, silenceMoments } from '../../common/sound.js';
 import { Storage } from '../../common/storage.js';
-import { ifKept } from '../../privacy/kept.js';
 import { Realtime } from '../../realtime/realtime.js';
 import { Pipeline } from '../pipeline.js';
-import { asides, speakers } from './asides.js';
+import { asides } from './asides.js';
 import { believable, bodyOf, gainFor, type Heard, languageCode, merge, piecesOf, read } from './merge.js';
-import { measure } from './metrics.js';
 import { SoundRefused, Speech } from './speech.js';
 
-const { calls, callEvents, callMetrics, numbers, privacySettings, recordings, transcripts } = schema;
+const { calls, callEvents, numbers, privacySettings, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
 
 const SWEEP_MS = 60_000;
@@ -32,7 +30,7 @@ const LOST_MS = 10 * 60_000;
 const WORK_DIR = join(tmpdir(), 'opencall-speech');
 
 /**
- * The `transcribe` step: writes down what was said in a recording, then computes the figures of the call.
+ * The `transcribe` step: writes down what was said in a recording.
  *
  * It starts when the call is over and all its recordings are complete. The row in `transcripts` says what is left to
  * do, the queue only makes it quick: `sweep` finds the rows that the queue forgot. A service that does not answer is
@@ -255,42 +253,15 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     return { segments, language };
   }
 
-  /** Once every recording of the call is dealt with: its figures, then the next step. */
+  /** Once every recording of the call is dealt with: the next step. */
   private async complete(callId: string) {
     const rows = await this.db
-      .select({ recording: recordings, transcript: transcripts })
+      .select({ status: transcripts.status })
       .from(transcripts)
-      .innerJoin(recordings, eq(recordings.id, transcripts.recordingId))
-      .where(eq(transcripts.callId, callId))
-      .orderBy(asc(recordings.id));
-    const all = rows.map((r) => r.transcript.status);
+      .where(eq(transcripts.callId, callId));
+    const all = rows.map((r) => r.status);
     if (all.some((s) => s === 'pending' || s === 'running') || all.every((s) => s === 'skipped')) return;
 
-    const events = await this.events(callId);
-    const talks = rows.filter(
-      ({ recording: r, transcript }) => r.kind === 'call' && r.startedAt && transcript.status === 'done',
-    );
-    // After a transfer the figures would mix two colleagues, and be shown to one of them as their own.
-    if (talks.length && speakers(events).size === 1) {
-      const first = Math.min(...talks.map((t) => t.recording.startedAt!.getTime()));
-      const figures = measure(
-        talks.map(({ recording: { startedAt, durationMs }, transcript: { segments } }) => ({
-          offsetMs: startedAt!.getTime() - first,
-          durationMs,
-          segments,
-          asides: asides(events, startedAt!, durationMs),
-        })),
-      );
-      if (figures) {
-        const { workspaceId } = talks[0]!.transcript;
-        await ifKept(this.db, callId, (tx) =>
-          tx
-            .insert(callMetrics)
-            .values({ callId, workspaceId, ...figures })
-            .onConflictDoUpdate({ target: callMetrics.callId, set: figures }),
-        );
-      }
-    }
     await this.pipeline.add('insight', callId);
   }
 

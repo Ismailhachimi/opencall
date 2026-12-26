@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { GapStatus, KbGapView, kbGapInput } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, notLike, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { DB } from '../common/infra.module.js';
 import { Realtime } from '../realtime/realtime.js';
@@ -106,7 +106,15 @@ export class Gaps {
         const [call] = await tx
           .select({ id: calls.id })
           .from(calls)
-          .where(and(eq(calls.id, heard.callId), eq(calls.workspaceId, workspaceId)));
+          .where(
+            and(
+              eq(calls.id, heard.callId),
+              eq(calls.workspaceId, workspaceId),
+              ne(calls.capture, 'refused'),
+              notLike(calls.room, 'erased-%'),
+            ),
+          )
+          .for('share');
         if (!call) return;
       }
       let id = await sameQuestion(tx, workspaceId, question);

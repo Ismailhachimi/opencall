@@ -11,6 +11,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Know where data lives                                | [architecture/data-model.md](architecture/data-model.md)   |
 | Know what a figure counts                            | [architecture/reports.md](architecture/reports.md)         |
 | Know how access and secrets work                     | [architecture/security.md](architecture/security.md)       |
+| Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
 | Understand the knowledge base                        | [architecture/knowledge.md](architecture/knowledge.md)     |
 | Know what is recorded, and for how long              | [architecture/privacy.md](architecture/privacy.md)         |
 | Know why X was chosen                                | [decisions/](decisions/)                                   |
@@ -23,6 +24,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Choose where recordings are kept                     | [runbooks/storage.md](runbooks/storage.md)                 |
 | Back up, and restore                                 | [runbooks/backup.md](runbooks/backup.md)                   |
 | Connect Twilio or another carrier                    | [runbooks/carriers.md](runbooks/carriers.md)               |
+| Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
 | Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
 | Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
 | Know what is done and what is next                   | [progress/STATUS.md](progress/STATUS.md)                   |

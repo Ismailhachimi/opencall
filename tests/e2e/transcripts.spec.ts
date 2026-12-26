@@ -110,7 +110,10 @@ test('a conversation is written down, each voice on its side', async ({ world })
   expect(card((await channelsOf(world, call))[0]), 'and in Garage').toBeLessThan(0.001);
 
   // The figures of the person who took the call.
-  const figures = sql(`select us_ms, them_ms, silence_ms from call_metrics where call_id = '${call.id}'`);
+  let figures = '';
+  await expect
+    .poll(() => (figures = sql(`select us_ms, them_ms from call_metrics where call_id = '${call.id}'`)))
+    .not.toBe('');
   const [usMs, themMs] = figures.split('|').map(Number);
   expect(usMs).toBeGreaterThan(8000);
   expect(themMs).toBeGreaterThan(8000);

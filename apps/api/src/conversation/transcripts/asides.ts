@@ -34,11 +34,3 @@ export function asides(events: TimedEvent[], startedAt: Date, durationMs: number
   close(durationMs);
   return out;
 }
-
-/** Everybody on our side who spoke with the other person. */
-export const speakers = (events: TimedEvent[]): Set<string> =>
-  new Set(
-    events.flatMap((e) =>
-      ['started', 'answered', 'transferred'].includes(e.type) && e.actorId ? e.actorId : [],
-    ),
-  );

@@ -172,10 +172,14 @@ export class World {
   }
 }
 
-/** Switches transcription on, for the organization and for the calls of its number. */
+/** Switches transcription and private figures on, for the organization and for the calls of its number. */
 export async function transcribeCalls(world: World) {
   await world.configure({ analyseCalls: true });
-  await ok(world.owner.api.patch('/api/privacy', { data: { transcription: true, staffInformed: true } }));
+  await ok(
+    world.owner.api.patch('/api/privacy', {
+      data: { transcription: true, coaching: true, staffInformed: true },
+    }),
+  );
 }
 /** What was written down for a call, once the work is over. */
 export async function transcriptsOf(world: World, callId: string): Promise<TranscriptView[]> {
