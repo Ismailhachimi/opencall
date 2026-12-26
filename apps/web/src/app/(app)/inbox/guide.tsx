@@ -24,7 +24,10 @@ export function Guide({ path, callId }: { path: string; callId: string }) {
       <SectionTitle
         level="h3"
         note={
-          <Link href={`/knowledge?page=${page.id}`} className="link text-ink">
+          <Link
+            href={`/knowledge?page=${page.id}`}
+            className="link inline-flex items-center text-ink max-lg:h-11"
+          >
             {t('Open the page', 'Ouvrir la page')}
           </Link>
         }

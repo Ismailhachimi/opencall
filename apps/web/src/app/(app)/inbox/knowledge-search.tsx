@@ -45,7 +45,10 @@ function Hit({ hit }: { hit: KbSearchHit }) {
     <li className="border-b border-rule py-2.5 last:border-0">
       <p className="flex items-baseline justify-between gap-4">
         <span className="font-semibold">{hit.title}</span>
-        <Link href={`/knowledge?page=${hit.id}`} className="link text-sm">
+        <Link
+          href={`/knowledge?page=${hit.id}`}
+          className="link inline-flex items-center text-sm max-lg:h-11"
+        >
           {t('Open', 'Ouvrir')}
         </Link>
       </p>

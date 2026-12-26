@@ -24,7 +24,10 @@ export function Player({ call, recording }: { call: CallDetailView; recording: R
         level="h3"
         note={
           recording.status === 'ready' && (
-            <a href={`${src}?download`} className="link inline-flex items-center gap-1.5 text-ink">
+            <a
+              href={`${src}?download`}
+              className="link inline-flex items-center gap-1.5 text-ink max-lg:h-11"
+            >
               <Download size={16} /> {t('Download', 'Télécharger')}
             </a>
           )
@@ -60,7 +63,7 @@ export function Player({ call, recording }: { call: CallDetailView; recording: R
               durationMs={recording.durationMs}
               positionMs={at}
               onSeek={seek}
-              height={40}
+              height={44}
             />
           </span>
           <span className="num whitespace-nowrap text-sm text-soft">

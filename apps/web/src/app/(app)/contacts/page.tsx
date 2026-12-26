@@ -85,7 +85,11 @@ export default function ContactsPage() {
                       <span className="truncate text-soft">{c.company !== listName(c) && c.company}</span>
                     </span>
                     <Tooltip label={t('Put this number on the phone', 'Composer ce numéro')}>
-                      <button type="button" onClick={() => fillDialer(c.phones[0]!)} className="num link">
+                      <button
+                        type="button"
+                        onClick={() => fillDialer(c.phones[0]!)}
+                        className="num link max-lg:h-11"
+                      >
                         {formatPhone(c.phones[0] ?? '', country)}
                       </button>
                     </Tooltip>

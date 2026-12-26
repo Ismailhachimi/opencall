@@ -48,7 +48,7 @@ export function Heat({
   const { active, mark, group } = useMarks(rows.length * columns.length, columns.length);
   const max = Math.max(1, ...rows.flatMap((r) => r.values.map((v) => v ?? 0)));
   const look = (n: number) => (missed ? MISSED[heatStep(n)] : COUNTS[Math.ceil((n / max) * 4)]);
-  const HEAD = width < 520 ? 44 : 72;
+  const HEAD = width < 520 ? 60 : 72;
   const TOTAL = 44;
   const cell = Math.max(26, (width - HEAD - TOTAL) / columns.length);
   const row = active === null ? 0 : Math.floor(active / columns.length);
