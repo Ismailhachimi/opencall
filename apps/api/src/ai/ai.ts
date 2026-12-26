@@ -19,6 +19,11 @@ export type AiResult<T> = { ok: true; value: T; model: string } | { ok: false; s
 /** The only door to a language model. Counts and limits the money. */
 @Injectable()
 export class Ai {
+  /** Whether somebody connected a model. Screens hide what needs one. */
+  async available(_workspaceId: string): Promise<boolean> {
+    return false;
+  }
+
   async ask<T>(_request: AiRequest<T>): Promise<AiResult<T>> {
     return { ok: false, skipped: 'no_provider' };
   }

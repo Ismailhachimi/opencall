@@ -40,6 +40,11 @@ export class Knowledge {
     private readonly gaps: Gaps,
   ) {}
 
+  /** Whether questions can be asked here. Without a model, only the search answers. */
+  async canAnswer(workspaceId: string): Promise<{ available: boolean }> {
+    return { available: await this.ai.available(workspaceId) };
+  }
+
   /** Everything while it fits, else the pages closest to `about`. `method` pages alone feed the private advice. */
   context(workspaceId: string, kind: 'page' | 'method', about?: string): Promise<KnowledgeContext> {
     return this.load(workspaceId, eq(kbDocuments.kind, kind), about);

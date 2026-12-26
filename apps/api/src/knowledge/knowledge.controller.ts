@@ -83,6 +83,11 @@ export class KnowledgeController {
     return this.pages.byPath(ctx.workspaceId, path);
   }
 
+  @Get('ask')
+  canAsk(@Ctx() ctx: Context): Promise<{ available: boolean }> {
+    return this.knowledge.canAnswer(ctx.workspaceId);
+  }
+
   @Post('ask')
   @HttpCode(200)
   ask(@Ctx() ctx: Context, @Body(valid(kbAskInput)) input: z.infer<typeof kbAskInput>): Promise<KbAnswer> {
