@@ -20,6 +20,7 @@ import { LiveKit } from '../common/livekit.js';
 import { listen, toPeaks } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
 import { Pipeline } from '../conversation/pipeline.js';
+import { Eraser } from '../privacy/eraser.js';
 
 const { calls, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
@@ -37,6 +38,7 @@ export class Recorder {
     private readonly livekit: LiveKit,
     private readonly storage: Storage,
     private readonly pipeline: Pipeline,
+    private readonly eraser: Eraser,
   ) {}
 
   async start(call: { id: string; workspaceId: string; room: string }, kind: 'call' | 'voicemail') {
@@ -56,34 +58,6 @@ export class Recorder {
       this.log.error(`Recording of call ${call.id} did not start: ${error}`);
       await this.db.update(recordings).set({ status: 'failed' }).where(eq(recordings.id, row!.id));
     }
-  }
-
-  /**
-   * The person on the phone on the left, our side on the right, without the hold music. The rules are about kinds of
-   * participants, so they also catch the colleague who takes the call over later.
-   */
-  private recordBothSides(roomName: string, filepath: string) {
-    const route = (match: AudioRoute['match'], channel: AudioChannel, exclude = false) =>
-      new AudioRoute({ match, channel, exclude });
-    const routes = [
-      route({ case: 'participantIdentity', value: MEDIA_IDENTITY }, AudioChannel.BOTH, true),
-      route({ case: 'participantKind', value: ParticipantInfo_Kind.SIP }, AudioChannel.LEFT),
-      route({ case: 'participantKind', value: ParticipantInfo_Kind.STANDARD }, AudioChannel.RIGHT),
-    ];
-    const file = new FileOutput({ fileType: EncodedFileType.MP3, filepath, disableManifest: true });
-    return this.livekit.egress.startEgress(
-      new StartEgressRequest({
-        roomName,
-        source: { case: 'media', value: new MediaSource({ audio: new AudioConfig({ routes }) }) },
-        outputs: [new Output({ config: { case: 'file', value: file } })],
-      }),
-    );
-  }
-
-  /** For voicemails: only one person speaks, and the other request loses the last second of the message. */
-  private recordAll(room: string, filepath: string) {
-    const output = new EncodedFileOutput({ fileType: EncodedFileType.MP3, filepath, disableManifest: true });
-    return this.livekit.egress.startRoomCompositeEgress(room, output, { audioOnly: true });
   }
 
   /** Files of the conversation still being written, except those we already asked to end. */
@@ -128,10 +102,8 @@ export class Recorder {
       .where(
         and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), ne(recordings.status, 'recording')),
       );
-    for (const { id, file } of done) {
-      await this.storage.remove(file);
-      await this.db.delete(recordings).where(eq(recordings.id, id));
-    }
+    if ((await this.eraser.recordings(done)) < done.length)
+      throw new Error('A recording could not be deleted');
   }
 
   /** Stopped before it began, for instance paused at once. That is what was asked, not a failure to show. */
@@ -142,6 +114,34 @@ export class Recorder {
       .where(and(eq(recordings.callId, callId), eq(recordings.status, 'failed')));
     const empty = failed.filter((r) => r.egressId && this.stopped.has(r.egressId)).map((r) => r.id);
     if (empty.length) await this.db.delete(recordings).where(inArray(recordings.id, empty));
+  }
+
+  /**
+   * The person on the phone on the left, our side on the right, without the hold music. The rules are about kinds of
+   * participants, so they also catch the colleague who takes the call over later.
+   */
+  private recordBothSides(roomName: string, filepath: string) {
+    const route = (match: AudioRoute['match'], channel: AudioChannel, exclude = false) =>
+      new AudioRoute({ match, channel, exclude });
+    const routes = [
+      route({ case: 'participantIdentity', value: MEDIA_IDENTITY }, AudioChannel.BOTH, true),
+      route({ case: 'participantKind', value: ParticipantInfo_Kind.SIP }, AudioChannel.LEFT),
+      route({ case: 'participantKind', value: ParticipantInfo_Kind.STANDARD }, AudioChannel.RIGHT),
+    ];
+    const file = new FileOutput({ fileType: EncodedFileType.MP3, filepath, disableManifest: true });
+    return this.livekit.egress.startEgress(
+      new StartEgressRequest({
+        roomName,
+        source: { case: 'media', value: new MediaSource({ audio: new AudioConfig({ routes }) }) },
+        outputs: [new Output({ config: { case: 'file', value: file } })],
+      }),
+    );
+  }
+
+  /** For voicemails: only one person speaks, and the other request loses the last second of the message. */
+  private recordAll(room: string, filepath: string) {
+    const output = new EncodedFileOutput({ fileType: EncodedFileType.MP3, filepath, disableManifest: true });
+    return this.livekit.egress.startRoomCompositeEgress(room, output, { audioOnly: true });
   }
 
   async markSpeech(callId: string) {

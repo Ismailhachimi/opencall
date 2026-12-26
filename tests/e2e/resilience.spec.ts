@@ -57,52 +57,6 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
-test('the speech service is down and the queue is lost: messages are written down later', async ({
-  world,
-}) => {
-  test.setTimeout(120_000);
-  await world.addNumber();
-  await transcribeCalls(world);
-  docker('stop', '-t', '0', 'opencall-e2e-speech-1');
-  // A call without a sound is never sent to the service, so somebody has to speak.
-  await voicemail(world);
-  const { id: callId } = await world.lastCall();
-  const row = () => sql(`select status, reason from transcripts where call_id = '${callId}'`);
-  await expect.poll(row, { timeout: 30_000 }).toBe('pending|unavailable');
-
-  const lua = "for _, k in ipairs(redis.call('keys', 'bull:after-call-*')) do redis.call('del', k) end";
-  docker('exec', 'opencall-e2e-redis-1', 'redis-cli', 'eval', lua, '0');
-  docker('start', 'opencall-e2e-speech-1');
-  docker('restart', '-t', '5', 'opencall-e2e-api-1');
-  await expect
-    .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
-    .toBe(200);
-  const [transcript] = await transcriptsOf(world, callId);
-  expect(transcript).toMatchObject({ status: 'done', reason: null });
-  expect(transcript!.segments[0]!.text).toContain('bonjour');
-});
-
-test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
-  world,
-}) => {
-  test.setTimeout(120_000);
-  await world.addNumber();
-  docker('stop', '-t', '5', 'opencall-e2e-garage-1');
-  try {
-    const message = await voicemail(world);
-    // Long enough for the API to have tried.
-    await wait(12_000);
-    expect(message.onDisk()).toBe(true);
-    expect((await message.play('bytes=0-99')).status()).toBe(206);
-    docker('start', 'opencall-e2e-garage-1');
-    await expect.poll(message.onDisk, { timeout: 40_000 }).toBe(false);
-    expect(message.inGarage()).toBe(true);
-    expect((await message.play('bytes=0-99')).status()).toBe(206);
-  } finally {
-    docker('start', 'opencall-e2e-garage-1');
-  }
-});
-
 test('what is past its age is deleted, except a call kept for a dispute', async ({ world }) => {
   await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const record = async () => {
@@ -131,6 +85,80 @@ test('what is past its age is deleted, except a call kept for a dispute', async 
   await expect.poll(async () => (await world.owner.api.get('/api/health')).status()).toBe(200);
   expect(await read(old.id)).toMatchObject({ recordings: [], hasRecording: false, outcome: 'answered' });
   expect((await read(kept.id)).recordings).toHaveLength(1);
+});
+
+test('the speech service is down and the queue is lost: messages are written down later', async ({
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await world.addNumber();
+  await transcribeCalls(world);
+  docker('stop', '-t', '0', 'opencall-e2e-speech-1');
+  // A call without a sound is never sent to the service, so somebody has to speak.
+  await voicemail(world);
+  const { id: callId } = await world.lastCall();
+  const row = () => sql(`select status, reason from transcripts where call_id = '${callId}'`);
+  await expect.poll(row, { timeout: 30_000 }).toBe('pending|unavailable');
+
+  const lua = "for _, k in ipairs(redis.call('keys', 'bull:after-call-*')) do redis.call('del', k) end";
+  docker('exec', 'opencall-e2e-redis-1', 'redis-cli', 'eval', lua, '0');
+  docker('start', 'opencall-e2e-speech-1');
+  docker('restart', '-t', '5', 'opencall-e2e-api-1');
+  await expect
+    .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
+    .toBe(200);
+  const [transcript] = await transcriptsOf(world, callId);
+  expect(transcript).toMatchObject({ status: 'done', reason: null });
+  expect(transcript!.segments[0]!.text).toContain('bonjour');
+});
+
+test('a refusal while the call is being written down leaves nothing', async ({ world }) => {
+  test.setTimeout(120_000);
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  await transcribeCalls(world);
+  const id = await world.call();
+  await world.recorder(id, 'start');
+  await wait(4000);
+  const file = sql(`select file from recordings where call_id = '${id}'`);
+  const left = (table: string) => sql(`select count(*) from ${table} where call_id = '${id}'`);
+  // Frozen: it takes the sound, and answers only after the refusal.
+  docker('pause', 'opencall-e2e-speech-1');
+  try {
+    await ok(world.owner.api.post(`/api/calls/${id}/hangup`));
+    const status = () => sql(`select status from transcripts where call_id = '${id}'`);
+    await expect.poll(status, { timeout: 30_000 }).toBe('running');
+    await wait(2000);
+    await world.recorder(id, 'refuse');
+    expect([left('recordings'), left('transcripts'), inStorage(file)]).toEqual(['0', '0', false]);
+  } finally {
+    docker('unpause', 'opencall-e2e-speech-1');
+  }
+  await wait(8000);
+  for (const table of ['recordings', 'transcripts', 'call_metrics', 'call_insights']) {
+    expect(left(table), table).toBe('0');
+  }
+  expect(inStorage(file)).toBe(false);
+});
+
+test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await world.addNumber();
+  docker('stop', '-t', '5', 'opencall-e2e-garage-1');
+  try {
+    const message = await voicemail(world);
+    // Long enough for the API to have tried.
+    await wait(12_000);
+    expect(message.onDisk()).toBe(true);
+    expect((await message.play('bytes=0-99')).status()).toBe(206);
+    docker('start', 'opencall-e2e-garage-1');
+    await expect.poll(message.onDisk, { timeout: 40_000 }).toBe(false);
+    expect(message.inGarage()).toBe(true);
+    expect((await message.play('bytes=0-99')).status()).toBe(206);
+  } finally {
+    docker('start', 'opencall-e2e-garage-1');
+  }
 });
 
 test('the registration gateway stops, says so, and gets its accounts back', async ({ world }) => {

@@ -6,7 +6,6 @@ import type {
   ConnectionView,
   LiveState,
   MemberView,
-  MeView,
   Role,
   TranscriptView,
 } from '@opencall/contracts';
@@ -176,9 +175,7 @@ export class World {
 /** Switches transcription on, for the organization and for the calls of its number. */
 export async function transcribeCalls(world: World) {
   await world.configure({ analyseCalls: true });
-  const { workspace } = (await ok(world.owner.api.get('/api/me'))) as MeView;
-  sql(`insert into privacy_settings (workspace_id, transcription) values ('${workspace!.id}', true)
-    on conflict (workspace_id) do update set transcription = true`);
+  await ok(world.owner.api.patch('/api/privacy', { data: { transcription: true, staffInformed: true } }));
 }
 /** What was written down for a call, once the work is over. */
 export async function transcriptsOf(world: World, callId: string): Promise<TranscriptView[]> {

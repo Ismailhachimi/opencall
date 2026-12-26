@@ -170,8 +170,6 @@ export class Erasure {
         throw new ConflictException('Some recordings could not be deleted. Try again');
       }
       await this.db.transaction(async (tx) => {
-        await this.eraser.derived(tx, batch);
-        await this.eraser.written(tx, batch);
         for (const id of batch) {
           const erased = { remote: NOBODY, room: `erased-${id}`, remoteIdentity: '', contactId: null };
           await tx
@@ -179,6 +177,9 @@ export class Erasure {
             .set({ ...erased, holdUntil: null, holdReason: null })
             .where(eq(calls.id, id));
         }
+        // After the calls, which are locked now: see `ifKept`.
+        await this.eraser.derived(tx, batch);
+        await this.eraser.written(tx, batch);
       });
     }
   }
