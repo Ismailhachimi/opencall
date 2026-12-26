@@ -4,14 +4,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { callHref } from '@/lib/call-href';
 import { clock, dayName, duration, percent, phoneName, reasonText, whoName } from '@/lib/format';
-import { localeOf, useLanguage, useT } from '@/lib/i18n';
+import { hourName, type Language, localeOf, useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
 import { mondayLabel, weekdayName } from '@/lib/week';
 import { fillDialer } from '@/phone/dialer';
 import { Bars, Columns, Heat, Line, Segments } from '@/ui/charts';
 import { Button, SectionTitle, Table } from '@/ui/kit';
 import type { Opening } from './address';
-import { hourName, rounded } from './answer';
+import { rounded } from './answer';
 import { peakOf } from './peak';
 
 interface Props {
@@ -22,6 +22,9 @@ interface Props {
 const FEW = 20;
 const GRID_WEEKS = 4;
 const USUAL_WEEKS = 4;
+/** Many columns: "9", or "9am" where half of the day has the same numbers. */
+const narrowHour = (hour: number, language: Language) =>
+  hourName(hour, language, true).replace(/(:00|\u00a0h)$/, '');
 
 const Quiet = ({ title, children }: { title: string; children: ReactNode }) => (
   <section>
@@ -64,7 +67,10 @@ export function Lost({ data, open }: Props) {
           ? t('1 call from a withheld number', '1 appel d’un numéro masqué')
           : t(`${hidden} calls from withheld numbers`, `${hidden} appels de numéros masqués`)}
       </button>
-      {t(', which cannot be called back.', ', impossible à rappeler.')}
+      {t(
+        ', which cannot be called back.',
+        hidden === 1 ? ', impossible à rappeler.' : ', impossibles à rappeler.',
+      )}
     </p>
   );
   const joined = (n: number) => (n === 1 ? 'jointe' : 'jointes');
@@ -109,10 +115,7 @@ export function Lost({ data, open }: Props) {
           },
           {
             key: 'untried',
-            label: t(
-              'nobody tried',
-              untried === 1 ? 'que personne n’a rappelée' : 'que personne n’a rappelées',
-            ),
+            label: t('never called back', untried === 1 ? 'jamais rappelée' : 'jamais rappelées'),
             value: untried,
             tone: 'miss',
           },
@@ -122,8 +125,12 @@ export function Lost({ data, open }: Props) {
       {withheld}
       {oldest.length > 0 && (
         <section className="mt-6">
-          <SectionTitle level="h3" under note={t('since their first call', 'depuis leur premier appel')}>
-            {t('Waiting the longest', 'Celles qui attendent depuis le plus longtemps')}
+          <SectionTitle
+            level="h3"
+            under
+            note={t('the oldest first call at the top', 'le plus ancien premier appel en tête')}
+          >
+            {t('Never called back', 'Jamais rappelées')}
           </SectionTitle>
           <ul>
             {oldest.map((person) => (
@@ -259,7 +266,8 @@ export function When({ data, open }: Props) {
   const at = (weekday: number, hour: number) =>
     grid.find((c) => c.weekday === weekday && c.hour === hour) ?? { missed: 0, calls: 0 };
   const peak = peakOf(grid);
-  const range = peak && `${hourName(peak.from, t)}${t(' to ', ' à ')}${hourName(peak.from + 2, t)}`;
+  const range =
+    peak && `${hourName(peak.from, language)}${t(' to ', ' à ')}${hourName(peak.from + 2, language)}`;
   const share =
     peak &&
     (peak.of < FEW
@@ -271,7 +279,7 @@ export function When({ data, open }: Props) {
       title={found}
       note={month}
       missed
-      columns={hours.map((h) => (hours.length > 10 ? String(h) : hourName(h, t)))}
+      columns={hours.map((h) => (hours.length > 10 ? narrowHour(h, language) : hourName(h, language)))}
       rows={weekdays.map((d) => ({
         label: weekdayName(d, language),
         short: weekdayName(d, language, 'short'),
@@ -281,7 +289,7 @@ export function When({ data, open }: Props) {
         const { missed, calls } = at(weekdays[row]!, hours[column]!);
         return (
           <>
-            {weekdayName(weekdays[row]!, language)}, {hourName(hours[column]!, t)}:{' '}
+            {weekdayName(weekdays[row]!, language)}, {hourName(hours[column]!, language)}:{' '}
             {calls
               ? t(`${missed} of ${calls} missed`, `${missed} sur ${calls} sans réponse`)
               : t('no calls', 'aucun appel')}
@@ -291,7 +299,7 @@ export function When({ data, open }: Props) {
       data={{
         columns: [t('Missed', 'Manqués'), ...weekdays.map((d) => weekdayName(d, language, 'short'))],
         rows: hours.map((h) => [
-          hourName(h, t),
+          hourName(h, language),
           ...weekdays.map((d) => {
             const { missed, calls } = at(d, h);
             return calls ? t(`${missed} of ${calls}`, `${missed} sur ${calls}`) : '–';
@@ -331,8 +339,11 @@ export function Reach({ data, open }: Props) {
     }));
   const label = t('usual', 'd’habitude');
   const note = data.running
-    ? t('line: usual, lighter: still running', 'trait : habituel, clair : en cours')
-    : t('line: usual', 'trait : habituel');
+    ? t(
+        'line: a usual week, light bar: this week so far',
+        'trait : semaine habituelle, barre claire : semaine en cours',
+      )
+    : t('line: a usual week', 'trait : semaine habituelle');
   const reference = (value: 'dialled' | 'reached') =>
     usual ? { value: usual[value], label, span: USUAL_WEEKS + 1 } : undefined;
   const find = (week: string) => weeks.find((w) => w.week === week)!;
@@ -540,7 +551,10 @@ export function NextSteps({ data, open, cut }: Props & { cut: boolean }) {
         <span className="text-soft">
           {t('have a next step with a date', 'ont une suite datée')}
           {dated.previous !== null &&
-            t(`, ${dated.previous} the week before`, `, ${dated.previous} la semaine d’avant`)}
+            t(
+              `, ${dated.previous.value} of ${dated.previous.analysed} the week before`,
+              `, ${dated.previous.value} sur ${dated.previous.analysed} la semaine d’avant`,
+            )}
           .{' '}
         </span>
         {undated > 0 && (

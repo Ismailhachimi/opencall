@@ -32,10 +32,19 @@ export function MenuEditor({
     <>
       <Switch
         label={t('Ask callers to choose', 'Demander à l’appelant de choisir')}
-        hint={t(
-          'Works once the menu message below exists.',
-          'Actif dès que le message du menu ci-dessous existe.',
-        )}
+        hint={
+          !value
+            ? t(
+                'A message says which key to press for which team.',
+                'Un message dit quelle touche presser pour quelle équipe.',
+              )
+            : number.prompts.some((p) => p.kind === 'menu')
+              ? undefined
+              : t(
+                  'Works once the menu message below is saved.',
+                  'Actif dès que le message du menu, plus bas, est enregistré.',
+                )
+        }
         checked={!!value}
         onChange={(on) => onChange(on ? [{ digit: '1', label: teams[0]!.name, teamId: teams[0]!.id }] : null)}
       />

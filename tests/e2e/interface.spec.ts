@@ -64,6 +64,20 @@ test('a call without the mouse, and no control moves', async ({ world }) => {
   await expect(bobPage.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
 });
 
+test('the first Tab skips the menu, and a wrong address leads back', async ({ world }) => {
+  const page = await world.sit(world.owner, '/contacts?contact=none');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Go to the content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+  await expect(page).toHaveURL(/contact=none/);
+
+  expect((await page.goto('/nowhere'))!.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+  await page.getByRole('link', { name: 'Open OpenCall' }).click();
+  await expect(page).toHaveURL(/\/inbox$/);
+});
+
 test('somebody who types does not answer by accident, and single keys can be turned off', async ({
   world,
 }) => {
@@ -291,6 +305,8 @@ test('recording from the bar: told, paused, resumed, then refused', async ({ wor
   await key.click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect.poll(capture).toBe('paused');
+  // The panel closes a moment after: the same key would only close it.
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0);
   await page.getByRole('region', { name: 'Phone' }).getByRole('button', { name: 'Paused' }).click();
   await page.getByRole('button', { name: 'Record again' }).click();
   await expect.poll(capture).toBe('recording');

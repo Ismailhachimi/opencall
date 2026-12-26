@@ -5,12 +5,12 @@ import type { ReactNode } from 'react';
 import { clock, phoneName } from '@/lib/format';
 import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
-import { useActiveCalls, useCan, useMe, useMembers, usePresenceNames } from '@/lib/queries';
+import { useActiveCalls, useCan, useMe, useMembers, useNumbers, usePresenceNames } from '@/lib/queries';
 import { run } from '@/phone/run';
 import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
 import { Button, Failure, PageHeader, PresenceDot, SectionTitle, Skeleton } from '@/ui/kit';
-import { answer } from './answer';
+import { answer, closedUntil } from './answer';
 
 const isWaiting = (call: CallView) => call.direction === 'inbound' && call.status === 'ringing';
 const start = (call: CallView) => call.answeredAt ?? call.startedAt;
@@ -21,6 +21,7 @@ export default function LivePage() {
   const t = useT();
   const calls = useActiveCalls();
   const members = useMembers();
+  const closed = useClosed();
   if (calls.isError || members.isError) {
     return (
       <Page>
@@ -42,7 +43,7 @@ export default function LivePage() {
     <Page>
       <div className="max-w-[1104px] px-6 pb-10 pt-6 max-lg:px-4">
         <h2 className="text-2xl max-sm:text-xl" data-testid="answer">
-          {answer(waiting.length, available, t)}
+          {answer(waiting.length, available, t, closed)}
         </h2>
         <div className="mt-7 grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="grid gap-8">
@@ -72,6 +73,17 @@ export default function LivePage() {
       </div>
     </Page>
   );
+}
+
+/** Said when no number is open. Asked again each minute: nothing tells the page that the hour has come. */
+function useClosed() {
+  const t = useT();
+  const { language } = useLanguage();
+  const timezone = useMe().data?.workspace?.timezone;
+  const { data: numbers } = useNumbers(60_000);
+  if (!numbers?.length || !timezone || numbers.some((n) => n.openNow)) return undefined;
+  const [next = null] = numbers.flatMap((n) => n.opensAt ?? []).sort();
+  return closedUntil(next, timezone, t, language);
 }
 
 function Page({ children }: { children: ReactNode }) {
@@ -135,7 +147,7 @@ function Waiting({ call }: { call: CallView }) {
   const t = useT();
   const { language } = useLanguage();
   const since = new Date(call.startedAt).toLocaleTimeString(localeOf(language), {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
   });
   return (

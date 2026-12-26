@@ -71,3 +71,16 @@ export function openRanges(
   }
   return ranges;
 }
+
+/** When a closed number opens again. Null: it is open, or it never opens. */
+export function nextOpening(
+  hours: BusinessHours | null,
+  timezone: string,
+  at: Date = new Date(),
+): Date | null {
+  if (isOpen(hours, timezone, at)) return null;
+  const [first] = openRanges(hours, timezone, at, new Date(at.getTime() + 8 * DAY)).sort(
+    (a, b) => a[0] - b[0],
+  );
+  return first ? new Date(first[0]) : null;
+}

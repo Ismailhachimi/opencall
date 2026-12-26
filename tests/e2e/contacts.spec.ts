@@ -37,6 +37,17 @@ test('a contact is written, corrected, marked and deleted', async ({ world }) =>
   );
   expect(saved).toMatchObject({ notes: 'Call in the morning.', phones: [first] });
 
+  // Without the accents, in the other order, here and in the field to call.
+  await page.getByLabel('Search contacts').fill('eluard elise');
+  await expect(page.getByTestId('contact-row')).toHaveCount(1);
+  await page.getByLabel('Search contacts').fill('');
+  const field = page.getByLabel('Number to call');
+  await field.fill('eluard elise');
+  await expect(page.getByRole('option')).toContainText('Élise Éluard');
+  await field.fill('elise martin');
+  await expect(page.getByText('No contact with this name.')).toBeVisible();
+  await field.fill('');
+
   // An agent notes it. Only a supervisor goes back on it.
   await page.getByRole('switch', { name: /Do not call/ }).click();
   await expect(page.getByTestId('contact-row').filter({ hasText: 'Éluard' })).toContainText('do not call');

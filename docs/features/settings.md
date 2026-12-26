@@ -23,15 +23,22 @@ A supervisor sees only the requests from people and the reasons for calling.
 - The editor of a number is saved whole, by one button. Messages are saved at once, because reading a text takes time.
 - The first notice is the exception: saving the number saves the one on the screen, so callers hear what was read.
 
+## Who rings
+
+- Somebody who joins is added to every number that rang **everybody** at that moment: no team, and each active member by name. A number with a team, or with only some people, is a choice: it does not change. `Memberships.join` does it in the transaction of the joining.
+- The Team page says who rings on no number: not by name, not through a team, not through a key of a menu.
+- "New link" invites the same address again. The former link stops working.
+
 ## Words that must stay true
 
 These texts say what the code does. Change both together.
 
-| Text                              | File                       | Must match                                         |
-| --------------------------------- | -------------------------- | -------------------------------------------------- |
-| Text for the staff                | `privacy/staff-text.ts`    | [privacy.md](../architecture/privacy.md)           |
-| Page for customers `/notice/<id>` | `app/notice/[id]/page.tsx` | `GET /api/notices/:id`                             |
-| What leaves this server           | `analysis/leaves.tsx`      | [analysis.md](../architecture/analysis.md)         |
-| Notices played to callers         | `contracts/src/notice.ts`  | The API builds them again when the settings change |
+| Text                              | File                       | Must match                                          |
+| --------------------------------- | -------------------------- | --------------------------------------------------- |
+| Text for the staff                | `privacy/staff-text.ts`    | [privacy.md](../architecture/privacy.md)            |
+| Page for customers `/notice/<id>` | `app/notice/[id]/page.tsx` | `GET /api/notices/:id`                              |
+| What leaves this server           | `analysis/leaves.tsx`      | [analysis.md](../architecture/analysis.md)          |
+| "The notice is missing"           | `privacy/recorded.tsx`     | `planCapture`: no notice, no incoming call recorded |
+| Notices played to callers         | `contracts/src/notice.ts`  | The API builds them again when the settings change  |
 
 Tests: `tests/e2e/settings.spec.ts`, and one in `analysis.spec.ts` for the key.

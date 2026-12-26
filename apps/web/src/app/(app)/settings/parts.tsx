@@ -2,6 +2,7 @@
 import { Copy, Search } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useT } from '@/lib/i18n';
+import { isNamed } from '@/lib/names';
 import { Button, Check, Dialog, SearchField, Textarea } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 
@@ -190,8 +191,7 @@ export function Picker({
   const t = useT();
   const [search, setSearch] = useState('');
   const many = items.length > MANY;
-  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const shown = items.filter((i) => plain(i.name).includes(plain(search)));
+  const shown = items.filter((i) => isNamed(i.name, search));
   const chosen = items.filter((i) => value.includes(i.id)).length;
   return (
     <fieldset className="min-w-0">

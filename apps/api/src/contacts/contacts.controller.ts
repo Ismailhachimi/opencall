@@ -15,12 +15,13 @@ import {
 } from '@nestjs/common';
 import { type ContactView, contactInput, toE164 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, asc, eq, ilike, inArray, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { type Context, Ctx } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { valid } from '../common/zod.pipe.js';
 import { Realtime } from '../realtime/realtime.js';
+import { namedOrNumbered } from './search.js';
 
 const { contacts, contactPhones, calls, workspaces } = schema;
 type Input = z.output<typeof contactInput>;
@@ -34,20 +35,9 @@ export class ContactsController {
 
   @Get()
   list(@Ctx() ctx: Context, @Query('search') search?: string): Promise<ContactView[]> {
-    const text = typeof search === 'string' ? search.trim().slice(0, 80) : '';
-    if (!text) return this.find(ctx, undefined);
-    const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
-    const digits = text.replace(/\D/g, '').replace(/^0+/, '');
-    const byPhone = this.db
-      .select({ id: contactPhones.contactId })
-      .from(contactPhones)
-      .where(and(eq(contactPhones.workspaceId, ctx.workspaceId), ilike(contactPhones.e164, `%${digits}%`)));
     return this.find(
       ctx,
-      or(
-        sql`(${contacts.firstName} || ' ' || ${contacts.lastName} || ' ' || ${contacts.company} || ' ' || ${contacts.email}) ilike ${like}`,
-        digits.length >= 3 ? inArray(contacts.id, byPhone) : undefined,
-      ),
+      namedOrNumbered(this.db, ctx.workspaceId, typeof search === 'string' ? search : ''),
     );
   }
 

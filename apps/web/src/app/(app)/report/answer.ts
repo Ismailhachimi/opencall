@@ -1,6 +1,6 @@
 import type { WeeklyReport } from '@opencall/contracts';
 import { percent } from '@/lib/format';
-import type { Language, T } from '@/lib/i18n';
+import { hourName, type Language, type T } from '@/lib/i18n';
 import { weekdayName } from '@/lib/week';
 import { peakDay, peakOf } from './peak';
 
@@ -44,11 +44,8 @@ function lost(r: WeeklyReport, t: T): string {
   }
   if (untried) {
     return untried === 1
-      ? t('1 person is still waiting for a call back.', '1 personne attend encore un rappel.')
-      : t(
-          `${untried} people are still waiting for a call back.`,
-          `${untried} personnes attendent encore un rappel.`,
-        );
+      ? t('1 person was never called back.', '1 personne n’a jamais été rappelée.')
+      : t(`${untried} people were never called back.`, `${untried} personnes n’ont jamais été rappelées.`);
   }
   if (tried) {
     if (all === 1) {
@@ -179,15 +176,13 @@ function next(r: WeeklyReport, t: T, language: Language): string {
       );
 }
 
-export const hourName = (hour: number, t: T) => t(`${hour}:00`, `${hour}\u00a0h`);
-
 /** The hours that lose the most calls: this is where a lunch break can move. */
 function when(r: WeeklyReport, t: T, language: Language): string {
   const { grid } = r.answered;
   const day = peakDay(grid);
   const peak = day ?? peakOf(grid);
   if (!peak) return '';
-  const [from, to] = [hourName(peak.from, t), hourName(peak.from + 2, t)];
+  const [from, to] = [hourName(peak.from, language), hourName(peak.from + 2, language)];
   if (day) {
     const name = weekdayName(day.weekday!, language);
     return t(

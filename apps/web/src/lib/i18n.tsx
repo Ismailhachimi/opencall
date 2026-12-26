@@ -24,9 +24,25 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   return <Context value={{ language, setLanguage }}>{children}</Context>;
 }
 
-/** Dates as the browser of this person writes them: 26 Dec in London, Dec 26 in New York. */
-export const localeOf = (language: Language) =>
-  globalThis.navigator?.languages?.find((l) => l.startsWith(language)) ?? language;
+/**
+ * Dates and hours as the browser of this person writes them: 26 Dec and 17:30 in London, Dec 26 and 5:30 PM in New
+ * York. A French browser that shows English keeps its own clock, the one of the fields where an hour is typed.
+ */
+export function localeOf(language: Language): string {
+  const { languages = [], language: first } = globalThis.navigator ?? {};
+  const own = languages.find((l) => l.startsWith(language));
+  if (own || language !== 'en' || !first) return own ?? language;
+  return `en-u-hc-${new Intl.DateTimeFormat(first, { hour: 'numeric' }).resolvedOptions().hourCycle}`;
+}
+
+/** A full hour: "9:00" or "9 AM" in English, "9 h" in French. `narrow`: "9am", for the head of a column. */
+export function hourName(hour: number, language: Language, narrow = false): string {
+  if (language === 'fr') return `${hour}\u00a0h`;
+  const { hourCycle } = new Intl.DateTimeFormat(localeOf(language), { hour: 'numeric' }).resolvedOptions();
+  if (hourCycle === 'h23' || hourCycle === 'h24') return `${hour}:00`;
+  const half = hour % 24 < 12 ? 'AM' : 'PM';
+  return narrow ? `${hour % 12 || 12}${half.toLowerCase()}` : `${hour % 12 || 12}\u00a0${half}`;
+}
 
 export const useLanguage = () => useContext(Context);
 

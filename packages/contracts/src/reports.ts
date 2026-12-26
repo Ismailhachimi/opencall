@@ -93,6 +93,8 @@ export interface WeeklyReport {
     untried: number;
     /** Calls, not people: withheld numbers cannot be told apart, nor called back. */
     hidden: number;
+    /** People on the list "To call back" at this moment: the whole organization, whatever the week. */
+    toCallBack: number;
     oldest: MissedPerson[];
   };
   answered: {
@@ -126,7 +128,7 @@ export interface WeeklyReport {
   nextSteps: {
     analysed: number;
     /** The others are the set `next_step.none`: no next step, or one without a date. */
-    dated: { value: number; previous: number | null };
+    dated: { value: number; previous: { value: number; analysed: number } | null };
     lateCount: number;
     /** The twenty oldest. `due` is a day, such as 2026-12-18. */
     late: { callId: string; who: string; text: string; due: string }[];
@@ -138,7 +140,10 @@ export interface WeeklyReport {
    * to the same moment. Null: new here. `owed` counts the people of the list "To call back" they took.
    */
   people: { id: string; name: string; conversations: number; usual: number | null; owed: number }[];
-  /** Drawn at random, not chosen by a model: one recorded conversation for each past day of the week, five at most. */
+  /**
+   * Drawn at random, not chosen by a model: one recorded conversation for each past day of the week, five at
+   * most. Never one of the reader's own: nobody reviews their own calls.
+   */
   toHear: {
     callId: string;
     who: string;

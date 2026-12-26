@@ -135,7 +135,7 @@ Cinq ans, pièces et main d’œuvre à l’atelier. Un produit arrivé abîmé 
       kind: 'page',
     },
     {
-      path: 'methode/appel.md',
+      path: 'méthode/appel.md',
       title: 'Comment nous menons un appel',
       say: '',
       body: `- [ ] Laisser la personne finir

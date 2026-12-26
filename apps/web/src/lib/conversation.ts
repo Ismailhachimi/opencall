@@ -75,7 +75,7 @@ export const useProse = () => (useLanguage().language === 'fr' ? french : asIs);
 
 export const skillName = (skill: CoachingAdvice['skill'], t: T) =>
   ({
-    opening: t('Opening the call', 'Ouvrir l’appel'),
+    opening: t('Starting the call', 'Commencer l’appel'),
     discovery: t('Understanding the need', 'Comprendre le besoin'),
     listening: t('Listening', 'Écouter'),
     objection: t('Answering a doubt', 'Répondre à une réserve'),

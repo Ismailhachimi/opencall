@@ -5,12 +5,11 @@ import { X } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { clock, needsAttention, outcomeLabel, phoneName, reasonText } from '@/lib/format';
-import { type Language, localeOf, type T, useLanguage, useT } from '@/lib/i18n';
+import { hourName, type Language, localeOf, type T, useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { weekdayName, weekName } from '@/lib/week';
 import { Button, Failure, Panel, Skeleton } from '@/ui/kit';
 import { type Opening, queryOf, type useReportAddress } from './address';
-import { hourName } from './answer';
 
 const PAGE = 40;
 
@@ -135,7 +134,7 @@ function Row({ call }: { call: CallView }) {
             weekday: 'short',
             day: 'numeric',
             month: 'short',
-            hour: '2-digit',
+            hour: 'numeric',
             minute: '2-digit',
             timeZone: timezone,
           })}
@@ -158,7 +157,9 @@ function describe(
   language: Language,
 ): { title: string; onePerPerson?: boolean } {
   const day = o.weekday && weekdayName(o.weekday, language);
-  const hour = o.hour !== undefined && `${hourName(o.hour, t)}${t(' to ', ' à ')}${hourName(o.hour + 1, t)}`;
+  const hour =
+    o.hour !== undefined &&
+    `${hourName(o.hour, language)}${t(' to ', ' à ')}${hourName(o.hour + 1, language)}`;
   const at = [day, hour].filter(Boolean).join(', ');
   const person = r.people.find((p) => p.id === o.memberId)?.name;
   const topic = r.topics?.items.find((i) => i.id === (o.topicId ?? null));
@@ -173,7 +174,7 @@ function describe(
     case 'missed.tried':
       return { title: t('Called back without success', 'Rappelées sans succès'), onePerPerson: true };
     case 'missed.untried':
-      return { title: t('Nobody called them back', 'Personne ne les a rappelées'), onePerPerson: true };
+      return { title: t('Never called back', 'Jamais rappelées'), onePerPerson: true };
     case 'missed.hidden':
       return { title: t('Missed, from withheld numbers', 'Manqués, de numéros masqués') };
     case 'open.answered':

@@ -16,6 +16,7 @@ import {
   type ConnectSipInput,
   isOpen,
   type NumberView,
+  nextOpening,
   type PromptKind,
   phoneCountry,
   type RegistrationView,
@@ -264,6 +265,7 @@ export class Telephony {
           updatedAt: updatedAt.toISOString(),
         })),
       openNow: isOpen(n.businessHours, n.timezone),
+      opensAt: nextOpening(n.businessHours, n.timezone)?.toISOString() ?? null,
       purchase: pickPurchase(bought(n)),
     }));
   }

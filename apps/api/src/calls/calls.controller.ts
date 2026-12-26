@@ -29,13 +29,14 @@ import {
   updateCallInput,
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, eq, exists, ilike, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { AdminOnly, type Context, Ctx, SupervisorOnly } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { Storage } from '../common/storage.js';
 import { valid } from '../common/zod.pipe.js';
+import { namedOrNumbered } from '../contacts/search.js';
 import { forReader, withoutWords } from '../conversation/insights/reader.js';
 import { AccessLog } from '../privacy/access-log.js';
 import { Realtime } from '../realtime/realtime.js';
@@ -117,22 +118,16 @@ export class CallsController {
   }
 
   private matches(ctx: Context, search: string, spoken: boolean) {
-    const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
     // People type local numbers: 06 12 34 matches +33612 34 without its leading zero.
     const digits = search.replace(/\D/g, '').replace(/^0+/, '');
+    const who = namedOrNumbered(this.db, ctx.workspaceId, search);
+    const known = this.db
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, ctx.workspaceId), who));
     return or(
       digits.length >= 3 ? ilike(calls.remote, `%${digits}%`) : undefined,
-      exists(
-        this.db
-          .select({ one: sql`1` })
-          .from(contacts)
-          .where(
-            and(
-              eq(contacts.id, calls.contactId),
-              sql`(${contacts.firstName} || ' ' || ${contacts.lastName} || ' ' || ${contacts.company}) ilike ${like}`,
-            ),
-          ),
-      ),
+      who && inArray(calls.contactId, known),
       spoken ? this.said(ctx, search) : undefined,
     );
   }

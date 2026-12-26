@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BusinessHours, formatPhone, isOpen, openRanges, toE164 } from './index.js';
+import { type BusinessHours, formatPhone, isOpen, nextOpening, openRanges, toE164 } from './index.js';
 
 const office = {
   '1': [
@@ -60,6 +60,29 @@ describe('openRanges', () => {
         );
       }
     }
+  });
+});
+
+describe('nextOpening', () => {
+  const next = (hours: BusinessHours | null, at: string) =>
+    nextOpening(hours, 'Europe/Paris', new Date(at))?.toISOString() ?? null;
+  const days: BusinessHours = {
+    '1': [
+      ['14:00', '18:00'],
+      ['09:00', '12:00'],
+    ],
+    '5': [['09:00', '18:00']],
+  };
+  it('says nothing of a number that is open, or that never opens', () => {
+    expect(next(null, '2026-12-28T10:00:00Z')).toBeNull();
+    expect(next(days, '2026-12-28T10:00:00Z')).toBeNull();
+    expect(next({}, '2026-12-28T10:00:00Z')).toBeNull();
+  });
+  it('finds the end of the lunch break, the next day, and the next week', () => {
+    expect(next(days, '2026-12-28T11:30:00Z')).toBe('2026-12-28T13:00:00.000Z');
+    expect(next(days, '2026-12-28T17:00:00Z')).toBe('2027-01-01T08:00:00.000Z');
+    expect(next(days, '2027-01-01T17:00:00Z')).toBe('2027-01-04T08:00:00.000Z');
+    expect(next({ '1': [['09:00', '10:00']] }, '2026-12-28T09:30:00Z')).toBe('2027-01-04T08:00:00.000Z');
   });
 });
 

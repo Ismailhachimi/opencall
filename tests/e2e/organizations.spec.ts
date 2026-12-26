@@ -1,4 +1,4 @@
-import type { MeView } from '@opencall/contracts';
+import type { MeView, NumberView } from '@opencall/contracts';
 import { FakeMail } from './fake-mail';
 import { expect, ORIGIN, ok, PASSWORD, type Person, sql, test } from './helpers';
 
@@ -76,6 +76,46 @@ test('owners are safe from admins, and one always remains', async ({ world }) =>
   // Both owners try to demote the other at the same moment.
   const both = await Promise.all([change(ada, world.owner, 'agent'), change(world.owner, ada, 'agent')]);
   expect(both.map((r) => r.status()).sort()).toEqual([200, 403]);
+});
+
+test('a lost invitation gets a new link, and who joins rings like the others', async ({ world }) => {
+  await world.addNumber();
+  const bob = await world.signUp('Bob Agent');
+  const { url: old } = await ok(
+    world.owner.api.post('/api/invitations', { data: { email: bob.email, role: 'agent' } }),
+  );
+  const page = await world.sit(world.owner, '/settings/team');
+  await expect(page.getByText('Agent, waiting. The link works until')).toBeVisible();
+  await page.getByRole('button', { name: `New link for ${bob.email}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'New invitation link' });
+  await expect(dialog.getByText('The old link no longer works.')).toBeVisible();
+  const link = await dialog.getByLabel('Value to copy').inputValue();
+  const join = (url: string) => bob.api.post(url.trim().replace(/.*\/join\//, '/api/join/'));
+  expect((await join(old)).status()).toBe(404);
+  await page.keyboard.press('Escape');
+
+  // Nobody chose the numbers of Bob: he rings where everybody rings.
+  await ok(join(link));
+  await expect(page.getByText(bob.email)).toBeVisible();
+  await expect(page.getByText('Rings on no number.')).toHaveCount(0);
+  const his = await world.sit(bob);
+  await world.ring();
+  await expect(his.getByTestId('incoming')).toBeVisible();
+  world.hangUpPhone();
+
+  const { member } = await meOf(world.owner);
+  await world.configure({ memberIds: [member!.id] });
+  await expect(page.getByText('Rings on no number.')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Choose the numbers of Bob Agent' }).click();
+  await expect(page.getByRole('heading', { name: 'Support' })).toBeVisible();
+  // One chosen person is not everybody: the next one does not ring there.
+  const eve = await world.signUp('Eve Agent');
+  const { url } = await ok(
+    world.owner.api.post('/api/invitations', { data: { email: eve.email, role: 'agent' } }),
+  );
+  await ok(eve.api.post(url.replace(`${ORIGIN}/join/`, '/api/join/')));
+  const [number]: NumberView[] = await ok(world.owner.api.get('/api/numbers'));
+  expect(number!.memberIds).toEqual([member!.id]);
 });
 
 test('one person, several organizations', async ({ world }) => {

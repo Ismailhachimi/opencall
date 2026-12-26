@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type Evidence,
   type InsightContent,
+  type MissedPerson,
   openRanges,
   type WeekInput,
   type WeeklyReport,
@@ -49,8 +50,10 @@ export class Weekly {
     const trend = { from: weeks[TREND - 1]!.from, upTo: week.upTo };
     const month = { from: weeks[GRID - 1]!.from, upTo: week.upTo };
     const local = sql`(x.started_at at time zone ${scope.timezone}::text)`;
-    const [lost, open, grid, reach, found, people, toHear] = await Promise.all([
+    const waiting = this.callbacks.people(scope, ctx);
+    const [lost, owed, open, grid, reach, found, people, toHear] = await Promise.all([
       this.lost(scope, ctx, week, before),
+      waiting,
       this.rows<{ monday: string; answered: number; missed: number }>(sql`
         select to_char(date_trunc('week', ${local}), 'YYYY-MM-DD') as monday,
           ${size('open.answered', scope)} as answered, ${size('open.missed', scope)} as missed
@@ -63,8 +66,8 @@ export class Weekly {
         select x.week::text as monday, ${size('reach.reached', scope)} as reached, ${size('reach.never', scope)} as never
         from (${oneByDialledPerson(scope, trend, true)}) x group by 1`),
       this.found(scope, week, before),
-      this.people(scope, ctx, weeks),
-      this.toHear(scope, week),
+      this.people(scope, waiting, weeks),
+      this.toHear(scope, ctx, week),
     ]);
     const cells = grid
       .map(({ weekday, hour, missed, answered }) => ({ weekday, hour, missed, calls: missed + answered }))
@@ -80,7 +83,7 @@ export class Weekly {
       from: week.from.toISOString(),
       to: week.to.toISOString(),
       running,
-      lost,
+      lost: { ...lost, toCallBack: owed.length },
       answered: {
         weeks: weeks.toReversed().map((w) => {
           const row = open.find((r) => r.monday === w.monday);
@@ -101,7 +104,12 @@ export class Weekly {
     };
   }
 
-  private async lost(scope: Scope, viewer: Viewer, week: Week, before: Week): Promise<WeeklyReport['lost']> {
+  private async lost(
+    scope: Scope,
+    viewer: Viewer,
+    week: Week,
+    before: Week,
+  ): Promise<Omit<WeeklyReport['lost'], 'toCallBack'>> {
     const [[now], [previous], [hidden], oldest] = await Promise.all([
       this.rows<{ sameDay: number; later: number; tried: number; untried: number }>(sql`
         select ${size('missed.same_day', scope)} as "sameDay", ${size('missed.later', scope)} as later,
@@ -206,7 +214,10 @@ export class Weekly {
       nextSteps: whole
         ? {
             analysed,
-            dated: { value: sum(rows, 'dated'), previous: comparable ? sum(earlier, 'dated') : null },
+            dated: {
+              value: sum(rows, 'dated'),
+              previous: comparable ? { value: sum(earlier, 'dated'), analysed: sum(earlier, 'calls') } : null,
+            },
             lateCount: lateSize!.calls,
             late: late.map(({ callId, remote, text, due, ...name }) => ({
               callId,
@@ -246,7 +257,11 @@ export class Weekly {
     return quotes;
   }
 
-  private async people(scope: Scope, viewer: Viewer, weeks: Week[]): Promise<WeeklyReport['people']> {
+  private async people(
+    scope: Scope,
+    toCallBack: Promise<MissedPerson[]>,
+    weeks: Week[],
+  ): Promise<WeeklyReport['people']> {
     const { workspaceId, teamId } = scope;
     const team = this.db
       .select({ id: teamMembers.memberId })
@@ -263,7 +278,7 @@ export class Weekly {
         .from(members)
         .innerJoin(user, eq(user.id, members.userId))
         .where(and(eq(members.workspaceId, workspaceId), teamId ? inArray(members.id, team) : undefined)),
-      this.callbacks.people(scope, viewer),
+      toCallBack,
       ...weeks.slice(0, 5).map((w) =>
         this.rows<{ id: string; calls: number }>(sql`
           select h.member_id as id, count(*)::int as calls from (${holders(scope, w)}) h
@@ -291,8 +306,11 @@ export class Weekly {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** The draw depends on the id alone, so the same call stays all week. Today is left out: it is not finished. */
-  private async toHear(scope: Scope, week: Week): Promise<WeeklyReport['toHear']> {
+  /**
+   * Without the calls of the reader, who cannot review them. The draw depends on the id alone, so the same call stays
+   * all week. Today is left out: it is not finished.
+   */
+  private async toHear(scope: Scope, { memberId }: Viewer, week: Week): Promise<WeeklyReport['toHear']> {
     const day = localDay(scope, sql`x.started_at`);
     const rows = await this.rows<
       {
@@ -312,6 +330,7 @@ export class Weekly {
         from ${source('calls', scope, week)}
         where ${SETS.conversations.where(scope, {})} and ${day} < ${localDay(scope, sql`${scope.now}::timestamptz`)}
           and exists (select 1 from recordings r where r.call_id = x.id and r.kind = 'call' and r.status = 'ready')
+          and not exists (select 1 from calls own where own.id = x.id and own.agent_id = ${memberId}::uuid)
       ) d join calls c on c.id = d.id
       left join contacts p on p.id = c.contact_id
       left join members m on m.id = c.agent_id left join "user" u on u.id = m.user_id

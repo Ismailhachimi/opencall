@@ -80,7 +80,7 @@ export function PromptEditor({
             busy={save.isPending}
             onClick={() => save.mutate({ text: text.trim(), voice: voice! })}
           >
-            {t('Read this text', 'Lire ce texte')}
+            {t('Save this message', 'Enregistrer ce message')}
           </Button>
         )}
         <UploadSound

@@ -44,6 +44,8 @@ A call back under a minute may be a voicemail box: the person stays, and the row
 
 The reason next to a name is the most recent of a note, a voicemail and a summary (`latest` in `calls/views.ts`). A voicemail or a summary has the time of its call, a note the time when it was written.
 
+The report says two things about them, with two different words. **Never called back** (`missed.untried`): missed that week, and nobody tried. **To call back** (`lost.toCallBack`): everybody we owe a call today, whatever the week. It is the count of `/api/callbacks` itself, so the report and the page of calls always agree.
+
 Everybody sees the people. An agent sees their own promises, supervisors see all of them.
 
 ## What stays hidden
@@ -51,7 +53,7 @@ Everybody sees the people. An agent sees their own promises, supervisors see all
 - What a model found (topics, next steps, sentiment) is for the team. Under 4 people or 20 analysed conversations, neither the figure nor the list is given.
 - It is never cut by person. Next steps and sentiment are not cut by team or number either: two cuts that differ by one person would describe that person. These lists and files carry no name of the staff.
 - The summary's line in the list of calls (`why`) and the search in what was said follow the rule of recordings: for those who had the conversation, and supervisors.
-- Calls to hear are drawn at random, one for each past day of the week.
+- Calls to hear are drawn at random, one for each past day of the week, among the calls of other people than the reader.
 - The export holds facts only, and is written in `access_log`. Texts that a spreadsheet would run as a formula get a quote in front.
 
 ## Speed

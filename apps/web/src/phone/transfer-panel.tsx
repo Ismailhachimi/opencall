@@ -2,6 +2,7 @@
 import type { MemberView, TransferMode } from '@opencall/contracts';
 import { useState } from 'react';
 import { useT } from '@/lib/i18n';
+import { isNamed } from '@/lib/names';
 import { useMe, useMembers, usePresenceNames } from '@/lib/queries';
 import { Button, moveInGroup, PresenceDot, SearchField } from '@/ui/kit';
 import { toast } from '@/ui/toast';
@@ -20,7 +21,7 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
   const others = members
     .filter((m) => m.id !== me?.member?.id)
     .sort((a, b) => Number(free(b.presence)) - Number(free(a.presence)) || a.name.localeCompare(b.name));
-  const shown = others.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const shown = others.filter((m) => isNamed(m.name, search));
   const go = ({ id, name }: MemberView, mode: TransferMode) =>
     run(async () => {
       await transfer(id, mode);

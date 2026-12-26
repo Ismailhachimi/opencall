@@ -27,7 +27,7 @@ import { Realtime } from '../realtime/realtime.js';
 import { Directory } from './directory.js';
 import { Memberships } from './memberships.js';
 
-const { workspaces, members, invitations } = schema;
+const { workspaces, invitations } = schema;
 const INVITE_DAYS = 7;
 /** Enough for a big launch, too few to send spam from this server. */
 const MAX_INVITATIONS = 100;
@@ -59,7 +59,10 @@ export class InvitationsController {
     }));
   }
 
-  /** Sent by email when the server can. The link is also shown once: only its hash is stored. */
+  /**
+   * Sent by email when the server can. The link is also shown once: only its hash is stored. Inviting the same
+   * address again gives a new link, and the old one stops working.
+   */
   @Post('invitations')
   @AdminOnly()
   async invite(@Ctx() ctx: Context, @Body(valid(inviteInput)) input: z.infer<typeof inviteInput>) {
@@ -69,7 +72,8 @@ export class InvitationsController {
     if (input.role === 'owner' && ctx.role !== 'owner') {
       throw new ForbiddenException('Only owners can do this');
     }
-    if ((await this.invitations(ctx)).length >= MAX_INVITATIONS) {
+    const waiting = (await this.invitations(ctx)).filter((i) => i.email !== input.email);
+    if (waiting.length >= MAX_INVITATIONS) {
       throw new ForbiddenException('Too many invitations are waiting. Cancel some first');
     }
     const token = randomToken();
@@ -141,17 +145,14 @@ export class InvitationsController {
       throw new ConflictException('You are already in this organization');
     }
     await this.memberships.assertNotOnCall(ctx);
-    const values = { workspaceId: invitation.workspaceId, role: invitation.role, removedAt: null };
     await this.db.transaction(async (tx) => {
       const used = await tx.delete(invitations).where(eq(invitations.id, invitation.id)).returning();
       if (!used.length) throw new NotFoundException('This invitation has already been used');
-      await tx
-        .insert(members)
-        .values({ ...values, userId: ctx.user.id })
-        .onConflictDoUpdate({ target: [members.userId, members.workspaceId], set: values });
+      const { workspaceId, role } = invitation;
+      await this.memberships.join(tx, { workspaceId, role, userId: ctx.user.id });
     });
     this.memberships.remember(res, invitation.workspaceId);
-    this.realtime.changed(invitation.workspaceId, 'members');
+    this.realtime.changed(invitation.workspaceId, 'members', 'numbers');
   }
 
   private async findInvitation(token: string) {

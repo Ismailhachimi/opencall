@@ -189,6 +189,7 @@ describe.skipIf(!url)('reports', () => {
       await same(r.nextSteps.lateCount, { set: 'promises.late' });
     }
     const { people } = await callbacks.view(ctx, now);
+    expect(r.lost.toCallBack, 'the same people as the page of calls').toBe(people.length);
     for (const p of r.people) expect(p.owed).toBe(people.filter((c) => c.assignee?.id === p.id).length);
     return { report: r, seen };
   }
@@ -349,6 +350,13 @@ describe.skipIf(!url)('reports', () => {
         toHear.map((c) => new Date(c.at).toLocaleDateString('sv', { timeZone: 'Europe/Paris' })),
       ).toEqual(['2026-11-02', '2026-11-03', '2026-11-04']);
       expect((await weekly.report(o.ctx, {}, new Date(now.getTime() + minutes(60)))).toHear).toEqual(toHear);
+      // Nobody reviews their own calls.
+      for (const [i, memberId] of o.memberIds.entries()) {
+        const mine = `${String.fromCharCode(65 + i)} Person`;
+        const heard = (await weekly.report({ ...o.ctx, memberId }, {}, now)).toHear;
+        expect(heard.length).toBeGreaterThan(0);
+        expect(heard.map((c) => c.agent)).not.toContain(mine);
+      }
     });
   });
 
@@ -497,6 +505,25 @@ describe.skipIf(!url)('reports', () => {
       const five = await weekly.report(o.ctx, {}, now);
       expect(five.sentiment).toEqual({ positive: 0, neutral: 0, negative: 35, unclear: 0 });
       expect(five.topics?.items[0], 'nothing to say about last week').toMatchObject({ previous: null });
+      expect(five.nextSteps?.dated.previous).toBeNull();
+      const after = await o.add(
+        Array.from({ length: 20 }, (_, i) =>
+          talkAt('2026-12-22T10:00:00+01:00', person(1), o.memberIds[i % 5]!),
+        ),
+      );
+      await db.insert(schema.callInsights).values(
+        after.map((callId, i) => ({
+          callId,
+          workspaceId: o.workspaceId,
+          status: 'done' as const,
+          nextStepDue: i < 3 ? new Date('2026-12-24T12:00:00Z') : null,
+        })),
+      );
+      const next = await weekly.report(o.ctx, {}, new Date('2026-12-27T20:00:00+01:00'));
+      expect(next.nextSteps?.dated, 'a number of how many').toEqual({
+        value: 3,
+        previous: { value: 0, analysed: 35 },
+      });
     });
 
     it('says why they called, and to whom it may be said', async () => {

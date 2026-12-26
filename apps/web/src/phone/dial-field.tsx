@@ -115,6 +115,22 @@ export function DialField({ className = '' }: { className?: string }) {
           </div>
         ))}
       </div>
+      {open && <NoMatch search={search} />}
     </form>
+  );
+}
+
+/** Silence would look like a slow search. Digits are a number on its way: they need no answer. */
+function NoMatch({ search }: { search: string }) {
+  const t = useT();
+  const { data, isPlaceholderData } = useContacts(search);
+  if (search.length < 2 || !/\p{L}/u.test(search) || !data || data.length || isPlaceholderData) return null;
+  return (
+    <p
+      role="status"
+      className="absolute left-0 top-full z-30 mt-1 w-full min-w-72 border border-field bg-paper px-3 py-2 text-soft"
+    >
+      {t('No contact with this name.', 'Aucun contact à ce nom.')}
+    </p>
   );
 }

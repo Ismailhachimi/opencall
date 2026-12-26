@@ -32,8 +32,10 @@ const SHOWN = 3;
 export function Received({ reviews }: { reviews: ReviewView[] }) {
   const t = useT();
   const [all, setAll] = useState(false);
-  // What was not read comes first.
-  const sorted = [...reviews].sort((a, b) => Number(!!a.readAt) - Number(!!b.readAt));
+  // What was not read comes first, then the latest.
+  const sorted = [...reviews].sort(
+    (a, b) => Number(!!a.readAt) - Number(!!b.readAt) || b.createdAt.localeCompare(a.createdAt),
+  );
   return (
     <section>
       <SectionTitle>{t('Reviews received', 'Avis reçus')}</SectionTitle>
@@ -69,15 +71,13 @@ export function Usual({ metrics: m }: { metrics: MetricsView }) {
   const t = useT();
   const { language } = useLanguage();
   const seconds = (ms: number) => duration(ms / 1000);
+  const interrupts = m.usInterrupts.toLocaleString(localeOf(language), { maximumFractionDigits: 1 });
   const rows = [
     [t('Time you speak', 'Temps où vous parlez'), percent(m.usShare, language)],
     [t('Longest time in a row', 'Le plus long d’affilée'), seconds(m.usLongestMs)],
     [t('The customer’s longest', 'Le plus long du client'), seconds(m.themLongestMs)],
     m.usWordsPerMin !== null && [t('Words a minute', 'Mots par minute'), String(Math.round(m.usWordsPerMin))],
-    [
-      t('Times you cut in', 'Paroles coupées'),
-      m.usInterrupts.toLocaleString(localeOf(language), { maximumFractionDigits: 1 }),
-    ],
+    [t('Times you cut in', 'Paroles coupées'), t(`${interrupts} per call`, `${interrupts} par appel`)],
     m.answerDelayMs !== null && [
       t('Before you answer', 'Avant de répondre'),
       `${(m.answerDelayMs / 1000).toLocaleString(localeOf(language), { maximumFractionDigits: 1 })}\u00a0s`,

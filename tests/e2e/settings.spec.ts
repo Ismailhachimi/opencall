@@ -24,7 +24,7 @@ test('recording a few calls at random brings its notice, which cannot be removed
 
   await page.getByRole('radio', { name: 'A few, at random' }).check();
   await page.getByLabel('Share of calls').fill('25');
-  await expect(page.getByText('No notice yet, so nothing can be recorded.')).toBeVisible();
+  await expect(page.getByText('The notice is missing, so incoming calls are not recorded.')).toBeVisible();
   // In the language of the callers, whatever the language of the screen. Another one can be chosen.
   const box = page.getByTestId('prompt-notice');
   const text = box.getByLabel('Text of the notice');
@@ -36,7 +36,7 @@ test('recording a few calls at random brings its notice, which cannot be removed
   const number = await numberOf(world);
   expect(number).toMatchObject({ recordMode: 'sample', recordPercent: 25 });
   expect(notice(number)?.text, 'callers hear what was on the screen').toBe(read);
-  await expect(page.getByText('No notice yet, so nothing can be recorded.')).toBeHidden();
+  await expect(page.getByText('The notice is missing')).toBeHidden();
 
   // It plays in the browser.
   await page.getByRole('button', { name: 'Listen: the notice' }).click();
@@ -47,7 +47,7 @@ test('recording a few calls at random brings its notice, which cannot be removed
   // In the other language, then back to no recording: it can go.
   await box.getByText('Français').click();
   await expect(text).toHaveValue(/tapez étoile/);
-  await box.getByRole('button', { name: 'Read this text' }).click();
+  await box.getByRole('button', { name: 'Save this message' }).click();
   await expect.poll(async () => notice(await numberOf(world))?.text).toMatch(/tapez étoile/);
   await page.getByRole('radio', { name: 'None' }).check();
   await save(page);

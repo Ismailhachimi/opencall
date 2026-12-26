@@ -14,10 +14,14 @@ test('a manager reads the week, and opens the calls behind a figure', async ({ w
   // The old address still leads here.
   const page = await world.sit(world.owner, '/analytics');
   await expect(page).toHaveURL(/\/report$/);
-  await expect(page.getByTestId('answer')).toContainText('1 person is still waiting for a call back.');
+  await expect(page.getByTestId('answer')).toContainText('1 person was never called back.');
+
+  // Everybody we owe a call, under the name and the count of the page of calls.
+  const owed = page.getByRole('link', { name: '1 person', exact: true });
+  await expect(owed).toHaveAttribute('href', '/inbox');
 
   // From the figure to its list, to the call, and back to the same place.
-  const figure = page.getByRole('button', { name: /^nobody tried: 1/ });
+  const figure = page.getByRole('button', { name: /^never called back: 1/ });
   await figure.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/list=missed\.untried/);
@@ -41,7 +45,7 @@ test('a manager reads the week, and opens the calls behind a figure', async ({ w
 
   // Numbers are readable without the drawing.
   await page.getByRole('button', { name: 'Table' }).first().click();
-  await expect(page.getByRole('row', { name: /nobody tried 1/i })).toBeVisible();
+  await expect(page.getByRole('row', { name: /never called back 1/i })).toBeVisible();
 
   // The week and the number are in the address, so the page can be sent to a colleague.
   await page.getByLabel('Number', { exact: true }).selectOption({ label: 'Sales' });
@@ -82,4 +86,11 @@ test('the live page shows who waits, then who talks', async ({ world }) => {
 
   await desk.getByRole('button', { name: 'Hang up' }).click();
   await expect(live.getByTestId('live-call')).toHaveCount(0);
+
+  // Closed, nobody rings, however many people are at their desk.
+  await world.configure({ businessHours: {} });
+  await expect(live.getByTestId('answer')).toHaveText('Nobody is waiting. All numbers are closed.');
+  const hours = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((day) => [day, [['00:00', '00:01']]]));
+  await world.configure({ businessHours: hours });
+  await expect(live.getByTestId('answer')).toHaveText(/^Nobody is waiting\. Closed until tomorrow 12\sAM\.$/);
 });
