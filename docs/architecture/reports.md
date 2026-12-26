@@ -28,6 +28,14 @@ When a row is a person, the call in the list is the one to open: the first unans
 - **Call of a team**: its members took it. If nobody did: the menu chose this team, or the number rings it.
 - **Call of a person**: they held the line, even if they handed it over. So a transferred call counts for both, and the column does not add up to the total.
 
+## The page
+
+Code: `apps/web/src/app/(app)/report`. It draws what `GET /api/reports/weekly` gives and counts nothing itself, except the busiest two hours of the grid (`peak.ts`).
+
+- The one or two sentences at the top come from fixed templates (`answer.ts`), never from a model. `answer.test.ts` holds one case for each kind of week, in both languages. No percentage is written under 20 calls.
+- The week, the team, the number and the open list are in the address. `/analytics`, the page before this one, leads here.
+- Printed, it fits on two A4 pages, in light colours. Charts are measured again when the page takes the width of the paper (`measureCharts`).
+
 ## To call back
 
 `GET /api/callbacks` is computed from the calls, there is no table to keep in line. A person leaves by themselves once we have spoken. `done` archives their unanswered calls: if they call again, they come back. The wait counts only the opening hours of the number they called.

@@ -66,6 +66,7 @@ export function Lost({ data, open }: Props) {
       {t(', which cannot be called back.', ', impossible à rappeler.')}
     </p>
   );
+  const joined = (n: number) => (n === 1 ? 'jointe' : 'jointes');
   if (!people.value) {
     return (
       <section>
@@ -86,20 +87,31 @@ export function Lost({ data, open }: Props) {
         parts={[
           {
             key: 'same_day',
-            label: t('reached the same day', 'jointes le jour même'),
+            label: t('reached the same day', `${joined(sameDay)} le jour même`),
             value: sameDay,
             tone: 'soft',
           },
-          { key: 'later', label: t('reached later', 'jointes plus tard'), value: later, tone: 'soft' },
+          {
+            key: 'later',
+            label: t('reached later', `${joined(later)} plus tard`),
+            value: later,
+            tone: 'soft',
+          },
           {
             key: 'tried',
-            label: t('tried, without success', 'rappelées sans succès'),
+            label: t(
+              'tried, without success',
+              tried === 1 ? 'rappelée sans succès' : 'rappelées sans succès',
+            ),
             value: tried,
             tone: 'soft',
           },
           {
             key: 'untried',
-            label: t('nobody tried', 'que personne n’a rappelées'),
+            label: t(
+              'nobody tried',
+              untried === 1 ? 'que personne n’a rappelée' : 'que personne n’a rappelées',
+            ),
             value: untried,
             tone: 'miss',
           },
@@ -590,8 +602,8 @@ export function People({ data, open }: Props) {
               <Figure
                 value={p.conversations}
                 label={t(
-                  `${p.conversations} conversations of ${p.name}`,
-                  `${p.conversations} conversations de ${p.name}`,
+                  `Conversations, ${p.name}: ${p.conversations}`,
+                  `Conversations, ${p.name} : ${p.conversations}`,
                 )}
                 onOpen={p.conversations ? () => open({ set: 'conversations', memberId: p.id }) : undefined}
               />
@@ -611,10 +623,7 @@ export function People({ data, open }: Props) {
               p.owed ? (
                 <Link
                   href="/inbox"
-                  aria-label={t(
-                    `${p.owed} people for ${p.name} to call back`,
-                    `${p.owed} personnes à rappeler par ${p.name}`,
-                  )}
+                  aria-label={t(`To call back, ${p.name}: ${p.owed}`, `À rappeler, ${p.name} : ${p.owed}`)}
                   className="link"
                 >
                   {p.owed}

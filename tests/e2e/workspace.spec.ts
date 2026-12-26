@@ -44,8 +44,7 @@ test('from sign-up to the first call, using only the screens', async ({ page }) 
   await page.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByTestId('call-row')).toBeHidden();
   await page.getByRole('link', { name: 'Report' }).click();
-  await page.getByRole('link', { name: 'Analytics' }).click();
-  await expect(page.getByText('Calls received', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('answer')).toContainText('You have missed nobody since Monday.');
 });
 
 test('an agent joins by invitation and cannot change settings', async ({ world }) => {
