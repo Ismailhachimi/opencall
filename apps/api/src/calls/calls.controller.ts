@@ -37,12 +37,14 @@ import { DB } from '../common/infra.module.js';
 import { Storage } from '../common/storage.js';
 import { valid } from '../common/zod.pipe.js';
 import { AccessLog } from '../privacy/access-log.js';
+import { forReader, withoutWords } from '../conversation/insights/reader.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
+import { mayHear } from './access.js';
 import { CallEngine } from './engine.js';
 import { CallViews } from './views.js';
 
-const { calls, callEvents, callTags, callTransfers, notes, recordings, tags, contacts } = schema;
+const { calls, callEvents, callTags, notes, recordings, tags, contacts } = schema;
 
 /** Our choice: a contract can be disputed for five years in France. */
 const MAX_HOLD_YEARS = 5;
@@ -123,33 +125,18 @@ export class CallsController {
   async detail(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string): Promise<CallDetailView> {
     const call = await this.views.detail(ctx.workspaceId, id);
     if (!call) throw new NotFoundException();
-    if (await this.mayHearConversation(ctx, id)) return call;
-    return { ...call, recordings: call.recordings.filter((r) => r.kind === 'voicemail') };
-  }
-
-  /**
-   * Voicemails are for the whole team. A recorded conversation is for the people who had it, and supervisors.
-   * Being in charge of the call is not enough: anybody can put themselves in charge.
-   */
-  private async mayHearConversation(ctx: Context, callId: string): Promise<boolean> {
-    if (atLeast(ctx.role, 'supervisor')) return true;
-    const me = ctx.memberId;
-    const [mine] = await this.db
-      .select({ id: calls.id })
-      .from(calls)
-      .leftJoin(callTransfers, eq(callTransfers.callId, calls.id))
-      .where(
-        and(
-          eq(calls.id, callId),
-          or(
-            eq(calls.agentId, me),
-            eq(callTransfers.fromId, me),
-            and(eq(callTransfers.toId, me), inArray(callTransfers.status, ['accepted', 'completed'])),
-          ),
-        ),
-      )
-      .limit(1);
-    return !!mine;
+    const mine = {
+      ...call,
+      insight: forReader(call.insight, ctx),
+      // A review is between the person who wrote it, the one it is about, and supervisors.
+      reviews: call.reviews.filter((r) => atLeast(ctx.role, 'supervisor') || r.member?.id === ctx.memberId),
+    };
+    if (await mayHear(this.db, ctx, id)) return mine;
+    return {
+      ...mine,
+      insight: call.outcome === 'voicemail' ? mine.insight : withoutWords(mine.insight),
+      recordings: call.recordings.filter((r) => r.kind === 'voicemail'),
+    };
   }
 
   @Post()
@@ -333,7 +320,7 @@ export class CallsController {
       .from(recordings)
       .where(and(eq(recordings.id, recordingId), eq(recordings.callId, id), eq(recordings.status, 'ready')));
     if (!row || (row.kind === 'call' && capture === 'refused')) throw new NotFoundException();
-    if (row.kind === 'call' && !(await this.mayHearConversation(ctx, id))) {
+    if (row.kind === 'call' && !(await mayHear(this.db, ctx, id))) {
       throw new ForbiddenException('Only the people on this call and supervisors can listen to it');
     }
     await this.accessLog.record(ctx, 'download' in req.query ? 'download' : 'play', id);

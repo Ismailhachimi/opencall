@@ -26,6 +26,8 @@ export interface Context extends UserContext {
   memberId: string;
   workspaceId: string;
   role: Role;
+  /** Another program, holding a key created by this person. */
+  viaKey?: true;
 }
 
 /** Reachable without signing in. */
@@ -38,6 +40,9 @@ const Needs = (role: Role) => SetMetadata('role', role);
 export const OwnerOnly = () => Needs('owner');
 export const AdminOnly = () => Needs('admin');
 export const SupervisorOnly = () => Needs('supervisor');
+
+/** Only the person, in their browser: what is private to them never goes to another program. */
+export const SessionOnly = () => SetMetadata('session', true);
 
 /** Remembers the organization open in this browser. Only a preference: membership is checked at each request. */
 export const WORKSPACE_COOKIE = 'opencall_workspace';
@@ -89,7 +94,8 @@ export class Identity {
       .from(members)
       .where(and(eq(apiKeys.hash, sha256(key)), eq(members.id, apiKeys.memberId), isNull(members.removedAt)))
       .returning({ userId: members.userId, workspaceId: members.workspaceId });
-    return row ? this.forUser(row.userId, row.workspaceId) : null;
+    const ctx = row && (await this.forUser(row.userId, row.workspaceId));
+    return ctx ? { ...ctx, viaKey: true as const } : null;
   }
 }
 
@@ -110,6 +116,9 @@ export class AccessGuard implements CanActivate {
     request.ctx = ctx;
     if (access === 'signed-in') return true;
     if (!('memberId' in ctx)) throw new ForbiddenException('Join or create an organization first');
+    if (ctx.viaKey && this.reflector.getAllAndOverride<boolean>('session', targets)) {
+      throw new ForbiddenException('This is private: open it in your browser');
+    }
     const needed = this.reflector.getAllAndOverride<Role | undefined>('role', targets);
     if (needed && !atLeast(ctx.role, needed)) {
       throw new ForbiddenException(`Only ${needed}s can do this`);

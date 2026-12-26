@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CallDetailView, CallView, LiveState, PersonRef } from '@opencall/contracts';
+import type {
+  CallDetailView,
+  CallView,
+  InsightView,
+  LiveState,
+  PersonRef,
+  ReviewView,
+} from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { aliasedTable, and, asc, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
@@ -21,6 +28,10 @@ const {
   notes,
   recordings,
   callEvents,
+  callInsights,
+  callReviews,
+  topics,
+  workspaces,
 } = schema;
 const agent = aliasedTable(members, 'agent');
 const agentUser = aliasedTable(user, 'agent_user');
@@ -118,7 +129,7 @@ export class CallViews {
   async detail(workspaceId: string, id: string): Promise<CallDetailView | null> {
     const [call] = await this.find(and(eq(calls.id, id), eq(calls.workspaceId, workspaceId)), 1);
     if (!call) return null;
-    const [[kept], days, rule, recordingRows, noteRows, eventRows] = await Promise.all([
+    const [[kept], days, rule, recordingRows, noteRows, eventRows, insight, reviews] = await Promise.all([
       this.db
         .select({ startedAt: calls.startedAt, holdUntil: calls.holdUntil, holdReason: calls.holdReason })
         .from(calls)
@@ -140,6 +151,8 @@ export class CallViews {
         .leftJoin(user, eq(user.id, members.userId))
         .where(eq(callEvents.callId, id))
         .orderBy(asc(callEvents.id)),
+      this.insight(workspaceId, id),
+      this.reviews(and(eq(callReviews.callId, id), eq(callReviews.workspaceId, workspaceId))),
     ]);
     return {
       ...call,
@@ -169,8 +182,8 @@ export class CallViews {
         data: event.data,
         createdAt: event.createdAt.toISOString(),
       })),
-      insight: null,
-      reviews: [],
+      insight,
+      reviews,
       holdUntil: kept!.holdUntil?.toISOString() ?? null,
       holdReason: kept!.holdReason,
       doNotCall: rule.doNotCall,
@@ -187,6 +200,70 @@ export class CallViews {
       noticeGiven: call.capture !== 'eligible' || !!row?.noticeAt,
       guidePath: row?.guidePath ?? null,
     };
+  }
+
+  /** What the call was about. The private advice is never read here: see conversation/coaching. */
+  async insight(workspaceId: string, callId: string): Promise<InsightView | null> {
+    const [row] = await this.db
+      .select({
+        insight: callInsights,
+        topic: { id: topics.id, name: topics.name },
+        due: sql<
+          string | null
+        >`to_char(${callInsights.nextStepDue} at time zone ${workspaces.timezone}, 'YYYY-MM-DD')`,
+        correctedBy: user.name,
+      })
+      .from(callInsights)
+      .innerJoin(workspaces, eq(workspaces.id, callInsights.workspaceId))
+      .leftJoin(topics, eq(topics.id, callInsights.topicId))
+      .leftJoin(members, eq(members.id, callInsights.correctedBy))
+      .leftJoin(user, eq(user.id, members.userId))
+      .where(and(eq(callInsights.callId, callId), eq(callInsights.workspaceId, workspaceId)));
+    if (!row) return null;
+    const { status, reason, content, nextStep, nextStepDoneAt, model } = row.insight;
+    return {
+      status,
+      reason,
+      content,
+      topic: row.topic,
+      nextStep: nextStep
+        ? { text: nextStep, due: row.due, doneAt: nextStepDoneAt?.toISOString() ?? null }
+        : null,
+      correctedBy: row.correctedBy,
+      generatedBy: model,
+    };
+  }
+
+  /** Written by people about people, newest last. */
+  async reviews(where: SQL | undefined, limit = 50): Promise<ReviewView[]> {
+    const reviewer = aliasedTable(members, 'reviewer');
+    const reviewerUser = aliasedTable(user, 'reviewer_user');
+    const member = aliasedTable(members, 'reviewed');
+    const memberUser = aliasedTable(user, 'reviewed_user');
+    const rows = await this.db
+      .select({
+        review: callReviews,
+        reviewer: { id: reviewer.id, name: reviewerUser.name },
+        member: { id: member.id, name: memberUser.name },
+      })
+      .from(callReviews)
+      .leftJoin(reviewer, eq(reviewer.id, callReviews.reviewerId))
+      .leftJoin(reviewerUser, eq(reviewerUser.id, reviewer.userId))
+      .leftJoin(member, eq(member.id, callReviews.memberId))
+      .leftJoin(memberUser, eq(memberUser.id, member.userId))
+      .where(where)
+      .orderBy(desc(callReviews.id))
+      .limit(limit);
+    return rows.reverse().map(({ review, ...r }) => ({
+      id: review.id,
+      callId: review.callId,
+      reviewer: ref(r.reviewer),
+      member: ref(r.member),
+      good: review.good,
+      improve: review.improve,
+      readAt: review.readAt?.toISOString() ?? null,
+      createdAt: review.createdAt.toISOString(),
+    }));
   }
 
   /** The whole softphone state of one member. */
