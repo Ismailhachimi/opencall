@@ -140,7 +140,7 @@ export class Weekly {
     week: Week,
     before: Week,
   ): Promise<Omit<WeeklyReport['lost'], 'toCallBack' | 'unowned'>> {
-    const [[now], [previous], [hidden], oldest] = await Promise.all([
+    const [[now], [previous], [calls], oldest] = await Promise.all([
       this.rows<{ sameDay: number; later: number; tried: number; untried: number }>(sql`
         select ${size('missed.same_day', scope)} as "sameDay", ${size('missed.later', scope)} as later,
           ${size('missed.tried', scope)} as tried, ${size('missed.untried', scope)} as untried
@@ -148,8 +148,9 @@ export class Weekly {
       this.rows<{ people: number }>(
         sql`select count(*)::int as people from ${source('missed', scope, before)}`,
       ),
-      this.rows<{ calls: number }>(sql`
-        select ${size('missed.hidden', scope)} as calls from ${source('calls', scope, week)}`),
+      this.rows<{ hidden: number; requests: number }>(sql`
+        select ${size('missed.hidden', scope)} as hidden, ${size('missed.requests', scope)} as requests
+        from ${source('calls', scope, week)}`),
       this.rows<{ remote: string; since: string }>(sql`
         select x.remote, x.started_at as since from ${source('missed', scope, week)}
         where ${SETS['missed.untried'].where(scope, {})} order by x.started_at limit 10`),
@@ -161,7 +162,7 @@ export class Weekly {
       later,
       tried,
       untried,
-      hidden: hidden!.calls,
+      ...calls!,
       oldest: await this.callbacks.describe(
         scope,
         viewer,

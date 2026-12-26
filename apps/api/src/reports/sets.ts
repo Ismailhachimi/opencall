@@ -210,6 +210,12 @@ export const SETS: Record<CallSet, Definition> = {
   'missed.later': { from: 'missed', where: () => sql`x.state = 'later'`, byHour: true },
   'missed.tried': { from: 'missed', where: () => sql`x.state = 'tried'`, byHour: true },
   'missed.untried': { from: 'missed', where: () => sql`x.state = 'untried'`, byHour: true },
+  'missed.requests': {
+    from: 'calls',
+    where: () =>
+      sql`x.missed and exists (select 1 from call_requests q where q.call_id = x.id and q.note is not null)`,
+    byHour: true,
+  },
   'missed.hidden': { from: 'calls', where: () => sql`x.missed and not x.callable`, byHour: true },
   'open.answered': {
     from: 'calls',

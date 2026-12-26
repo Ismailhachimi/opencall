@@ -6,13 +6,13 @@ Code: `apps/api/src/reports`. Types: `packages/contracts/src/reports.ts`.
 
 Every group of calls has a name (`CallSet`) and **one SQL definition**, in `sets.ts`. The weekly report counts it, `GET /api/reports/calls?set=...` reads it, `GET /api/reports/calls/count` says how many there are in all, the file export writes it. To change what "missed" means, change it there, once.
 
-| Source, one row per...                  | Sets                                                                                               |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| call                                    | `calls.received`, `calls.placed`, `open.answered`, `open.missed`, `missed.hidden`, `conversations` |
-| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                                |
-| person we dialled                       | `reach.dialled`, `reach.reached`, `reach.never`                                                    |
-| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date)                 |
-| promise not kept yet, whatever the week | `promises.late`                                                                                    |
+| Source, one row per...                  | Sets                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| call                                    | `calls.received`, `calls.placed`, `open.answered`, `open.missed`, `missed.hidden`, `missed.requests`, `conversations` |
+| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                                                   |
+| person we dialled                       | `reach.dialled`, `reach.reached`, `reach.never`                                                                       |
+| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date)                                    |
+| promise not kept yet, whatever the week | `promises.late`                                                                                                       |
 
 When a row is a person, the call in the list is the one to open: the first unanswered call, or the last conversation.
 
@@ -22,7 +22,7 @@ When a row is a person, the call in the list is the one to open: the first unans
 
 - **Week**: ISO week, Monday to Sunday, in the time zone of the organization. A running week is compared with the week before **up to the same moment**.
 - **Conversation**: an answered call of `workspaces.conversation_sec` or more, 60 seconds by default. Many shorter outgoing ones are voicemail boxes.
-- **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted.
+- **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted. A caller who talked with the [assistant](assistant.md) is missed too: nobody spoke with them yet. `missed.requests` counts those whose request it wrote down.
 - **Received**: answered or missed, open or closed. So a wrong number is not in it either.
 - **Average wait, average conversation**: over the calls answered, and over the conversations. An average opens no list.
 - **Never reached**: called that week, without a conversation. The page gives the minimum length, because it is a setting.

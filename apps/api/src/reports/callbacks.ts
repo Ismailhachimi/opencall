@@ -50,7 +50,7 @@ export class Callbacks {
     return { people, promises };
   }
 
-  /** One line per person, longest wait first. Marking their calls done takes them off the list. */
+  /** One line per person, longest wait first, after those who said that somebody may be hurt. Marking their calls done takes them off the list. */
   async people(scope: Scope, viewer: Viewer): Promise<MissedPerson[]> {
     const { rows } = await this.db.execute<{ remote: string; since: string }>(sql`
       select remote, min(started_at) as since
@@ -68,7 +68,10 @@ export class Callbacks {
       viewer,
       rows.map((r) => ({ remote: r.remote, since: new Date(r.since) })),
     );
-    return people.sort((a, b) => b.waitingSec - a.waitingSec || a.since.localeCompare(b.since));
+    const danger = (p: MissedPerson) => Number(!!p.request?.danger);
+    return people.sort(
+      (a, b) => danger(b) - danger(a) || b.waitingSec - a.waitingSec || a.since.localeCompare(b.since),
+    );
   }
 
   /** Everything the person who calls back needs to know, in the order given. */
@@ -95,7 +98,7 @@ export class Callbacks {
         as p(remote, since)
       join calls c on c.remote = p.remote and c.started_at >= p.since
       where ${ended(scope)} and c.started_at < ${now} order by c.started_at desc, c.id desc`);
-    const [numberRows, contactRows, memberRows, blocked, reasons] = await Promise.all([
+    const [numberRows, contactRows, memberRows, blocked, reasons, requests] = await Promise.all([
       this.db.select().from(numbers).where(eq(numbers.workspaceId, workspaceId)),
       this.db
         .select()
@@ -113,6 +116,7 @@ export class Callbacks {
         rows.map((r) => r.id),
         viewer,
       ),
+      this.views.requests(rows.map((r) => r.id)),
     ]);
     const person = (id: string | null): PersonRef | null => {
       const m = memberRows.find((m) => m.id === id);
@@ -164,6 +168,7 @@ export class Callbacks {
         assignee: memberRows.some((m) => m.id === taker && !m.removedAt) ? person(taker!) : null,
         why: why?.text ?? null,
         whyKind: why?.kind ?? null,
+        request: theirs.map((c) => requests.get(c.id)).find((r) => r?.note || r?.danger) ?? null,
         doNotCall: blocked.has(remote),
       };
     });

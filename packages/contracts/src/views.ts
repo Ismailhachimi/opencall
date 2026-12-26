@@ -1,3 +1,4 @@
+import type { AssistantMode, RequestView, TalkLine } from './assistant.js';
 import type { InsightView, ReviewView } from './conversation.js';
 import type {
   Availability,
@@ -129,6 +130,7 @@ export interface NumberView {
   timezone: string;
   businessHours: BusinessHours | null;
   voicemailEnabled: boolean;
+  assistant: AssistantMode;
   recordMode: RecordMode;
   recordPercent: number;
   recordReason: string | null;
@@ -167,7 +169,7 @@ export interface PersonRef {
   id: string;
   name: string;
 }
-export type ReasonKind = 'note' | 'voicemail' | 'summary';
+export type ReasonKind = 'note' | 'voicemail' | 'summary' | 'request';
 export interface CallView {
   id: string;
   direction: Direction;
@@ -189,6 +191,8 @@ export interface CallView {
   waitSec: number;
   /** Length of the message that the caller left, if any. */
   voicemailSec: number;
+  /** What they asked the assistant, if they talked with it. */
+  request: RequestView | null;
   hasRecording: boolean;
   capture: CallCapture;
   /** Why this person called, in one line: the most recent of a note, the words of a voicemail and the summary. */
@@ -236,6 +240,8 @@ export interface CallDetailView extends CallView {
   events: CallEventView[];
   insight: InsightView | null;
   reviews: ReviewView[];
+  /** What the assistant and the caller said. */
+  talk: TalkLine[];
   holdUntil: string | null;
   holdReason: string | null;
   doNotCall: boolean;

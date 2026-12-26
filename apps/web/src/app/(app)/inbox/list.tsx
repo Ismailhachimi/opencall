@@ -1,5 +1,5 @@
 'use client';
-import { formatPhone } from '@opencall/contracts';
+import { formatPhone, type MissedPerson } from '@opencall/contracts';
 import { Search, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
@@ -138,6 +138,7 @@ export function CallList({
         {people.length > 0 && (
           <Group
             title={t('To call back', 'À rappeler')}
+            above={<Requests people={people} />}
             note={
               people.length === 1
                 ? t('1 person', '1 personne')
@@ -328,9 +329,43 @@ function useSettled(text: string) {
   return settled;
 }
 
-function Group({ title, note, children }: { title: ReactNode; note: ReactNode; children: ReactNode }) {
+/** Taken since the evening before: the first thing to look at in the morning. */
+function Requests({ people }: { people: MissedPerson[] }) {
+  const t = useT();
+  const evening = new Date();
+  const tonight = evening.getHours() >= EVENING;
+  if (!tonight) evening.setDate(evening.getDate() - 1);
+  evening.setHours(EVENING, 0, 0, 0);
+  const count = people.filter((p) => p.request?.note && new Date(p.since) >= evening).length;
+  if (!count) return null;
+  return (
+    <p className="px-4 pt-4 font-semibold">
+      {count === 1
+        ? tonight
+          ? t('1 request tonight', '1 demande ce soir')
+          : t('1 request last night', '1 demande cette nuit')
+        : tonight
+          ? t(`${count} requests tonight`, `${count} demandes ce soir`)
+          : t(`${count} requests last night`, `${count} demandes cette nuit`)}
+    </p>
+  );
+}
+const EVENING = 18;
+
+function Group({
+  title,
+  note,
+  above,
+  children,
+}: {
+  title: ReactNode;
+  note: ReactNode;
+  above?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section>
+      {above}
       {title && (
         <SectionTitle under note={note} className="px-4 pt-4">
           {title}

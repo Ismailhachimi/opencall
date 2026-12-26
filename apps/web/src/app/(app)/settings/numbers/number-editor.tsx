@@ -17,6 +17,7 @@ import { Button, Dialog, Field, Input, Select, Switch } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { Notice, Picker, Refusal, Section } from '../parts';
 import { useUnsaved } from '../unsaved';
+import { WhenNobodyAnswers } from './assistant';
 import { inTeams } from './callers';
 import { MenuEditor, withKey } from './menu-editor';
 import { NewTeam } from './new-team';
@@ -34,6 +35,7 @@ const settingsOf = (n: NumberView) => ({
   timezone: n.timezone,
   businessHours: n.businessHours,
   voicemailEnabled: n.voicemailEnabled,
+  assistant: n.assistant,
   recordMode: n.recordMode,
   recordPercent: n.recordPercent,
   recordReason: n.recordReason,
@@ -292,6 +294,14 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
               }}
             />
           </Section>
+
+          <WhenNobodyAnswers
+            number={number}
+            value={form.assistant}
+            alwaysOpen={!form.businessHours}
+            voicemail={form.voicemailEnabled}
+            onChange={(assistant) => set({ assistant })}
+          />
 
           <Section title={t('Voicemail', 'Messagerie')}>
             <Switch

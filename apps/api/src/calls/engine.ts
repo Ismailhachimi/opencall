@@ -11,6 +11,8 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  ASSISTANT_LIMITS,
+  type AssistantReport,
   atLeast,
   type CallCapture,
   type CallOutcome,
@@ -26,6 +28,7 @@ import {
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
+import { Assistant } from '../assistant/assistant.js';
 import type { Context } from '../auth/context.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { DB } from '../common/infra.module.js';
@@ -53,6 +56,7 @@ const {
   callRings,
   callTransfers,
   callEvents,
+  callRequests,
   numbers,
   numberAssignees,
   teamMembers,
@@ -67,6 +71,7 @@ const {
 type Call = typeof calls.$inferSelect;
 type Number_ = typeof numbers.$inferSelect;
 type Transfer = typeof callTransfers.$inferSelect;
+type Request = typeof callRequests.$inferSelect;
 
 const TRANSFER_RING_SEC = 25;
 /** Time to come back after a page reload, or to enter the room after answering. */
@@ -77,6 +82,9 @@ const VOICEMAIL_LIMIT_MS = 180_000;
 /** After the notice, time left to press the star key. */
 const REFUSAL_MS = 1_500;
 const OUTBOUND_RING_SEC = 45;
+const ASSISTANT_CHECK_MS = 2_000;
+/** The greeting lasts about 25 seconds. Longer, and whoever plays it is down. */
+const GREETING_LIMIT_MS = 60_000;
 
 /** What to do once the transaction is committed, and who must see the result. */
 class Effects {
@@ -123,6 +131,7 @@ export class CallEngine implements OnApplicationBootstrap {
     private readonly eraser: Eraser,
     private readonly telephony: Telephony,
     private readonly testCalls: TestCalls,
+    private readonly assistant: Assistant,
   ) {}
 
   onApplicationBootstrap() {
@@ -184,7 +193,7 @@ export class CallEngine implements OnApplicationBootstrap {
       const tester = await this.testCalls.tester(number.id, call.remote);
       if (tester) return this.ringTester(tx, call, number, tester, fx);
       if (!isOpen(number.businessHours, number.timezone)) {
-        return this.leaveToVoicemail(tx, call, number, fx, 'out_of_hours');
+        return this.nobodyAnswers(tx, call, number, fx, 'out_of_hours');
       }
       const files = await this.promptFiles(tx, number.id);
       const plan = await this.plan(tx, call, number, !!files.notice);
@@ -232,7 +241,7 @@ export class CallEngine implements OnApplicationBootstrap {
     Object.assign(call, next);
 
     const outcome = await this.ringNext(tx, call, number, fx);
-    if (outcome === 'nobody') return this.leaveToVoicemail(tx, call, number, fx, 'no_agent');
+    if (outcome === 'nobody') return this.nobodyAnswers(tx, call, number, fx, 'no_agent');
     // Without a welcome message we stay silent: the caller hears the carrier's ringback and pays nothing.
     if (files.welcome || wasAnswered || outcome === 'waiting') {
       const steps: MediaStep[] = files.welcome && !wasAnswered ? [{ type: 'play', file: files.welcome }] : [];
@@ -341,6 +350,154 @@ export class CallEngine implements OnApplicationBootstrap {
     }
   }
 
+  // ================================================================ The assistant
+
+  /** Nobody took this call. The assistant talks with the caller where it is switched on, else the voicemail. */
+  private async nobodyAnswers(
+    tx: Tx,
+    call: Call,
+    number: Number_,
+    fx: Effects,
+    reason: NonNullable<Call['missedReason']>,
+  ) {
+    const wanted =
+      number.assistant === 'always' || (number.assistant === 'closed' && reason === 'out_of_hours');
+    // It offers the voicemail to those who do not want to talk with it.
+    if (!wanted || !number.voicemailEnabled) return this.leaveToVoicemail(tx, call, number, fx, reason);
+    await this.stopRings(tx, call, fx);
+    const next = { missedReason: reason, mediaPhase: 'assistant' as const, mediaVersion: newVersion() };
+    await tx.update(calls).set(next).where(eq(calls.id, call.id));
+    Object.assign(call, next);
+    fx.run(() => this.startAssistant(call));
+  }
+
+  /** Looks at everything it needs, away from the lock of the call. Whatever is missing leads to the voicemail. */
+  private async startAssistant(asked: Call) {
+    const ready = await this.assistant.prepare(asked).catch((error) => {
+      this.log.error(`Assistant of call ${asked.id}: ${error?.stack ?? error}`);
+      return null;
+    });
+    const used = await this.change(asked.id, async (tx, call, fx) => {
+      if (call.status === 'ended' || call.mediaVersion !== asked.mediaVersion) return false;
+      if (await this.requestOf(tx, call.id)) return false;
+      const version = newVersion();
+      if (!ready || !(await this.assistant.claim(tx, call, version, ready.kept))) {
+        await this.leaveToVoicemail(tx, call, await this.numberOf(tx, call), fx, call.missedReason);
+        return false;
+      }
+      await this.event(tx, call, 'assistant');
+      // The star key is listened to by the media worker now, and by the voice worker later.
+      await this.playPhase(tx, call, fx, 'assistant', [
+        { type: 'gather', file: ready.greeting, digits: ['*'], timeoutMs: 0, repeat: 1 },
+      ]);
+      fx.run(() => this.assistant.order(this.voiceOrder(call, version, false)));
+      fx.run(() => this.timers.schedule({ type: 'assistant-check', callId: call.id }, ASSISTANT_CHECK_MS));
+      return true;
+    });
+    if (!used && ready) await this.assistant.release(ready.kept);
+  }
+
+  private voiceOrder({ id: callId, room, remoteIdentity }: Call, version: string, talk: boolean) {
+    return { callId, room, version, caller: remoteIdentity!, talk };
+  }
+
+  private async requestOf(tx: Tx | Db, callId: string): Promise<Request | undefined> {
+    const [row] = await tx.select().from(callRequests).where(eq(callRequests.callId, callId));
+    return row;
+  }
+
+  /** Both must be true: the caller heard the whole greeting, and the assistant is in the room. */
+  private async letTalk(tx: Tx, call: Call, request: Request, fx: Effects) {
+    if (call.mediaVersion || !request.readyAt || request.talkingAt) return;
+    await tx.update(callRequests).set({ talkingAt: new Date() }).where(eq(callRequests.callId, call.id));
+    await tx.update(calls).set({ status: 'voicemail' }).where(eq(calls.id, call.id));
+    call.status = 'voicemail';
+    fx.run(() => this.media.stop(call.room));
+    fx.run(() => this.assistant.order(this.voiceOrder(call, request.version, true)));
+  }
+
+  /** The greeting is over, or was cut by the star key, or could not be played: then it must not listen. */
+  private async greetingOver(tx: Tx, call: Call, event: MediaEvent, fx: Effects) {
+    const request = await this.requestOf(tx, call.id);
+    if (!request || event.type !== 'no_input' || !event.heard) return this.stopAssistant(tx, call, fx);
+    await tx.update(calls).set({ mediaVersion: null }).where(eq(calls.id, call.id));
+    call.mediaVersion = null;
+    await this.letTalk(tx, call, request, fx);
+    const late = { type: 'assistant-late' as const, callId: call.id };
+    fx.run(() => this.timers.schedule(late, ASSISTANT_LIMITS.replyMs));
+  }
+
+  /** What the voice worker heard and said so far. A late report still counts. */
+  async assistantReported(callId: string, report: AssistantReport) {
+    const over = report.state === 'done' || report.state === 'voicemail';
+    await this.change(callId, async (tx, call, fx) => {
+      const before = await this.requestOf(tx, callId);
+      if (before?.version !== report.version || report.seq <= before.seq) return;
+      const { seq, note, danger, confirmed, unanswered, lines, used, refused } = report;
+      const readyAt = before.readyAt ?? new Date();
+      const [request] = await tx
+        .update(callRequests)
+        .set({ seq, readyAt, note, danger, confirmed, unanswered, lines })
+        .where(eq(callRequests.callId, callId))
+        .returning();
+      if (over) {
+        fx.run(() => this.assistant.settle(request!.kept, used));
+        if (refused) fx.run(() => this.assistant.refused(call.workspaceId, refused));
+        fx.run(() => this.assistant.askTeam(request!));
+      }
+      if (call.status === 'ended') {
+        // They hung up while this was on its way.
+        if (call.outcome !== 'missed' || !asked(request)) return;
+        await tx.update(calls).set({ outcome: 'voicemail' }).where(eq(calls.id, callId));
+        return;
+      }
+      if (call.mediaPhase !== 'assistant') return;
+      if (report.state === 'done') return this.end(tx, call, fx);
+      if (report.state === 'voicemail') return this.stopAssistant(tx, call, fx);
+      await this.letTalk(tx, call, request!, fx);
+    });
+  }
+
+  /** The caller must never wait for somebody who is gone. */
+  private async checkAssistant(callId: string, timer?: 'check' | 'late') {
+    const [seen] = await this.db.select().from(calls).where(eq(calls.id, callId));
+    if (seen?.mediaPhase !== 'assistant' || seen.status === 'ended') return;
+    const [request, held] = await Promise.all([
+      this.requestOf(this.db, callId),
+      this.assistant.held(seen.room),
+    ]);
+    // The API stopped before the beginning.
+    if (!request) return this.startAssistant(seen);
+    const now = Date.now();
+    const lost = !held && now - request.createdAt.getTime() > ASSISTANT_LIMITS.replyMs;
+    const long = request.talkingAt
+      ? now - request.talkingAt.getTime() > ASSISTANT_LIMITS.stopMs + 5_000
+      : timer === 'late' || now - request.createdAt.getTime() > GREETING_LIMIT_MS;
+    await this.change(callId, async (tx, call, fx) => {
+      if (call.mediaPhase !== 'assistant' || call.status === 'ended') return;
+      if (lost || long) {
+        // Somebody else may have settled it meanwhile.
+        const current = await this.requestOf(tx, callId);
+        if (long && current?.talkingAt && !request.talkingAt) return;
+        this.log.warn(`Call ${callId}: the assistant ${lost ? 'is gone' : 'takes too long'}`);
+        return this.stopAssistant(tx, call, fx);
+      }
+      if (timer !== 'check') return;
+      fx.run(() => this.timers.schedule({ type: 'assistant-check', callId }, ASSISTANT_CHECK_MS));
+    });
+  }
+
+  private async stopAssistant(tx: Tx, call: Call, fx: Effects) {
+    await this.leaveToVoicemail(tx, call, await this.numberOf(tx, call), fx, call.missedReason);
+  }
+
+  /** Whatever comes next, the assistant leaves the room and its place. */
+  private async dismissAssistant(tx: Tx, call: Call, fx: Effects) {
+    if (call.mediaPhase !== 'assistant') return;
+    await tx.update(callRequests).set({ overAt: new Date() }).where(eq(callRequests.callId, call.id));
+    fx.run(() => this.assistant.dismiss(call.room));
+  }
+
   // ================================================================ Voicemail and prompts
 
   private async leaveToVoicemail(
@@ -351,6 +508,7 @@ export class CallEngine implements OnApplicationBootstrap {
     reason: Call['missedReason'],
   ) {
     await this.stopRings(tx, call, fx);
+    await this.dismissAssistant(tx, call, fx);
     fx.run(() => this.syncRecorder(call.id));
     const missedReason = call.missedReason ?? reason;
     await tx.update(calls).set({ missedReason, agentId: null, onHold: false }).where(eq(calls.id, call.id));
@@ -399,6 +557,7 @@ export class CallEngine implements OnApplicationBootstrap {
         });
         return this.enterQueue(tx, call, number, option?.teamId ?? null, fx);
       }
+      if (call.mediaPhase === 'assistant') return this.greetingOver(tx, call, event, fx);
       if (event.type !== 'done') return;
       if (call.mediaPhase === 'closed') return this.end(tx, call, fx);
       if (call.mediaPhase === 'voicemail') {
@@ -956,6 +1115,8 @@ export class CallEngine implements OnApplicationBootstrap {
   private async onTimer(timer: Timer) {
     if (timer.type === 'pause') return this.pauseOver(timer.workspaceId, timer.memberId);
     if (timer.type === 'agent-check') return this.checkAgent(timer.callId, timer.memberId);
+    if (timer.type === 'assistant-check') return this.checkAssistant(timer.callId, 'check');
+    if (timer.type === 'assistant-late') return this.checkAssistant(timer.callId, 'late');
     await this.change(timer.callId, async (tx, call, fx) => {
       if (call.status === 'ended') return;
       if (timer.type === 'voicemail-limit') return this.end(tx, call, fx);
@@ -991,7 +1152,7 @@ export class CallEngine implements OnApplicationBootstrap {
     if (call.status === 'ringing' && call.direction === 'inbound') {
       if (call.mediaPhase || !call.queueDeadline || !number) return;
       const outcome = await this.ringNext(tx, call, number, fx);
-      if (outcome === 'nobody') await this.leaveToVoicemail(tx, call, number, fx, 'timeout');
+      if (outcome === 'nobody') await this.nobodyAnswers(tx, call, number, fx, 'timeout');
       return;
     }
     // The greeting may already be playing: the state changes only at its end.
@@ -1078,6 +1239,7 @@ export class CallEngine implements OnApplicationBootstrap {
       if (!call.queueDeadline) return this.receive(call.id);
       if (call.queueDeadline < now) return this.onTimer({ type: 'ring', callId: call.id });
     }
+    if (call.mediaPhase === 'assistant') return this.checkAssistant(call.id);
     if (call.mediaPhase === 'notice' && call.numberId) {
       const [began] = await this.db
         .select({ at: callEvents.createdAt })
@@ -1132,11 +1294,12 @@ export class CallEngine implements OnApplicationBootstrap {
     else if (call.answeredAt && call.status !== 'voicemail') outcome = 'answered';
     else if (call.direction === 'outbound') outcome = call.answeredAt ? 'answered' : 'cancelled';
     else
-      outcome = (await this.leftMessage(tx, call, now))
-        ? 'voicemail'
-        : call.answeredAt
-          ? 'answered'
-          : 'missed';
+      outcome =
+        (await this.leftMessage(tx, call, now)) || asked(await this.requestOf(tx, call.id))
+          ? 'voicemail'
+          : call.answeredAt
+            ? 'answered'
+            : 'missed';
 
     // Whether something was recorded, once and for all.
     const [recorded] = await tx
@@ -1155,6 +1318,7 @@ export class CallEngine implements OnApplicationBootstrap {
       missedReason: outcome === 'missed' ? (call.missedReason ?? 'abandoned') : call.missedReason,
     };
     await this.stopRings(tx, call, fx);
+    await this.dismissAssistant(tx, call, fx);
     const transfer = await this.openTransfer(tx, call.id);
     if (transfer) {
       await this.setTransfer(tx, transfer, 'cancelled');
@@ -1199,7 +1363,7 @@ export class CallEngine implements OnApplicationBootstrap {
     if (kind === 'call' && ready) await this.syncRecorder(callId).catch((e) => this.log.error(e));
     if (kind === 'voicemail') {
       if (ready) this.webhooks.emit('voicemail.received', callId);
-      else if (call.outcome === 'voicemail') {
+      else if (call.outcome === 'voicemail' && !asked(await this.requestOf(this.db, callId))) {
         await this.db.update(calls).set({ outcome: 'missed' }).where(eq(calls.id, callId));
       }
     }
@@ -1267,6 +1431,10 @@ export class CallEngine implements OnApplicationBootstrap {
     if (call.agentId !== ctx.memberId) throw new ForbiddenException('This is not your call');
   }
 }
+
+/** The caller said something: the conversation is worth a voicemail. */
+const asked = (request?: Request) =>
+  !!request && (!!request.note || request.lines.some((l) => l.who === 'caller'));
 
 /** Turns LiveKit's SIP errors into something a person understands. */
 export function explainSipFailure(error: unknown): { outcome: CallOutcome; detail: string } {

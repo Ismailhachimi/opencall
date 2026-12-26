@@ -67,6 +67,7 @@ export class Session {
   private async follow() {
     let version = '';
     let playing = new AbortController();
+    let previous = Promise.resolve();
     while (!this.over) {
       const changed = new Promise<void>((resolve) => {
         this.wake = resolve;
@@ -78,7 +79,11 @@ export class Session {
         playing.abort();
         this.source.clearQueue();
         playing = new AbortController();
-        void this.play(script, playing.signal).catch((error) => console.error(`[${script.room}]`, error));
+        const { signal } = playing;
+        // The source refuses a sound while it still holds the last piece of the one that was stopped.
+        previous = previous
+          .then(() => this.play(script, signal))
+          .catch((error) => console.error(`[${script.room}]`, error));
       }
       await changed;
     }

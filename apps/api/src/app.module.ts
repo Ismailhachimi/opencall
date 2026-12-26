@@ -19,6 +19,11 @@ import { ModelRouter } from './ai/router.js';
 import { AiSettings } from './ai/settings.js';
 import { Speech } from './ai/speech.js';
 import { Voices } from './ai/voices.js';
+import { AssistantController, AssistantWorkerController } from './assistant/assistant.controller.js';
+import { Assistant } from './assistant/assistant.js';
+import { Greeting } from './assistant/greeting.js';
+import { AssistantStages } from './assistant/stages.js';
+import { AssistantTries } from './assistant/tries.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
 import { CallsController } from './calls/calls.controller.js';
@@ -162,6 +167,8 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     ReviewsController,
     PrivacyController,
     KnowledgeController,
+    AssistantController,
+    AssistantWorkerController,
     DevicesController,
   ],
   providers: [
@@ -207,6 +214,10 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Pages,
     Gaps,
     Imports,
+    AssistantStages,
+    Greeting,
+    Assistant,
+    AssistantTries,
     CallEngine,
     PrivacySettings,
     PhoneRules,

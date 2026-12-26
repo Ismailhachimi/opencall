@@ -76,6 +76,30 @@ export default function PublicNotice() {
       ],
     ],
     [
+      t('When nobody can answer', 'Quand personne ne peut répondre'),
+      n.assistant
+        ? [
+            t(
+              'An automatic assistant may talk with you. It says so first. What you say is written down, the sound is not kept.',
+              'Un assistant automatique peut vous parler. Il le dit d’abord. Vos paroles sont écrites, le son n’est pas gardé.',
+            ),
+            t(
+              'Press the star key to leave an ordinary voicemail instead.',
+              'Tapez étoile pour laisser plutôt un message vocal ordinaire.',
+            ),
+            n.assistant.helpers.length > 0 &&
+              t(
+                `It uses the services of: ${n.assistant.helpers.join(', ')}.`,
+                `Il utilise les services de : ${n.assistant.helpers.join(', ')}.`,
+              ),
+            t(
+              `The text of the conversation: ${n.voicemailDays} days.`,
+              `Le texte de la conversation : ${n.voicemailDays} jours.`,
+            ),
+          ]
+        : [],
+    ],
+    [
       t('How long it is kept', 'Combien de temps on garde'),
       [
         n.recording &&
@@ -112,7 +136,12 @@ export default function PublicNotice() {
         ),
       ],
     ],
-  ].map(([title, lines]) => [title as string, (lines as (string | false)[]).filter((l) => l !== false)]);
+  ]
+    .map(([title, lines]): [string, string[]] => [
+      title as string,
+      (lines as (string | false)[]).filter((l) => l !== false),
+    ])
+    .filter(([, lines]) => lines.length > 0);
   return (
     <AuthPage
       title={t(`Your calls with ${n.company}`, `Vos appels avec ${n.company}`)}

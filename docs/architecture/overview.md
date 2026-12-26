@@ -12,6 +12,8 @@ flowchart LR
   phone <-->|registration| sipgw[sipgw, optional] <--> sip
   egress[LiveKit Egress] --> livekit
   media[media worker] --> livekit
+  voice[voice worker, optional] --> livekit
+  voice <-->|"pages, requests"| api
   livekit -->|webhooks| api
   api -->|scripts| redis[(Redis)]
   redis --> media
@@ -21,21 +23,22 @@ flowchart LR
   disk -->|"api, if configured"| s3[(S3 or Garage)]
 ```
 
-| Part                 | Job                                                                 | If it stops                                            |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------ |
-| `apps/api`           | The brain: accounts, routing, call state, webhooks                  | Conversations go on, nothing new starts. It catches up |
-| `apps/web`           | The screens                                                         | Open pages keep working                                |
-| `apps/media`         | Hold music, greetings, menus, beep                                  | Callers hear silence until another worker takes over   |
-| `packages/contracts` | Types and validation shared by the apps                             |                                                        |
-| `packages/db`        | Database schema and migrations                                      |                                                        |
-| LiveKit              | Carries the audio                                                   | Calls drop                                             |
-| LiveKit SIP          | Phone network on one side, LiveKit on the other                     | Calls drop                                             |
-| sipgw (Asterisk)     | Registers with the carriers that want it, passes their calls        | Those calls drop. It gets its accounts back            |
-| LiveKit Egress       | Records to MP3                                                      | Calls go on without recording                          |
-| Postgres             | The truth                                                           | Nothing works                                          |
-| Redis                | Timers, queues, presence, LiveKit's own state                       | Same                                                   |
-| S3 or Garage         | Keeps recordings, if you choose it. Otherwise the disk does         | New ones wait on the disk, older ones do not play      |
-| Piper                | Reads greetings aloud when an admin types them. Never during a call | Typed greetings cannot be changed                      |
+| Part                 | Job                                                                                   | If it stops                                            |
+| -------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/api`           | The brain: accounts, routing, call state, webhooks                                    | Conversations go on, nothing new starts. It catches up |
+| `apps/web`           | The screens                                                                           | Open pages keep working                                |
+| `apps/media`         | Hold music, greetings, menus, beep                                                    | Callers hear silence until another worker takes over   |
+| `apps/voice`         | Talks with callers when nobody can, [if switched on](assistant.md)                    | Callers get the voicemail                              |
+| `packages/contracts` | Types and validation shared by the apps                                               |                                                        |
+| `packages/db`        | Database schema and migrations                                                        |                                                        |
+| LiveKit              | Carries the audio                                                                     | Calls drop                                             |
+| LiveKit SIP          | Phone network on one side, LiveKit on the other                                       | Calls drop                                             |
+| sipgw (Asterisk)     | Registers with the carriers that want it, passes their calls                          | Those calls drop. It gets its accounts back            |
+| LiveKit Egress       | Records to MP3                                                                        | Calls go on without recording                          |
+| Postgres             | The truth                                                                             | Nothing works                                          |
+| Redis                | Timers, queues, presence, LiveKit's own state                                         | Same                                                   |
+| S3 or Garage         | Keeps recordings, if you choose it. Otherwise the disk does                           | New ones wait on the disk, older ones do not play      |
+| Piper                | Reads greetings aloud when an admin types them. During a call, only for the assistant | Typed greetings cannot be changed                      |
 
 ## Three ideas that explain the rest
 

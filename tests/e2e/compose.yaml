@@ -2,6 +2,9 @@
 services:
   api:
     extra_hosts: ["host.docker.internal:host-gateway"]
+  # The imitation of the language model is there too.
+  voice:
+    extra_hosts: ["host.docker.internal:host-gateway"]
 
   # Stands for a speech service. The real one has its own tests: speech.spec.ts
   speech:

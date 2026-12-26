@@ -45,4 +45,5 @@ export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
 /** `notice`: tells that the call may be recorded. Played whole, before anybody rings. */
 export const PROMPT_KINDS = ['welcome', 'notice', 'hold', 'voicemail', 'closed', 'menu'] as const;
-export type PromptKind = (typeof PROMPT_KINDS)[number];
+/** `assistant`: what it says of itself before it listens. We write it, nobody edits it. */
+export type PromptKind = (typeof PROMPT_KINDS)[number] | 'assistant';

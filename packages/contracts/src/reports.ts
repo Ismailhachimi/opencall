@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { RequestView } from './assistant.js';
 import type { PersonRef, ReasonKind } from './views.js';
 
 /**
@@ -11,6 +12,7 @@ export const CALL_SETS = [
   'missed.tried',
   'missed.untried',
   'missed.hidden',
+  'missed.requests',
   'open.answered',
   'open.missed',
   'conversations',
@@ -84,6 +86,8 @@ export interface MissedPerson {
   /** Why this person called: the most recent of a note, the words of a voicemail and the summary. */
   why: string | null;
   whyKind: ReasonKind | null;
+  /** The last thing they asked the assistant. */
+  request: RequestView | null;
   doNotCall: boolean;
 }
 /** How many calls a list holds, whatever its page. */
@@ -115,6 +119,8 @@ export interface WeeklyReport {
     untried: number;
     /** Calls, not people: withheld numbers cannot be told apart, nor called back. */
     hidden: number;
+    /** Calls, not people: the assistant wrote down what they want. They are missed too, and wait to be called back. */
+    requests: number;
     /** People on the list "To call back" at this moment: the whole organization, whatever the week. */
     toCallBack: number;
     /** Those of `toCallBack` that nobody took. */

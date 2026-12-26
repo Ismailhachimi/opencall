@@ -26,6 +26,7 @@ import { type Db, schema } from '@opencall/db';
 import { and, eq, ne } from 'drizzle-orm';
 import type { Response } from 'express';
 import type { z } from 'zod';
+import { Greeting } from '../assistant/greeting.js';
 import {
   AdminOnly,
   type Context,
@@ -58,6 +59,7 @@ export class WorkspaceController {
     private readonly memberships: Memberships,
     private readonly realtime: Realtime,
     private readonly telephony: Telephony,
+    private readonly greeting: Greeting,
     private readonly storage: Storage,
     private readonly mailer: Mailer,
     private readonly notices: Notices,
@@ -200,7 +202,10 @@ export class WorkspaceController {
       });
     }
     // Callers hear this name.
-    if (input.name) await this.notices.refresh(ctx.workspaceId);
+    if (input.name) {
+      await this.notices.refresh(ctx.workspaceId);
+      await this.greeting.ofWorkspace(ctx.workspaceId);
+    }
     this.realtime.changed(ctx.workspaceId, 'settings', ...(input.timezone ? (['numbers'] as const) : []));
   }
 }

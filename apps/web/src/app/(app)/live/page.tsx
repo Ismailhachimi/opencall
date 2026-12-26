@@ -234,7 +234,11 @@ function Talking({ call }: { call: CallView }) {
         : null;
   const who =
     call.agent?.name ??
-    (call.status === 'voicemail' ? t('Voicemail', 'Messagerie') : t('In transfer', 'En transfert'));
+    (call.request
+      ? t('Assistant', 'Assistant')
+      : call.status === 'voicemail'
+        ? t('Voicemail', 'Messagerie')
+        : t('In transfer', 'En transfert'));
   return (
     <li className={ROW} data-testid="live-call">
       <Icon

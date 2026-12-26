@@ -1,3 +1,4 @@
+export * from './assistant.js';
 export * from './cards.js';
 export * from './conversation.js';
 export * from './domain.js';
@@ -8,6 +9,7 @@ export * from './media.js';
 export * from './models.js';
 export * from './notice.js';
 export * from './phone.js';
+export * from './quote.js';
 export * from './recording.js';
 export * from './reports.js';
 export * from './views.js';

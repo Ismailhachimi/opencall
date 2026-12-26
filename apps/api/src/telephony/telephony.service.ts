@@ -250,6 +250,7 @@ export class Telephony {
       timezone: n.timezone,
       businessHours: n.businessHours,
       voicemailEnabled: n.voicemailEnabled,
+      assistant: n.assistant,
       recordMode: n.recordMode,
       recordPercent: n.recordPercent,
       recordReason: n.recordReason,

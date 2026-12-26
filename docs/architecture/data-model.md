@@ -17,6 +17,7 @@ erDiagram
   calls ||--o{ call_events : "history shown in the inbox"
   calls ||--o{ recordings : "several when paused"
   calls ||--o{ notes : ""
+  calls ||--o| call_requests : "what the assistant was told"
   calls }o--o{ tags : ""
   contacts ||--o{ contact_phones : ""
   calls }o--o| contacts : ""

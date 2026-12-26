@@ -1,4 +1,4 @@
-# One file for the three apps: `docker build --target api|media|web .`
+# One file for the four apps: `docker build --target api|media|voice|web .`
 FROM node:26-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
 RUN npm i -g pnpm@11.6.0
@@ -12,6 +12,7 @@ COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
 COPY apps/api/package.json apps/api/
 COPY apps/media/package.json apps/media/
+COPY apps/voice/package.json apps/voice/
 COPY apps/web/package.json apps/web/
 COPY tests/e2e/package.json tests/e2e/
 RUN --mount=type=cache,id=pnpm-alpine,target=/pnpm/store pnpm install --frozen-lockfile
@@ -46,6 +47,7 @@ COPY packages/tsconfig packages/tsconfig
 COPY packages/contracts packages/contracts
 COPY packages/db/package.json packages/db/
 COPY apps/api/package.json apps/api/
+COPY apps/voice/package.json apps/voice/
 COPY apps/web/package.json apps/web/
 COPY tests/e2e/package.json tests/e2e/
 COPY apps/media apps/media
@@ -58,6 +60,36 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=media-build /out .
+USER node
+CMD ["node", "--enable-source-maps", "dist/main.js"]
+
+# --- Voice worker: talks with callers. Same library, same reason ---
+FROM node:26-slim AS voice-build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN npm i -g pnpm@11.6.0
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/tsconfig packages/tsconfig
+COPY packages/contracts packages/contracts
+COPY packages/db/package.json packages/db/
+COPY apps/api/package.json apps/api/
+COPY apps/media/package.json apps/media/
+COPY apps/web/package.json apps/web/
+COPY tests/e2e/package.json tests/e2e/
+COPY apps/voice apps/voice
+RUN --mount=type=cache,id=pnpm-slim,target=/pnpm/store pnpm install --frozen-lockfile --filter @opencall/voice...
+RUN pnpm --filter @opencall/contracts --filter @opencall/voice build \
+ && pnpm --filter @opencall/voice deploy --prod --legacy /out \
+ && cd /out/node_modules/onnxruntime-node/bin/napi-v6 && rm -rf win32 darwin
+
+FROM node:26-slim AS voice
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=voice-build /out .
+# Tells speech from silence. Silero VAD 6.2, MIT.
+ADD --chmod=644 --checksum=sha256:1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3 \
+  https://raw.githubusercontent.com/snakers4/silero-vad/v6.2/src/silero_vad/data/silero_vad.onnx silero_vad.onnx
 USER node
 CMD ["node", "--enable-source-maps", "dist/main.js"]
 

@@ -49,6 +49,8 @@ const FRENCH: Record<string, string> = {
   'This tag already exists': 'Cette étiquette existe déjà.',
 
   // Calls
+  'This call is over': 'Cet appel est terminé.',
+  'The assistant is not available at the moment': 'L’assistant n’est pas disponible pour le moment.',
   'This person is offline': 'Cette personne est hors ligne.',
   'This person is on a call': 'Cette personne est au téléphone.',
   'Pick someone else': 'Choisissez quelqu’un d’autre.',

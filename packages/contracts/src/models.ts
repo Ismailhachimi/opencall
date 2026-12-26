@@ -10,7 +10,7 @@ import { z } from 'zod';
 export const MODEL_TASKS = ['speech', 'summary', 'advice', 'voice'] as const;
 export type ModelTask = (typeof MODEL_TASKS)[number];
 /** The same work in more detail, as it is written in the accounts. */
-export type AiPurpose = 'insight' | 'coaching' | 'answer' | 'draft' | 'speech' | 'voice';
+export type AiPurpose = 'insight' | 'coaching' | 'answer' | 'draft' | 'assistant' | 'speech' | 'voice';
 
 /** `custom`: any address that answers the requests of OpenAI. */
 export const MODEL_SERVICES = ['anthropic', 'openai', 'mistral', 'elevenlabs', 'custom', 'ollama'] as const;

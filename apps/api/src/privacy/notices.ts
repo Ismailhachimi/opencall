@@ -22,7 +22,8 @@ import {
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
-import { ModelRouter } from '../ai/router.js';
+import { ModelRouter, type Route } from '../ai/router.js';
+import { AssistantStages } from '../assistant/stages.js';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { Telephony } from '../telephony/telephony.service.js';
@@ -41,6 +42,7 @@ export class Notices {
     private readonly privacy: PrivacySettings,
     private readonly telephony: Telephony,
     private readonly router: ModelRouter,
+    private readonly stages: AssistantStages,
   ) {}
 
   /**
@@ -154,6 +156,10 @@ export class Notices {
       .select({ mode: numbers.recordMode, analysed: numbers.analyseCalls })
       .from(numbers)
       .where(and(eq(numbers.workspaceId, workspaceId), ne(numbers.recordMode, 'off')));
+    const talks = await this.db.$count(
+      numbers,
+      and(eq(numbers.workspaceId, workspaceId), ne(numbers.assistant, 'off')),
+    );
     const s = await this.privacy.settings(workspaceId);
     const transcription = s.transcription && recorded.some((n) => n.analysed);
     return {
@@ -164,6 +170,7 @@ export class Notices {
       summaries: transcription && s.summaries,
       sentiment: transcription && s.sentiment,
       helpers: transcription ? await this.helpers(workspaceId, s.summaries) : [],
+      assistant: talks ? { helpers: await this.talkers(workspaceId) } : null,
       recordingDays: s.recordingDays,
       insightDays: s.insightDays,
       voicemailDays: s.voicemailDays,
@@ -175,12 +182,12 @@ export class Notices {
   private async helpers(workspaceId: string, summaries: boolean) {
     const state = await this.router.state(workspaceId);
     const tasks = summaries ? (['speech', 'summary', 'advice'] as const) : (['speech'] as const);
-    const names = tasks.map((task) => {
-      const route = state.route(task);
-      if (!route || route.service === 'local' || route.service === 'ollama') return null;
-      return route.service === 'custom' ? new URL(route.baseUrl).hostname : SERVICES[route.service].name;
-    });
-    return [...new Set(names.filter((n) => n !== null))];
+    return companies(tasks.map((task) => state.route(task)));
+  }
+  /** Nobody, while something is missing: callers get the voicemail. */
+  private async talkers(workspaceId: string) {
+    const equipment = await this.stages.of(workspaceId);
+    return typeof equipment === 'string' ? [] : companies(Object.values(equipment.routes));
   }
 
   private facts(workspace: Workspace, privacy: PrivacyRow, number: Number_, played: Prompt[]): NoticeFacts {
@@ -204,4 +211,13 @@ export class Notices {
       .where(and(eq(numbers.workspaceId, workspaceId), id ? eq(numbers.id, id) : undefined))
       .execute();
   }
+}
+
+/** Those outside this server, once each. */
+function companies(routes: (Route | null)[]): string[] {
+  const names = routes.map((route) => {
+    if (!route || route.service === 'local' || route.service === 'ollama') return null;
+    return route.service === 'custom' ? new URL(route.baseUrl).hostname : SERVICES[route.service].name;
+  });
+  return [...new Set(names.filter((n) => n !== null))];
 }

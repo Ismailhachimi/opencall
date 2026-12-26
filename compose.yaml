@@ -86,6 +86,7 @@ services:
       SPEECH_URL: ${SPEECH_URL:-}
       SPEECH_KEY: ${SPEECH_KEY:-}
       SPEECH_MODEL: ${SPEECH_MODEL:-parakeet-ultra}
+      ASSISTANT_MAX_CALLS: ${ASSISTANT_MAX_CALLS:-}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-}
@@ -119,6 +120,29 @@ services:
       livekit: { condition: service_started }
     develop:
       watch: [{ action: rebuild, path: apps/media }, { action: rebuild, path: packages/contracts }]
+
+  # Talks with callers when nobody can, on the numbers that want it. Asleep until then: 80 MB, no processor.
+  # docs/runbooks/assistant.md
+  voice:
+    <<: *restart
+    image: opencall/voice
+    build: { context: ., target: voice }
+    environment:
+      API_URL: http://api:4000
+      REDIS_URL: redis://redis:6379
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+    user: "1001:0"
+    mem_limit: 1g
+    # Long enough to give the people on the line to the voicemail.
+    stop_grace_period: 15s
+    depends_on:
+      redis: { condition: service_healthy }
+      livekit: { condition: service_started }
+      api: { condition: service_started }
+    develop:
+      watch: [{ action: rebuild, path: apps/voice }, { action: rebuild, path: packages/contracts }]
 
   migrate:
     image: opencall/api

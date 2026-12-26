@@ -28,22 +28,23 @@ The first start builds everything and takes several minutes.
 
 ## What you get
 
-|                       |                                                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Calls**             | In the browser: answer, call, mute, hold with music, keypad, transfer with or without talking first. Every action has a key on the keyboard                        |
-| **Shared numbers**    | Ring everyone or one by one, opening hours, phone menu, greetings typed as text or uploaded                                                                        |
-| **Nobody forgotten**  | Missed calls are people to call back: who, how often, since when, and which colleague takes them                                                                   |
-| **Knowledge**         | Your prices, answers and rules as plain Markdown files in folders. The right page opens during the call, and questions that no page answers are listed             |
-| **What was said**     | Transcripts made on your own server, both voices apart. With the model you choose: summary, promises with their date, reason of the call. Each links to its second |
-| **Getting better**    | Private advice after a call, for the salesperson alone. No manager, export or API key can read it. Managers write their own reviews                                |
-| **One weekly report** | Two pages with an answer first: whom did we lose, when, why do people call, who has too much to do. Prints on A4                                                   |
-| **Privacy**           | Recording is off until callers are told. They refuse with one key. Ages, erasure of a person, copy of their data, and a log of who listened                        |
-| **Carriers**          | Twilio, with numbers bought from the app, any SIP trunk, and flat-rate lines that ask for a registration                                                           |
-| **The rest**          | Live view, silent listening, several organizations, four roles, webhooks, API, recordings on disk or on S3                                                         |
+|                         |                                                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Calls**               | In the browser: answer, call, mute, hold with music, keypad, transfer with or without talking first. Every action has a key on the keyboard                           |
+| **Shared numbers**      | Ring everyone or one by one, opening hours, phone menu, greetings typed as text or uploaded                                                                           |
+| **Nobody forgotten**    | Missed calls are people to call back: who, how often, since when, and which colleague takes them                                                                      |
+| **When you are closed** | Optional: an assistant says that it is a machine, answers from your public pages only, writes down the request and confirms nothing. The voicemail stays one key away |
+| **Knowledge**           | Your prices, answers and rules as plain Markdown files in folders. The right page opens during the call, and questions that no page answers are listed                |
+| **What was said**       | Transcripts made on your own server, both voices apart. With the model you choose: summary, promises with their date, reason of the call. Each links to its second    |
+| **Getting better**      | Private advice after a call, for the salesperson alone. No manager, export or API key can read it. Managers write their own reviews                                   |
+| **One weekly report**   | Two pages with an answer first: whom did we lose, when, why do people call, who has too much to do. Prints on A4                                                      |
+| **Privacy**             | Recording is off until callers are told. They refuse with one key. Ages, erasure of a person, copy of their data, and a log of who listened                           |
+| **Carriers**            | Twilio, with numbers bought from the app, any SIP trunk, and flat-rate lines that ask for a registration                                                              |
+| **The rest**            | Live view, silent listening, several organizations, four roles, webhooks, API, recordings on disk or on S3                                                            |
 
 In English and French, light and dark. Everything works without a language model: summaries and advice are optional, and the model can be Anthropic, a service compatible with OpenAI, or Ollama on your machine.
 
-Not there yet: mobile apps, ready-made CRM links, text messages, voice agents. See the [full comparison with Aircall](docs/features/README.md).
+Not there yet: mobile apps, ready-made CRM links, text messages. See the [full comparison with Aircall](docs/features/README.md).
 
 <table>
   <tr>
@@ -72,6 +73,7 @@ TypeScript, NestJS, Next.js, Postgres and Redis. [LiveKit](https://livekit.io) c
 apps/api        accounts, routing, state of the calls, reports, analysis
 apps/web        the screens and the phone
 apps/media      hold music, greetings, menus
+apps/voice      talks with callers when nobody can, optional
 packages/       database schema, types shared by the apps
 infra/          gateway, voice for greetings, speech to text, registration with carriers, simulated carrier
 tests/e2e/      real calls through the simulated carrier

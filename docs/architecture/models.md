@@ -39,6 +39,8 @@ const fetch = fetchFor(route); // refuses private addresses when an organization
 - Reserve before, settle after: `budget.reserve(route, { workspaceId, callId, purpose, costMicros })`, then `budget.settle` or `budget.release`.
 - When the service says that the key or the model is wrong, `settings.pause(workspaceId, route, problem, detail)`. When a person repairs it, `settings.onResume` tells whoever waits.
 
+- During a call, the [assistant](assistant.md) asks the services itself, from another program: `assistant/stages.ts` gives it the routes, `voice/src/stages` holds the live requests.
+
 ## Problems
 
 Kept in `ai_settings.pauses`, under the name of the service or of the task that stops.

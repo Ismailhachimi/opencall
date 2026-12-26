@@ -97,8 +97,8 @@ export function useTaskNames(): Record<ModelTask, { name: string; about: string 
     summary: {
       name: t('Summaries', 'Résumés'),
       about: t(
-        'Sums up each call, and answers questions about your knowledge pages.',
-        'Résume chaque appel, et répond aux questions sur vos pages de savoir.',
+        'Sums up each call, answers questions about your knowledge pages, and thinks for the assistant of your numbers.',
+        'Résume chaque appel, répond aux questions sur vos pages de savoir, et réfléchit pour l’assistant de vos numéros.',
       ),
     },
     advice: {

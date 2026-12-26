@@ -215,6 +215,23 @@ export class ModelRouter {
     };
   }
 
+  /** The program of this server for a task that must stay here. Null: it has none. */
+  here<T extends 'speech' | 'voice'>(task: T): Route<T> | null {
+    const model = task === 'voice' ? LOCAL_VOICE : this.local.speech;
+    if (!model) return null;
+    return {
+      task,
+      service: 'local',
+      model,
+      price: null,
+      paidBy: 'server',
+      ...this.reach('local', null, task),
+      publicOnly: false,
+      limitMicros: Math.round(this.config.AI_MONTHLY_LIMIT_USD * MICROS),
+      problem: null,
+    };
+  }
+
   /** The address and the key of a service, before anything about models. */
   reach(service: TaskService, connection: Connection | null, task?: ModelTask) {
     const c = this.config;

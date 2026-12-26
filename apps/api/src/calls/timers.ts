@@ -11,6 +11,10 @@ export type Timer =
   | { type: 'voicemail-limit'; callId: string }
   /** The notice should be over: the media worker may be down. */
   | { type: 'notice-limit'; callId: string }
+  /** The voice worker may be dead, or the conversation too long. Repeated while they talk. */
+  | { type: 'assistant-check'; callId: string }
+  /** The greeting is over: the assistant should be listening by now. */
+  | { type: 'assistant-late'; callId: string }
   /** The pause of somebody after a call may be over. */
   | { type: 'pause'; workspaceId: string; memberId: string };
 

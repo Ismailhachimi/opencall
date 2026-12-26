@@ -15,6 +15,7 @@ import {
   type kbImportInput,
   kbPath,
   type kbUpdateInput,
+  languageOf,
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -22,7 +23,7 @@ import type { z } from 'zod';
 import type { Context } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { Realtime } from '../realtime/realtime.js';
-import { clean, languageOf } from './markdown.js';
+import { clean } from './markdown.js';
 import { searchPages } from './search.js';
 
 const { kbDocuments, kbVersions, members, numbers, user, workspaces } = schema;

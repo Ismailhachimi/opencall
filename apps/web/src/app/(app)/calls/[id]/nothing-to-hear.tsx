@@ -21,10 +21,15 @@ const texts = (call: CallDetailView, t: T): Record<Silence, [string, string]> =>
       'Ce qui est enregistré et transcrit apparaîtra ici une fois l’appel terminé.',
     ),
   ],
-  never_answered: [
-    t('Nobody spoke.', 'Personne ne s’est parlé.'),
-    t('There is nothing to hear.', 'Il n’y a rien à écouter.'),
-  ],
+  never_answered: call.talk.length
+    ? [
+        t('They talked with the assistant.', 'La personne a parlé avec l’assistant.'),
+        t('The words are kept, not the sound.', 'Les paroles sont gardées, pas le son.'),
+      ]
+    : [
+        t('Nobody spoke.', 'Personne ne s’est parlé.'),
+        t('There is nothing to hear.', 'Il n’y a rien à écouter.'),
+      ],
   not_recorded: [
     t('This call was not recorded.', 'Cet appel n’a pas été enregistré.'),
     t(

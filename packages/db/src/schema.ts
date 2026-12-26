@@ -1,6 +1,7 @@
 import type {
   AccessAction,
   AiPurpose,
+  AssistantMode,
   Availability,
   BusinessHours,
   CallCapture,
@@ -11,6 +12,7 @@ import type {
   GapStatus,
   InsightContent,
   JobStatus,
+  KeptMoney,
   MissedReason,
   ModelPrice,
   ModelProblem,
@@ -18,10 +20,12 @@ import type {
   ModelTask,
   PromptKind,
   RecordMode,
+  RequestNote,
   RingKind,
   RingStrategy,
   Role,
   Sentiment,
+  TalkLine,
   TaskService,
   TranscriptSegment,
   TransferMode,
@@ -228,6 +232,8 @@ export const numbers = pgTable(
     timezone: text().notNull(),
     businessHours: jsonb().$type<BusinessHours>(),
     voicemailEnabled: boolean().notNull().default(true),
+    /** Talks with callers before the voicemail. Off unless somebody chose it. */
+    assistant: text().$type<AssistantMode>().notNull().default('off'),
     recordMode: text().$type<RecordMode>().notNull().default('off'),
     /** Mode `sample`: share of calls drawn at random. */
     recordPercent: integer().notNull().default(10),
@@ -364,7 +370,7 @@ export const calls = pgTable(
     managed: boolean().notNull().default(false),
     /** Version of the media script in force. Events carrying another version are stale. */
     mediaVersion: text(),
-    mediaPhase: text().$type<'notice' | 'menu' | 'closed' | 'voicemail'>(),
+    mediaPhase: text().$type<'notice' | 'menu' | 'assistant' | 'closed' | 'voicemail'>(),
     /** While waiting for an agent: who is asked (null = everyone on the number) and until when. */
     queueTeamId: uuid().references(() => teams.id, { onDelete: 'set null' }),
     queueDeadline: at(),
@@ -629,6 +635,35 @@ export const callInsights = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.workspaceId), index().on(t.topicId)],
+);
+/**
+ * A conversation with the assistant, and what the caller asked. Only the engine writes it. It holds no sound, and the
+ * call still counts as one that nobody answered. See docs/decisions/0015
+ */
+export const callRequests = pgTable(
+  'call_requests',
+  {
+    callId: uuid()
+      .primaryKey()
+      .references(() => calls.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId(),
+    /** Of the order given to the voice worker, and of its last report. */
+    version: uuid().notNull(),
+    seq: integer().notNull().default(-1),
+    /** The worker is in the room, then the caller had heard the notice, then it was over. */
+    readyAt: at(),
+    talkingAt: at(),
+    overAt: at(),
+    note: jsonb().$type<RequestNote>(),
+    danger: boolean().notNull().default(false),
+    confirmed: boolean().notNull().default(false),
+    unanswered: jsonb().$type<string[]>().notNull().default([]),
+    lines: jsonb().$type<TalkLine[]>().notNull().default([]),
+    /** The money kept aside for this call, one sum for each service that is paid. */
+    kept: jsonb().$type<KeptMoney[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.createdAt)],
 );
 /** Private advice. Only `memberId` may read it: no route, export, webhook or API key gives it to anybody else. */
 export const coachingNotes = pgTable(

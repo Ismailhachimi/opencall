@@ -16,6 +16,8 @@ const SENTENCES = {
   agent: 'bien sûr je regarde votre commande tout de suite et je vous propose un autre jour',
 };
 
+const REQUEST = 'Bonjour, j’ai une fuite sur ma chaudière, est-ce que vous pouvez passer jeudi matin ?';
+
 const BLOCK = RATE / 100;
 
 function wordAt(sound: Int16Array, count: { caller: number; agent: number }) {
@@ -45,11 +47,16 @@ createServer(async (req, res) => {
   for await (const chunk of req) chunks.push(chunk);
   const type = { 'Content-Type': req.headers['content-type']! };
   const form = await new Response(Buffer.concat(chunks), { headers: type }).formData();
-  if (form.get('model') !== 'fake' || form.get('response_format') !== 'verbose_json') return reply(400, {});
+  if (form.get('model') !== 'fake') return reply(400, {});
   const input = Buffer.from(await (form.get('file') as File).arrayBuffer());
   const decode = ['-v', 'error', '-i', '-', '-ar', String(RATE), '-ac', '1', '-f', 's16le', '-'];
   const raw = execFileSync('ffmpeg', decode, { input, maxBuffer: 1e8 });
   const sound = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + (raw.length & ~1)));
+
+  // The assistant asks sentence by sentence. A long one is a request, a short one is a yes.
+  if (form.get('response_format') === 'json') {
+    return reply(200, { text: sound.length > 2.2 * RATE ? REQUEST : 'Oui, c’est ça.' });
+  }
 
   const count = { caller: 0, agent: 0 };
   const words: { word: string; start: number; end: number }[] = [];

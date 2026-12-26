@@ -156,6 +156,7 @@ describe.skipIf(!url)('reports', () => {
     await same(r.lost.tried, { set: 'missed.tried' });
     await same(r.lost.untried, { set: 'missed.untried' });
     await same(r.lost.hidden, { set: 'missed.hidden' });
+    await same(r.lost.requests, { set: 'missed.requests' });
     expect(r.lost.sameDay + r.lost.later + r.lost.tried + r.lost.untried).toBe(r.lost.people.value);
     for (const w of r.answered.weeks) {
       await same(w.answered, { set: 'open.answered', week: w.week });
@@ -275,6 +276,15 @@ describe.skipIf(!url)('reports', () => {
           toId: memberIds[(i + 1) % 6]!,
           mode: 'warm' as const,
           status: i % 3 ? ('completed' as const) : ('cancelled' as const),
+        })),
+      );
+      const messages = ids.filter((_, i) => rows[i]!.outcome === 'voicemail');
+      await db.insert(schema.callRequests).values(
+        messages.map((callId, i) => ({
+          callId,
+          workspaceId,
+          version: randomUUID(),
+          note: i % 4 ? { want: 'a quote' } : null,
         })),
       );
       const topics = await db
@@ -429,6 +439,7 @@ describe.skipIf(!url)('reports', () => {
         tried: 1,
         untried: 2,
         hidden: 1,
+        requests: 0,
       });
       expect(lost.oldest.map((p) => [p.remote, p.attempts])).toEqual([
         [person(0), 10],

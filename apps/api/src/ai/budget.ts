@@ -15,6 +15,7 @@ const TASK_OF: Record<AiPurpose, ModelTask> = {
   insight: 'summary',
   answer: 'summary',
   draft: 'summary',
+  assistant: 'summary',
   coaching: 'advice',
   speech: 'speech',
   voice: 'voice',

@@ -52,6 +52,10 @@ Tools subscribed to `contact.erased` receive it with the numbers. A webhook neve
 
 **After restoring a backup**, the people erased since are erased again when the API starts. The list is in `erasures.jsonl` on the storage volume, as keyed hashes. This works when only the database is restored. When the volume is restored too, its list is as old as the backup: put a more recent copy back first, see [backup.md](../runbooks/backup.md). What people refused or asked since the backup without being erased is lost.
 
+## The assistant
+
+What a caller says to the [assistant](assistant.md) is written down, not recorded. They are told so before it speaks, and the star key gives them the voicemail. The text lives as long as a voicemail. Somebody on the list "never record" does not talk with it. The public page for customers says all this, and names the companies that hear, think or speak for it.
+
 ## Card numbers
 
 `redactSegments` (`packages/contracts/src/cards.ts`) removes card numbers and security codes from a transcript before it is stored, and gives the moments to silence in the sound. It reads digits and numbers in words, French and English, over several sentences and both voices. When unsure it removes: a French company number (SIRET) looks exactly like a card and goes too. So do two phone numbers said in one breath, one time in four (measured on random numbers). It misses digits that were badly heard. How often is not measured. Do not call OpenCall "PCI compliant": pausing the recording is the safer way.
