@@ -1,4 +1,4 @@
-import type { CallExportInput, CallView } from '@opencall/contracts';
+import type { CallExportInput, CallSet, CallView } from '@opencall/contracts';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 
 type Language = CallExportInput['language'];
@@ -68,6 +68,53 @@ const WORDS = {
     abandoned: 'The person hung up',
   },
 } as const;
+/** In the words of the figure that was opened, without accents: some mail programs still break them. */
+const FILES: Record<Language, Record<CallSet, string>> = {
+  fr: {
+    'missed.same_day': 'manques-joints-le-jour-meme',
+    'missed.later': 'manques-joints-plus-tard',
+    'missed.tried': 'manques-rappeles-sans-succes',
+    'missed.untried': 'manques-jamais-rappeles',
+    'missed.hidden': 'manques-numeros-masques',
+    'open.answered': 'appels-repondus',
+    'open.missed': 'appels-manques',
+    conversations: 'conversations',
+    'calls.received': 'appels-recus',
+    'calls.placed': 'appels-passes',
+    'reach.dialled': 'personnes-appelees',
+    'reach.reached': 'personnes-jointes',
+    'reach.never': 'personnes-jamais-jointes',
+    topic: 'appels-par-motif',
+    'next_step.dated': 'suites-datees',
+    'next_step.none': 'sans-suite-datee',
+    'promises.late': 'promesses-en-retard',
+  },
+  en: {
+    'missed.same_day': 'missed-reached-the-same-day',
+    'missed.later': 'missed-reached-later',
+    'missed.tried': 'missed-called-back-without-success',
+    'missed.untried': 'missed-never-called-back',
+    'missed.hidden': 'missed-withheld-numbers',
+    'open.answered': 'answered-calls',
+    'open.missed': 'missed-calls',
+    conversations: 'conversations',
+    'calls.received': 'calls-received',
+    'calls.placed': 'calls-placed',
+    'reach.dialled': 'people-called',
+    'reach.reached': 'people-reached',
+    'reach.never': 'people-never-reached',
+    topic: 'calls-by-reason',
+    'next_step.dated': 'dated-next-steps',
+    'next_step.none': 'no-dated-next-step',
+    'promises.late': 'late-promises',
+  },
+};
+/** "appels-manques-semaine-51-2026.csv" */
+export function fileName(set: CallSet, week: string | undefined, language: Language): string {
+  const [year, number] = week?.split('-W') ?? [];
+  const when = week ? `-${language === 'fr' ? 'semaine' : 'week'}-${Number(number)}-${year}` : '';
+  return `${FILES[language][set]}${when}.csv`;
+}
 const SEPARATOR = { fr: ';', en: ',' };
 
 /**

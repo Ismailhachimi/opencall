@@ -27,6 +27,10 @@ export function PhoneConnection() {
     socket.on('connect', () => {
       // We may have missed announcements while away.
       if (connectedBefore) void queries.invalidateQueries();
+      // The page asked for these before anybody could tell it that they had changed. They change by the second.
+      else
+        for (const queryKey of [['members'], ['calls', 'active']])
+          void queries.invalidateQueries({ queryKey });
       connectedBefore = true;
     });
     socket.on('live', (state: LiveState) => receiveLive(state));

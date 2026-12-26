@@ -16,12 +16,15 @@ export interface Bar {
 export function Bars({
   title,
   note,
+  headings,
   bars,
   previousLabel,
   onOpen,
 }: {
   title: string;
   note?: string;
+  /** Of the table: what a bar is, and what it counts. */
+  headings: [string, string];
   bars: Bar[];
   /** What `previous` is, such as "the week before". */
   previousLabel?: string;
@@ -41,7 +44,7 @@ export function Bars({
       title={title}
       note={note ?? (previousLabel ? t(`mark: ${previousLabel}`, `trait : ${previousLabel}`) : undefined)}
       data={{
-        columns: [t('Reason', 'Motif'), t('Now', 'Maintenant'), ...(previousLabel ? [previousLabel] : [])],
+        columns: [...headings, ...(previousLabel ? [previousLabel] : [])],
         rows: bars.map((b) => [b.label, b.value, ...(previousLabel ? [b.previous ?? '–'] : [])]),
       }}
     >

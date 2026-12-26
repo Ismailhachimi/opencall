@@ -7,7 +7,7 @@ import { callHref } from '@/lib/call-href';
 import { skillName, useFeedback, useProse } from '@/lib/conversation';
 import { clock, when, whoName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
-import { useMe } from '@/lib/queries';
+import { useCan, useMe } from '@/lib/queries';
 import { Instant } from '@/ui/charts';
 import { SectionTitle } from '@/ui/kit';
 import { toast } from '@/ui/toast';
@@ -228,6 +228,7 @@ function Recent({ progress }: { progress: ProgressView }) {
 /** Nothing to work on is said plainly, with what would change it. */
 function Nothing({ progress }: { progress: ProgressView }) {
   const t = useT();
+  const admin = useCan('admin');
   const read = progress.recent.length;
   return (
     <div className="grid min-w-0 content-start gap-8">
@@ -259,8 +260,18 @@ function Nothing({ progress }: { progress: ProgressView }) {
             </li>
             <li>
               {t(
-                'Only calls that are recorded and turned into text can be read. An administrator chooses that for each number.',
-                'Seuls les appels enregistrés et transcrits peuvent être lus. Un administrateur le choisit pour chaque numéro.',
+                'Only calls that are recorded and turned into text can be read.',
+                'Seuls les appels enregistrés et transcrits peuvent être lus.',
+              )}{' '}
+              {admin ? (
+                <Link href="/settings/numbers" className="link">
+                  {t('Choose what each number records', 'Choisir ce que chaque numéro enregistre')}
+                </Link>
+              ) : (
+                t(
+                  'An administrator chooses that for each number.',
+                  'Un administrateur le choisit pour chaque numéro.',
+                )
               )}
             </li>
             <li>

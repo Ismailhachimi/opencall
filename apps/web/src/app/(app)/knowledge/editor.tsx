@@ -2,7 +2,8 @@
 import type { KbDocumentView, KbTreeItem } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bold, Heading2, List, ListOrdered, type LucideIcon, Table } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ApiError, api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMedia } from '@/lib/media';
@@ -152,8 +153,17 @@ function Editor({
       setBase({ text: textOf(theirs), version: theirs.version });
     },
   });
-  const ready = !!text.title.trim() && !save.isPending;
-  const submit = () => ready && save.mutate();
+  /** Pressed without a title: the field says so, until it has one. */
+  const [untitled, setUntitled] = useState(false);
+  const titleField = useRef<HTMLInputElement>(null);
+  const submit = () => {
+    if (save.isPending) return;
+    if (text.title.trim()) return save.mutate();
+    setUntitled(true);
+    // It may be behind the preview: it has to be drawn before it can take the cursor.
+    flushSync(() => setPane('write'));
+    titleField.current?.focus();
+  };
   const latest = useRef(submit);
   latest.current = submit;
   useEffect(() => {
@@ -191,12 +201,7 @@ function Editor({
                 ]}
               />
             )}
-            <Button
-              type="submit"
-              busy={save.isPending}
-              disabled={!ready}
-              aria-keyshortcuts="Meta+S Control+S"
-            >
+            <Button type="submit" busy={save.isPending} aria-keyshortcuts="Meta+S Control+S">
               {conflict ? t('Save my choice', 'Enregistrer mon choix') : t('Save', 'Enregistrer')}
             </Button>
           </>
@@ -225,7 +230,13 @@ function Editor({
                 {problem(save.error, t)}
               </p>
             )}
-            <Fields text={text} set={set} isNew={!page} />
+            <Fields
+              text={text}
+              set={set}
+              isNew={!page}
+              titleField={titleField}
+              untitled={untitled && !text.title.trim()}
+            />
           </div>
         </div>
         {(both || pane === 'preview') && (
@@ -252,15 +263,32 @@ function Editor({
   );
 }
 
-function Fields({ text, set, isNew }: { text: Text; set: (patch: Partial<Text>) => void; isNew: boolean }) {
+function Fields({
+  text,
+  set,
+  isNew,
+  titleField,
+  untitled,
+}: {
+  text: Text;
+  set: (patch: Partial<Text>) => void;
+  isNew: boolean;
+  titleField: RefObject<HTMLInputElement | null>;
+  untitled: boolean;
+}) {
   const t = useT();
   return (
     <>
-      <Field label={t('Title', 'Titre')}>
+      <Field
+        label={t('Title', 'Titre')}
+        error={untitled && t('A page needs a title.', 'Il faut un titre à cette page.')}
+      >
         {(id) => (
           <Input
             id={id}
-            required
+            ref={titleField}
+            aria-required
+            aria-invalid={untitled}
             autoFocus={isNew}
             maxLength={160}
             value={text.title}

@@ -34,10 +34,18 @@ function report({
     from: '',
     to: '',
     running,
+    conversationSec: 60,
+    volume: {
+      received: { value: 0, previous: 0 },
+      placed: { value: 0, previous: 0 },
+      waitSec: { value: null, previous: null },
+      talkSec: { value: null, previous: null },
+    },
     lost: {
       ...l,
       people: { value: l.sameDay + l.later + l.tried + l.untried, previous: 0 },
       toCallBack: 0,
+      unowned: 0,
       oldest: [],
     },
     answered: {

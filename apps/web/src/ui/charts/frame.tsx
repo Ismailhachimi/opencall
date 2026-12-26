@@ -162,10 +162,12 @@ export const Key = ({ tone, children }: { tone: Tone; children: ReactNode }) => 
     <span>{children}</span>
   </span>
 );
-export type Tone = 'ink' | 'base' | 'soft' | 'miss';
+/** `near`: not lost yet, but on the way to `miss`. */
+export type Tone = 'ink' | 'base' | 'soft' | 'near' | 'miss';
 export const TONES: Record<Tone, string> = {
   ink: 'bg-ink',
   base: 'bg-chart-base',
   soft: 'bg-chart-soft',
+  near: 'bg-chart-near',
   miss: 'bg-chart-miss',
 };

@@ -15,11 +15,14 @@ export interface Segment {
 export function Segments({
   title,
   note,
+  headings,
   parts,
   onOpen,
 }: {
   title: string;
   note?: string;
+  /** Of the table: what a part is, and what is counted. */
+  headings: [string, string];
   parts: Segment[];
   /** Opens the calls behind a part. */
   onOpen?: (key: string) => void;
@@ -42,7 +45,7 @@ export function Segments({
       title={title}
       note={note}
       data={{
-        columns: [t('Part', 'Partie'), t('Number', 'Nombre'), t('Share', 'Part')],
+        columns: [...headings, t('Share', 'Part')],
         rows: parts.map((p) => [p.label, p.value, total ? share(p.value) : '–']),
       }}
     >
@@ -61,7 +64,7 @@ export function Segments({
                 className={`num focus-inset shrink-0 px-2 text-left font-semibold ${TONES[p.tone]} ${
                   p.tone === 'miss'
                     ? 'text-on-miss [--focus:var(--on-miss)]'
-                    : p.tone === 'soft'
+                    : p.tone === 'soft' || p.tone === 'near'
                       ? 'text-ink'
                       : p.tone === 'base'
                         ? 'text-on-signal [--focus:var(--on-signal)]'

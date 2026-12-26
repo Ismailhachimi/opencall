@@ -163,7 +163,7 @@ export function SwitchedOff() {
       <p className="mt-2 max-w-prose text-md">
         {t(
           'Your calls are not read for advice, and nothing is kept. Nobody knows about this choice but you.',
-          'Vos appels ne sont pas lus pour vous conseiller, et rien n’est conservé. Vous seul connaissez ce choix.',
+          'Vos appels ne sont pas lus pour vous conseiller, et rien n’est conservé. Ce choix n’est connu que de vous.',
         )}
       </p>
       <Button className="mt-4" busy={choose.isPending} onClick={() => choose.mutate(false)}>

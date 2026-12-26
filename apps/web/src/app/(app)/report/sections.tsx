@@ -8,6 +8,8 @@ import { hourName, type Language, localeOf, useLanguage, useT } from '@/lib/i18n
 import { useCan, useMe } from '@/lib/queries';
 import { mondayLabel, weekdayName } from '@/lib/week';
 import { fillDialer } from '@/phone/dialer';
+import { run } from '@/phone/run';
+import * as phone from '@/phone/store';
 import { Bars, Columns, Heat, Line, Segments } from '@/ui/charts';
 import { Button, SectionTitle, Table } from '@/ui/kit';
 import type { Opening } from './address';
@@ -22,6 +24,8 @@ interface Props {
 const FEW = 20;
 const GRID_WEEKS = 4;
 const USUAL_WEEKS = 4;
+/** Of the people nobody called back. The paper holds more: there is no button on it. */
+const OLDEST_SHOWN = 5;
 /** Many columns: "9", or "9am" where half of the day has the same numbers. */
 const narrowHour = (hour: number, language: Language) =>
   hourName(hour, language, true).replace(/(:00|\u00a0h)$/, '');
@@ -39,7 +43,7 @@ const Figure = ({ value, label, onOpen }: { value: ReactNode; label: string; onO
       type="button"
       onClick={onOpen}
       aria-label={label}
-      className="link num max-lg:h-11 max-lg:min-w-11"
+      className="link num max-lg:h-11 max-lg:min-w-11 print:h-auto print:min-w-0"
     >
       {value}
     </button>
@@ -49,7 +53,7 @@ const Figure = ({ value, label, onOpen }: { value: ReactNode; label: string; onO
 
 // ---------------------------------------------------------------- 1. Did we lose anybody?
 
-export function Lost({ data, open }: Props) {
+export function Lost({ data, open, team }: Props & { team?: string }) {
   const t = useT();
   const { people, sameDay, later, tried, untried, hidden, oldest } = data.lost;
   const title = t('Did we lose anybody?', 'A-t-on perdu quelqu’un ?');
@@ -73,12 +77,22 @@ export function Lost({ data, open }: Props) {
       )}
     </p>
   );
+  // A call that nobody took belongs to no member: without this, the figure looks too high for the team.
+  const whose = team && (
+    <p className="mt-2 text-sm text-soft">
+      {t(
+        `Missed calls are those of every number that rings ${team}, whoever else it rings.`,
+        `Les appels manqués sont ceux de tous les numéros qui font sonner ${team}, même s’ils font aussi sonner d’autres personnes.`,
+      )}
+    </p>
+  );
   const joined = (n: number) => (n === 1 ? 'jointe' : 'jointes');
   if (!people.value) {
     return (
       <section>
         <SectionTitle note={before}>{title}</SectionTitle>
         {withheld || <p className="pt-3 text-soft">{t('No missed call.', 'Aucun appel manqué.')}</p>}
+        {whose}
       </section>
     );
   }
@@ -91,6 +105,7 @@ export function Lost({ data, open }: Props) {
             ? t(`1 person missed, ${before}`, `1 personne manquée, ${before}`)
             : t(`${people.value} people missed, ${before}`, `${people.value} personnes manquées, ${before}`)
         }
+        headings={[t('People missed', 'Personnes manquées'), t('People', 'Personnes')]}
         parts={[
           {
             key: 'same_day',
@@ -102,7 +117,7 @@ export function Lost({ data, open }: Props) {
             key: 'later',
             label: t('reached later', `${joined(later)} plus tard`),
             value: later,
-            tone: 'soft',
+            tone: 'base',
           },
           {
             key: 'tried',
@@ -111,7 +126,7 @@ export function Lost({ data, open }: Props) {
               tried === 1 ? 'rappelée sans succès' : 'rappelées sans succès',
             ),
             value: tried,
-            tone: 'soft',
+            tone: 'near',
           },
           {
             key: 'untried',
@@ -123,8 +138,9 @@ export function Lost({ data, open }: Props) {
         onOpen={(key) => open({ set: `missed.${key}` as Opening['set'] })}
       />
       {withheld}
+      {whose}
       {oldest.length > 0 && (
-        <section className="mt-6">
+        <section className="mt-6 print:mt-4">
           <SectionTitle
             level="h3"
             under
@@ -133,29 +149,47 @@ export function Lost({ data, open }: Props) {
             {t('Never called back', 'Jamais rappelées')}
           </SectionTitle>
           <ul>
-            {oldest.map((person) => (
-              <Waiting key={person.remote} person={person} />
+            {oldest.map((person, i) => (
+              <Waiting key={person.remote} person={person} paperOnly={i >= OLDEST_SHOWN} />
             ))}
           </ul>
+          {untried > OLDEST_SHOWN && (
+            <button
+              type="button"
+              onClick={() => open({ set: 'missed.untried' })}
+              className="link num mt-2 max-lg:min-h-11 print:hidden"
+            >
+              {t(`Open the ${untried}`, `Ouvrir les ${untried}`)}
+            </button>
+          )}
+          {untried > oldest.length && (
+            <p className="num mt-2 hidden text-sm text-soft print:block">
+              {untried - oldest.length === 1
+                ? t('and 1 other', 'et 1 autre')
+                : t(`and ${untried - oldest.length} others`, `et ${untried - oldest.length} autres`)}
+            </p>
+          )}
         </section>
       )}
     </div>
   );
 }
 
-function Waiting({ person }: { person: MissedPerson }) {
+function Waiting({ person, paperOnly }: { person: MissedPerson; paperOnly: boolean }) {
   const t = useT();
   const { language } = useLanguage();
   const { data: me } = useMe();
-  const phone = phoneName(person.remote, me?.workspace?.country, t);
-  const name = person.contact?.name ?? phone;
+  const written = phoneName(person.remote, me?.workspace?.country, t);
+  const name = person.contact?.name ?? written;
   const why = reasonText(person, t);
   const calls =
     person.attempts === 1
       ? t('1 call', '1 appel')
       : t(`${person.attempts} calls`, `${person.attempts} appels`);
   return (
-    <li className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-4 border-b border-rule py-1 @min-[820px]:grid-cols-[17rem_minmax(0,1fr)_8rem_6.5rem_5.5rem] print:min-h-8">
+    <li
+      className={`min-h-10 grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-4 border-b border-rule py-1 @min-[820px]:grid-cols-[17rem_minmax(0,1fr)_8rem_6.5rem_5.5rem] print:min-h-6 print:grid-cols-[17rem_minmax(0,1fr)_8rem_6.5rem] print:py-0 ${paperOnly ? 'hidden print:grid' : 'grid'}`}
+    >
       <Link href={`/calls/${person.callId}`} className="num truncate hover:underline">
         <span className="font-semibold">{name}</span>
         {person.contact?.company && person.contact.company !== name && (
@@ -163,7 +197,7 @@ function Waiting({ person }: { person: MissedPerson }) {
         )}
       </Link>
       <span className="num truncate text-soft @max-[819px]:order-last @max-[819px]:col-span-3 @max-[819px]:text-sm">
-        {person.contact && <span className="hidden print:inline">{phone}, </span>}
+        {person.contact && <span className="hidden print:inline">{written}, </span>}
         {why ?? [calls, person.number?.label].filter(Boolean).join(', ')}
       </span>
       <span className="truncate text-soft @max-[819px]:hidden">
@@ -185,7 +219,11 @@ function Waiting({ person }: { person: MissedPerson }) {
             size="sm"
             variant="secondary"
             aria-label={t(`Call ${name}`, `Appeler ${name}`)}
-            onClick={() => fillDialer(person.remote)}
+            onClick={() =>
+              person.number
+                ? run(() => phone.dial(person.number!.id, person.remote))
+                : fillDialer(person.remote)
+            }
             className="print:hidden"
           >
             {t('Call', 'Appeler')}
@@ -236,6 +274,7 @@ export function Answered({ data, open }: Props) {
             )
           : undefined
       }
+      headings={[t('Week of', 'Semaine du'), t('Answered', 'Répondus'), t('Calls', 'Appels')]}
       points={points}
       min={lowest < 0.5 ? 0 : 0.5}
       max={1}
@@ -250,7 +289,7 @@ export function When({ data, open }: Props) {
   const { language } = useLanguage();
   const { grid, openHours } = data.answered;
   const title = t('When do we miss calls?', 'Quand en manque-t-on ?');
-  const month = t('4 weeks', '4 semaines');
+  const month = t('missed calls over 4 weeks', 'appels manqués sur 4 semaines');
   if (!grid.some((c) => c.missed)) {
     return (
       <Quiet title={title}>
@@ -297,7 +336,7 @@ export function When({ data, open }: Props) {
         );
       }}
       data={{
-        columns: [t('Missed', 'Manqués'), ...weekdays.map((d) => weekdayName(d, language, 'short'))],
+        columns: [t('Hour', 'Heure'), ...weekdays.map((d) => weekdayName(d, language, 'short'))],
         rows: hours.map((h) => [
           hourName(h, language),
           ...weekdays.map((d) => {
@@ -329,6 +368,9 @@ export function Reach({ data, open }: Props) {
     );
   }
   const last = weeks.at(-1)!;
+  const never = last.dialled - last.reached;
+  const { conversationSec: sec } = data;
+  const least = sec % 60 ? duration(sec) : `${sec / 60}\u00a0min`;
   const people = (n: number) => (n === 1 ? t('1 person', '1 personne') : t(`${n} people`, `${n} personnes`));
   const items = (value: 'dialled' | 'reached') =>
     weeks.map((w, i) => ({
@@ -355,21 +397,38 @@ export function Reach({ data, open }: Props) {
           `Appelle-t-on assez ? ${people(last.dialled)}`,
         )}
         note={usual ? note : undefined}
+        heading={t('Week of', 'Semaine du')}
         height={148}
         series={[{ key: 'dialled', label: t('people called', 'personnes appelées'), tone: 'base' }]}
         items={items('dialled')}
         reference={reference('dialled')}
-        onOpen={(week) => find(week).dialled > find(week).reached && open({ set: 'reach.never', week })}
+        onOpen={(week) => find(week).dialled > 0 && open({ set: 'reach.dialled', week })}
       />
-      <Columns
-        title={t(`Do we get through? ${people(last.reached)}`, `Les joint-on ? ${people(last.reached)}`)}
-        note={usual ? note : undefined}
-        height={148}
-        series={[{ key: 'reached', label: t('people reached', 'personnes jointes'), tone: 'base' }]}
-        items={items('reached')}
-        reference={reference('reached')}
-        onOpen={(week) => find(week).reached > 0 && open({ set: 'reach.reached', week })}
-      />
+      <div className="min-w-0">
+        <Columns
+          title={t(`Do we get through? ${people(last.reached)}`, `Les joint-on ? ${people(last.reached)}`)}
+          note={usual ? note : undefined}
+          heading={t('Week of', 'Semaine du')}
+          height={148}
+          series={[{ key: 'reached', label: t('people reached', 'personnes jointes'), tone: 'base' }]}
+          items={items('reached')}
+          reference={reference('reached')}
+          onOpen={(week) => find(week).reached > 0 && open({ set: 'reach.reached', week })}
+        />
+        {never > 0 && (
+          <p className="mt-2 text-sm text-soft">
+            <button type="button" className="link num" onClick={() => open({ set: 'reach.never' })}>
+              {never === 1
+                ? t('1 person never reached', '1 personne jamais jointe')
+                : t(`${never} people never reached`, `${never} personnes jamais jointes`)}
+            </button>
+            {t(
+              `: no conversation of at least ${least}. Shorter, it may have been a voicemail box.`,
+              ` : aucune conversation d’au moins ${least}. Plus court, c’était peut-être une messagerie.`,
+            )}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -423,6 +482,7 @@ export function Topics({ topics, open }: Props & { topics: NonNullable<WeeklyRep
               )
             : t('Why do they call?', 'Pourquoi nous appelle-t-on ?')
         }
+        headings={[t('Reason', 'Motif'), t('That week', 'Cette semaine-là')]}
         previousLabel={compared ? t('the week before', 'semaine d’avant') : undefined}
         bars={topics.items.map((i) => ({
           key: key(i.id),
@@ -454,7 +514,7 @@ export function Topics({ topics, open }: Props & { topics: NonNullable<WeeklyRep
               <li key={q.callId} className="border-b border-rule py-1.5 last:border-0">
                 {t(`“${q.text}”`, `« ${q.text} »`)}{' '}
                 <Link href={callHref(q.callId, q)} className="link num whitespace-nowrap">
-                  {t(`at ${clock(q.atMs / 1000)}`, `à ${clock(q.atMs / 1000)}`)}
+                  {t(`listen at ${clock(q.atMs / 1000)}`, `écouter à ${clock(q.atMs / 1000)}`)}
                 </Link>
               </li>
             ))}
@@ -470,33 +530,42 @@ export function Mood({ mood }: { mood: NonNullable<WeeklyReport['sentiment']> })
   const t = useT();
   const { positive, neutral, negative, unclear } = mood;
   return (
-    <Segments
-      title={t('Do customers hang up happy?', 'Les clients raccrochent-ils satisfaits ?')}
-      note={t(
-        `for everybody together, from their words. ${unclear} do not say`,
-        `toute l’équipe réunie, d’après leurs mots. ${unclear} ne le ${unclear > 1 ? 'disent' : 'dit'} pas`,
-      )}
-      parts={[
-        {
-          key: 'positive',
-          label: t('satisfied', positive > 1 ? 'satisfaits' : 'satisfait'),
-          value: positive,
-          tone: 'base',
-        },
-        {
-          key: 'neutral',
-          label: t('neither', neutral > 1 ? 'neutres' : 'neutre'),
-          value: neutral,
-          tone: 'soft',
-        },
-        {
-          key: 'negative',
-          label: t('unhappy', negative > 1 ? 'mécontents' : 'mécontent'),
-          value: negative,
-          tone: 'miss',
-        },
-      ]}
-    />
+    <div className="min-w-0">
+      <Segments
+        title={t('Do customers hang up happy?', 'Les clients raccrochent-ils satisfaits ?')}
+        note={t(
+          `for everybody together, from their words. ${unclear} do not say`,
+          `toute l’équipe réunie, d’après leurs mots. ${unclear} ne le ${unclear > 1 ? 'disent' : 'dit'} pas`,
+        )}
+        headings={[t('They sound', 'Avis'), 'Conversations']}
+        parts={[
+          {
+            key: 'positive',
+            label: t('satisfied', positive > 1 ? 'satisfaits' : 'satisfait'),
+            value: positive,
+            tone: 'base',
+          },
+          {
+            key: 'neutral',
+            label: t('neither', neutral > 1 ? 'neutres' : 'neutre'),
+            value: neutral,
+            tone: 'soft',
+          },
+          {
+            key: 'negative',
+            label: t('unhappy', negative > 1 ? 'mécontents' : 'mécontent'),
+            value: negative,
+            tone: 'miss',
+          },
+        ]}
+      />
+      <p className="mt-2 text-sm text-soft">
+        {t(
+          'These figures open no list: it would lead to the calls of one person, and this is about the team.',
+          'Ces chiffres n’ouvrent pas de liste : elle mènerait aux appels d’une seule personne, alors qu’on parle ici de l’équipe.',
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -595,8 +664,8 @@ export function NextSteps({ data, open, cut }: Props & { cut: boolean }) {
             className="link mt-2 print:hidden"
           >
             {lateCount === 1
-              ? t('Open this call', 'Ouvrir cet appel')
-              : t(`Open the ${lateCount} calls`, `Ouvrir les ${lateCount} appels`)}
+              ? t('Open this promise', 'Ouvrir cette promesse')
+              : t(`Open the ${lateCount} promises`, `Ouvrir les ${lateCount} promesses`)}
           </button>
         )}
       </div>
@@ -606,81 +675,109 @@ export function NextSteps({ data, open, cut }: Props & { cut: boolean }) {
 
 // ---------------------------------------------------------------- 6. Is anyone overloaded?
 
-export function People({ data, open }: Props) {
+type Person = WeeklyReport['people'][number];
+
+/** `cut`: one team or one number. What nobody took is not theirs in particular. */
+export function People({ data, open, cut }: Props & { cut: boolean }) {
   const t = useT();
   const title = t('Is anyone overloaded?', 'Quelqu’un a-t-il trop à faire ?');
-  if (!data.people.length) {
+  const unowned = cut ? 0 : data.lost.unowned;
+  if (!data.people.length && !unowned) {
     return (
       <Quiet title={title}>
-        {t('Nobody had a conversation this week.', 'Personne n’a eu de conversation cette semaine.')}
+        {t('Nobody was on the phone this week.', 'Personne n’a été au téléphone cette semaine.')}
       </Quiet>
     );
   }
+  /** Null: the row of what nobody took. */
+  const rows: (Person | null)[] = [...data.people, ...(unowned ? [null] : [])];
+  const count = (label: string, set: Opening['set'], value: (p: Person) => number) => ({
+    label,
+    figure: true,
+    cell: (p: Person | null) =>
+      p && (
+        <Figure
+          value={value(p)}
+          label={t(`${label}, ${p.name}: ${value(p)}`, `${label}, ${p.name} : ${value(p)}`)}
+          onOpen={value(p) ? () => open({ set, memberId: p.id }) : undefined}
+        />
+      ),
+  });
   return (
     <section className="min-w-0">
       <SectionTitle
         note={
           data.running
-            ? t('usual: up to the same moment', 'habituel : jusqu’au même moment')
-            : t('usual: median of the 4 weeks before', 'habituel : médiane des 4 semaines d’avant')
+            ? t(
+                'usual: conversations of the 4 weeks before, up to the same moment',
+                'habituel : conversations des 4 semaines d’avant, jusqu’au même moment',
+              )
+            : t(
+                'usual: conversations, median of the 4 weeks before',
+                'habituel : conversations, médiane des 4 semaines d’avant',
+              )
         }
       >
         {title}
       </SectionTitle>
-      <Table
-        caption={title}
-        rows={data.people}
-        rowKey={(p) => p.id}
-        columns={[
-          {
-            key: 'name',
-            label: t('Name', 'Nom'),
-            cell: (p) => (
-              <span title={p.name} className="block max-w-28 truncate sm:max-w-44">
-                {p.name}
-              </span>
-            ),
-          },
-          {
-            key: 'now',
-            label: 'Conversations',
-            figure: true,
-            cell: (p) => (
-              <Figure
-                value={p.conversations}
-                label={t(
-                  `Conversations, ${p.name}: ${p.conversations}`,
-                  `Conversations, ${p.name} : ${p.conversations}`,
-                )}
-                onOpen={p.conversations ? () => open({ set: 'conversations', memberId: p.id }) : undefined}
-              />
-            ),
-          },
-          {
-            key: 'usual',
-            label: t('Usual', 'Habituel'),
-            figure: true,
-            cell: (p) => p.usual ?? t('new', 'nouveau'),
-          },
-          {
-            key: 'owed',
-            label: t('To call back', 'À rappeler'),
-            figure: true,
-            cell: (p) =>
-              p.owed ? (
-                <Link
-                  href="/inbox"
-                  aria-label={t(`To call back, ${p.name}: ${p.owed}`, `À rappeler, ${p.name} : ${p.owed}`)}
-                  className="link"
-                >
-                  {p.owed}
-                </Link>
-              ) : (
-                0
-              ),
-          },
-        ]}
-      />
+      <div className="print:[&_td]:h-7">
+        <Table
+          caption={title}
+          rows={rows}
+          rowKey={(p) => p?.id ?? 'none'}
+          columns={[
+            {
+              key: 'name',
+              label: t('Name', 'Nom'),
+              cell: (p) =>
+                p ? (
+                  <span title={p.name} className="block max-w-28 truncate sm:max-w-56">
+                    {p.name}
+                  </span>
+                ) : (
+                  <span className="whitespace-nowrap font-normal">
+                    {t('Nobody took them yet', 'Pas encore attribués')}
+                  </span>
+                ),
+            },
+            { key: 'received', ...count(t('Received', 'Reçus'), 'open.answered', (p) => p.received) },
+            { key: 'placed', ...count(t('Placed', 'Passés'), 'calls.placed', (p) => p.placed) },
+            {
+              key: 'talk',
+              label: t('On the phone', 'Au téléphone'),
+              figure: true,
+              cell: (p) => p && (p.talkSec ? duration(p.talkSec) : 0),
+            },
+            { key: 'now', ...count('Conversations', 'conversations', (p) => p.conversations) },
+            {
+              key: 'usual',
+              label: t('Usual', 'Habituel'),
+              figure: true,
+              cell: (p) => p && (p.usual ?? t('new', 'nouveau')),
+            },
+            {
+              key: 'owed',
+              label: t('To call back today', 'À rappeler ce jour'),
+              figure: true,
+              cell: (p) => {
+                const owed = p ? p.owed : unowned;
+                const name = p?.name ?? t('nobody', 'personne');
+                return owed ? (
+                  <Link
+                    href={`/inbox?who=${p?.id ?? 'none'}`}
+                    aria-label={t(`To call back, ${name}: ${owed}`, `À rappeler, ${name} : ${owed}`)}
+                    className="link"
+                  >
+                    {owed}
+                  </Link>
+                ) : (
+                  0
+                );
+              },
+            },
+          ]}
+        />
+      </div>
     </section>
   );
 }
@@ -701,15 +798,24 @@ export function ToHear({ data }: Props) {
               'Une conversation enregistrée est tirée au hasard pour chaque jour passé. Aucune pour l’instant cette semaine.',
             )
           : t(
-              'There is no recording to listen to for this week.',
-              'Aucun enregistrement à écouter pour cette semaine.',
+              'No recording is left for this week: nothing was recorded, or it was deleted at the end of its time.',
+              'Il ne reste aucun enregistrement de cette semaine : rien n’a été enregistré, ou tout a été supprimé au terme prévu.',
             )}
       </Quiet>
     );
   }
   return (
     <section className="min-w-0">
-      <SectionTitle note={t('drawn at random, one a day', 'tirés au hasard, un par jour')}>
+      <SectionTitle
+        note={
+          data.running
+            ? t('drawn at random, one for each past day', 'tirés au hasard, un par jour passé')
+            : t(
+                'drawn at random, one a day, among the recordings still kept',
+                'tirés au hasard, un par jour, parmi les enregistrements encore conservés',
+              )
+        }
+      >
         {title}
       </SectionTitle>
       <ul className="mt-2">
@@ -724,16 +830,16 @@ export function ToHear({ data }: Props) {
             <li key={c.callId} className="border-b border-rule">
               <Link
                 href={`/calls/${c.callId}`}
-                className="focus-inset grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-1 hover:bg-sheet"
+                className="focus-inset grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-1 hover:bg-sheet @min-[820px]:min-h-9 print:min-h-7 print:py-0 @min-[820px]:grid-cols-[17rem_minmax(0,1fr)_6.5rem_11rem]"
               >
                 <span className="num truncate font-semibold">
                   {whoName(c.who, me?.workspace?.country, t)}
                 </span>
-                <span className="num text-right">{duration(c.talkSec)}</span>
+                <span className="num text-right @min-[820px]:order-1">{duration(c.talkSec)}</span>
                 <span className="truncate text-sm text-soft first-letter:uppercase">
                   {[day, c.agent].filter(Boolean).join(', ')}
                 </span>
-                <span className="text-right text-sm text-soft">
+                <span className="text-right text-sm text-soft @min-[820px]:order-1">
                   {c.reviewed ? t('commented', 'commenté') : t('no comment yet', 'pas encore commenté')}
                 </span>
               </Link>

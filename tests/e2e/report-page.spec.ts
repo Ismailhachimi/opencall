@@ -39,9 +39,17 @@ test('a manager reads the week, and opens the calls behind a figure', async ({ w
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('report-call')).toHaveCount(0);
 
-  // The number goes to the bar, where the person decides to call.
-  await page.getByRole('button', { name: /^Call \d/ }).click();
-  await expect(page.getByLabel('Number to call')).not.toHaveValue('');
+  // What anybody asks first, and the calls behind it.
+  await expect(page.getByTestId('volume')).toContainText('Calls placed0');
+  await page.getByRole('button', { name: 'Calls received: 1' }).click();
+  await expect(page.getByTestId('report-call')).toHaveCount(1);
+  await expect(page.getByTestId('report-count')).toHaveText('1 call');
+  await page.keyboard.press('Escape');
+  // Nobody took this person: the table sends to those on the page of calls.
+  await expect(page.getByRole('link', { name: 'To call back, nobody: 1' })).toHaveAttribute(
+    'href',
+    '/inbox?who=none',
+  );
 
   // Numbers are readable without the drawing.
   await page.getByRole('button', { name: 'Table' }).first().click();
@@ -60,11 +68,35 @@ test('a manager reads the week, and opens the calls behind a figure', async ({ w
   await page.reload();
   await expect(page.getByTestId('answer')).toHaveText('No calls that week.');
 
+  // One click calls the person, from the number they had dialled.
+  await page.goto('/report');
+  await page.getByRole('button', { name: /^Call \d/ }).click();
+  await expect(page.getByTestId('call-status')).toBeVisible();
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  const back = await world.lastCall((c) => c.direction === 'outbound' && !!c.endedAt);
+  expect(back).toMatchObject({ remote: world.caller, number: { id: world.number.id } });
+
   // An agent has neither the entry in the menu, nor the page, nor the data.
   const theirs = await world.sit(emma, '/report');
   await expect(theirs.getByText('Supervisors only')).toBeVisible();
   await expect(theirs.getByRole('link', { name: 'Report' })).toHaveCount(0);
   expect((await emma.api.get('/api/reports/weekly')).status()).toBe(403);
+});
+
+test('an organization without a number is told what comes first', async ({ world }) => {
+  const agent = await world.hire('Emma Agent');
+  const page = await world.sit(world.owner, '/report');
+  await expect(page.getByText('A phone number comes first')).toBeVisible();
+  // Nothing to choose and nothing to print yet.
+  await expect(page.getByLabel('Week', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Print' })).toHaveCount(0);
+  await page.goto('/live');
+  await expect(page.getByText('Nobody can call you yet')).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Add a number' }).click();
+  await expect(page).toHaveURL(/\/settings\/numbers$/);
+  // Somebody who cannot add one is told who can.
+  const theirs = await world.sit(agent, '/live');
+  await expect(theirs.getByText('An administrator can add one.')).toBeVisible();
 });
 
 test('the live page shows who waits, then who talks', async ({ world }) => {

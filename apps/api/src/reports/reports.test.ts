@@ -126,7 +126,7 @@ describe.skipIf(!url)('reports', () => {
   type Ctx = Awaited<ReturnType<typeof office_>>['ctx'];
   /** Reads the whole list, page after page, as a browser does. */
   async function list(ctx: Ctx, input: Partial<CallSetInput> & { set: CallSet }, now: Date) {
-    const { page } = await lists.open(ctx, callSetInput.parse(input), now);
+    const { page, size } = await lists.open(ctx, callSetInput.parse(input), now);
     const all: string[] = [];
     for (let before: string | undefined; ; ) {
       const calls = await page(before, 37);
@@ -135,6 +135,7 @@ describe.skipIf(!url)('reports', () => {
       before = calls.at(-1)!.id;
     }
     expect(new Set(all).size, 'no call twice').toBe(all.length);
+    expect(await size(), 'the total beside the page').toBe(all.length);
     return all;
   }
 
@@ -148,6 +149,8 @@ describe.skipIf(!url)('reports', () => {
       expect(length, `${JSON.stringify({ ...week, ...asked })}`).toBe(figure);
       seen[asked.set] = (seen[asked.set] ?? 0) + figure;
     };
+    await same(r.volume.received.value, { set: 'calls.received' });
+    await same(r.volume.placed.value, { set: 'calls.placed' });
     await same(r.lost.sameDay, { set: 'missed.same_day' });
     await same(r.lost.later, { set: 'missed.later' });
     await same(r.lost.tried, { set: 'missed.tried' });
@@ -167,6 +170,7 @@ describe.skipIf(!url)('reports', () => {
     expect(r.answered.grid.reduce((n, c) => n + c.missed, 0)).toBe(month.length);
     for (const w of r.reach.weeks) {
       await same(w.reached, { set: 'reach.reached', week: w.week });
+      await same(w.dialled, { set: 'reach.dialled', week: w.week });
       await same(w.dialled - w.reached, { set: 'reach.never', week: w.week });
     }
     const before = r.reach.weeks.slice(-5, -1).filter((w) => w.dialled);
@@ -177,7 +181,11 @@ describe.skipIf(!url)('reports', () => {
       const over = before.filter((w) => w.dialled > dialled).length;
       expect(Math.max(under, over), 'as many weeks on each side').toBeLessThanOrEqual(before.length / 2);
     }
-    for (const p of r.people) await same(p.conversations, { set: 'conversations', memberId: p.id });
+    for (const p of r.people) {
+      await same(p.conversations, { set: 'conversations', memberId: p.id });
+      await same(p.received, { set: 'open.answered', memberId: p.id });
+      await same(p.placed, { set: 'calls.placed', memberId: p.id });
+    }
     if (r.topics) {
       await same(r.topics.conversations, { set: 'conversations' });
       for (const t of r.topics.items) await same(t.value, { set: 'topic', topicId: t.id ?? undefined });
@@ -191,6 +199,7 @@ describe.skipIf(!url)('reports', () => {
     const { people } = await callbacks.view(ctx, now);
     expect(r.lost.toCallBack, 'the same people as the page of calls').toBe(people.length);
     for (const p of r.people) expect(p.owed).toBe(people.filter((c) => c.assignee?.id === p.id).length);
+    expect(r.lost.unowned).toBe(people.filter((c) => !c.assignee).length);
     return { report: r, seen };
   }
 
@@ -410,7 +419,7 @@ describe.skipIf(!url)('reports', () => {
       // Another organization spoke with the same person.
       await other.add([talkAt('2026-12-16T12:00:00+01:00', person(0), other.memberIds[0]!)]);
 
-      const { lost, answered, running } = await weekly.report(o.ctx, {}, now);
+      const { volume, lost, answered, running } = await weekly.report(o.ctx, {}, now);
       expect(running).toBe(true);
       expect(lost).toMatchObject({
         // Last week at the same moment, person 7 had not called yet.
@@ -426,6 +435,11 @@ describe.skipIf(!url)('reports', () => {
         [person(6), 1],
       ]);
       expect(answered.weeks.at(-1)).toEqual({ week: '2026-W51', answered: 1, missed: 15 });
+      // Those 16, and the 4 that came at a closed hour. Whoever hung up at once is nowhere.
+      expect(volume).toMatchObject({
+        received: { value: 20, previous: 0 },
+        placed: { value: 5, previous: 0 },
+      });
       expect((await everyFigureOpensItsList(o.ctx, {}, now)).seen['missed.untried']).toBe(2);
       expect((await weekly.report(other.ctx, {}, now)).lost.people.value).toBe(0);
 

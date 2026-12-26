@@ -14,6 +14,9 @@ export const CALL_SETS = [
   'open.answered',
   'open.missed',
   'conversations',
+  'calls.received',
+  'calls.placed',
+  'reach.dialled',
   'reach.reached',
   'reach.never',
   'topic',
@@ -57,6 +60,10 @@ export interface Count {
   value: number;
   previous: number;
 }
+export interface Average {
+  value: number | null;
+  previous: number | null;
+}
 export interface MissedPerson {
   remote: string;
   contact: { id: string; name: string; company: string } | null;
@@ -79,12 +86,27 @@ export interface MissedPerson {
   whyKind: ReasonKind | null;
   doNotCall: boolean;
 }
+/** How many calls a list holds, whatever its page. */
+export interface CallSetSize {
+  calls: number;
+}
 export interface WeeklyReport {
   week: string;
   from: string;
   to: string;
   /** The week is not over: comparisons stop at the same moment. */
   running: boolean;
+  /** From this length, a call is a conversation. Under it, an outgoing one may have reached a voicemail box. */
+  conversationSec: number;
+  volume: {
+    /** Answered or missed, open or closed. A caller who left in under 5 seconds is neither. */
+    received: Count;
+    placed: Count;
+    /** Seconds before we answered, on average. Null: no call was answered. */
+    waitSec: Average;
+    /** Seconds of an average conversation. */
+    talkSec: Average;
+  };
   lost: {
     people: Count;
     sameDay: number;
@@ -95,6 +117,9 @@ export interface WeeklyReport {
     hidden: number;
     /** People on the list "To call back" at this moment: the whole organization, whatever the week. */
     toCallBack: number;
+    /** Those of `toCallBack` that nobody took. */
+    unowned: number;
+    /** The ten oldest that nobody called back. */
     oldest: MissedPerson[];
   };
   answered: {
@@ -138,8 +163,18 @@ export interface WeeklyReport {
   /**
    * Alphabetical. Counts only: nothing here comes from a model. `usual` is the middle of their four weeks before, up
    * to the same moment. Null: new here. `owed` counts the people of the list "To call back" they took.
+   * `received` are the calls they answered. `talkSec` is the time on the phone, short calls included.
    */
-  people: { id: string; name: string; conversations: number; usual: number | null; owed: number }[];
+  people: {
+    id: string;
+    name: string;
+    received: number;
+    placed: number;
+    talkSec: number;
+    conversations: number;
+    usual: number | null;
+    owed: number;
+  }[];
   /**
    * Drawn at random, not chosen by a model: one recorded conversation for each past day of the week, five at
    * most. Never one of the reader's own: nobody reviews their own calls.

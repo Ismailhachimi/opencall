@@ -16,7 +16,12 @@ test('a supervisor starts the pages, writes one, and an agent finds it', async (
   await expect(page.getByRole('treeitem', { level: 2 }).first()).toBeVisible();
 
   await page.getByRole('link', { name: 'New page' }).click();
+  // The button is always there to press. Without a title, it says what is missing and where.
+  await save(page);
+  await expect(page.getByText('A page needs a title.')).toBeVisible();
+  await expect(page.getByLabel('Title')).toBeFocused();
   await page.getByLabel('Title').fill('Delivery times');
+  await expect(page.getByText('A page needs a title.')).toHaveCount(0);
   await page.getByLabel('Folder', { exact: true }).selectOption({ label: 'New folder…' });
   await page.getByLabel('Name of the new folder').fill('Delivery');
   await say(page).fill('Count five working days.');
@@ -130,7 +135,7 @@ test('folders are renamed, moved and deleted with the keyboard, and the bin give
     .click();
   await expect(row(page, 'Repairs')).toHaveCount(0);
   await page.goto('/knowledge?view=bin');
-  await page.getByRole('button', { name: /Take back/ }).click();
+  await page.getByRole('button', { name: 'Restore Repairs' }).click();
   await expect(row(page, 'Repairs')).toBeVisible();
 });
 

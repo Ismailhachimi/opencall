@@ -1,6 +1,7 @@
 'use client';
 import type { CallView, MemberPresence, MemberView } from '@opencall/contracts';
 import { ArrowDownLeft, ArrowUpRight, Headphones, Square } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { clock, phoneName } from '@/lib/format';
 import { localeOf, useLanguage, useT } from '@/lib/i18n';
@@ -9,7 +10,7 @@ import { useActiveCalls, useCan, useMe, useMembers, useNumbers, usePresenceNames
 import { run } from '@/phone/run';
 import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
-import { Button, Failure, PageHeader, PresenceDot, SectionTitle, Skeleton } from '@/ui/kit';
+import { Button, Empty, Failure, PageHeader, PresenceDot, SectionTitle, Skeleton } from '@/ui/kit';
 import { answer, closedUntil } from './answer';
 
 const isWaiting = (call: CallView) => call.direction === 'inbound' && call.status === 'ringing';
@@ -22,6 +23,10 @@ export default function LivePage() {
   const calls = useActiveCalls();
   const members = useMembers();
   const closed = useClosed();
+  const { data: numbers } = useNumbers();
+  const { data: me } = useMe();
+  const supervisor = useCan('supervisor');
+  const onCall = usePhone((s) => !!s.live.current);
   if (calls.isError || members.isError) {
     return (
       <Page>
@@ -36,8 +41,17 @@ export default function LivePage() {
       </Page>
     );
   }
+  if (numbers && !numbers.length && !calls.data.length) {
+    return (
+      <Page>
+        <NoNumber />
+      </Page>
+    );
+  }
   const waiting = calls.data.filter(isWaiting).sort(oldestFirst);
   const others = calls.data.filter((c) => !isWaiting(c)).sort(oldestFirst);
+  const messages = others.filter((c) => c.status === 'voicemail');
+  const talking = others.filter((c) => c.status !== 'voicemail');
   const available = members.data.filter((m) => m.presence === 'available').length;
   return (
     <Page>
@@ -58,20 +72,59 @@ export default function LivePage() {
             </Calls>
             <Calls
               title={t('On the phone', 'Au téléphone')}
+              note={
+                supervisor &&
+                onCall &&
+                talking.some((c) => c.status === 'in_progress' && c.agent?.id !== me?.member?.id) &&
+                t(
+                  'finish your call to listen to one of these',
+                  'terminez votre appel pour en écouter un autre',
+                )
+              }
               empty={t(
                 'Nobody is on the phone. Calls appear here the moment they start.',
                 'Personne n’est au téléphone. Les appels apparaissent ici dès qu’ils commencent.',
               )}
             >
-              {others.map((call) => (
+              {talking.map((call) => (
                 <Talking key={call.id} call={call} />
               ))}
             </Calls>
+            {messages.length > 0 && (
+              <Calls title={t('Leaving a message', 'Laissent un message')}>
+                {messages.map((call) => (
+                  <Talking key={call.id} call={call} />
+                ))}
+              </Calls>
+            )}
           </div>
           <Team members={members.data} />
         </div>
       </div>
     </Page>
+  );
+}
+
+/** Nobody can call: saying who is free would only hide it. */
+function NoNumber() {
+  const t = useT();
+  const router = useRouter();
+  const admin = useCan('admin');
+  return (
+    <Empty title={t('Nobody can call you yet', 'Personne ne peut encore vous appeler')}>
+      <p>
+        {t(
+          'There is no phone number. Once there is one, its calls appear here the moment they start.',
+          'Il n’y a pas de numéro de téléphone. Dès qu’il y en aura un, ses appels apparaîtront ici.',
+        )}{' '}
+        {!admin && t('An administrator can add one.', 'Un administrateur peut en ajouter un.')}
+      </p>
+      {admin && (
+        <Button className="mt-4" onClick={() => router.push('/settings/numbers')}>
+          {t('Add a number', 'Ajouter un numéro')}
+        </Button>
+      )}
+    </Empty>
   );
 }
 
@@ -104,7 +157,8 @@ function Calls({
 }: {
   title: string;
   note?: ReactNode;
-  empty: string;
+  /** Without it, the section is only there with calls. */
+  empty?: string;
   children: ReactNode[];
 }) {
   return (
@@ -173,13 +227,11 @@ function Talking({ call }: { call: CallView }) {
   const Icon = inbound ? ArrowDownLeft : ArrowUpRight;
   const canListen = supervisor && call.status === 'in_progress' && call.agent?.id !== me?.member?.id;
   const state =
-    call.status === 'voicemail'
-      ? t('leaving a message', 'laisse un message')
-      : call.status === 'ringing'
-        ? t('calling', 'appel en cours')
-        : call.onHold
-          ? t('on hold', 'en attente')
-          : null;
+    call.status === 'ringing'
+      ? t('calling', 'appel en cours')
+      : call.onHold
+        ? t('on hold', 'en attente')
+        : null;
   const who =
     call.agent?.name ??
     (call.status === 'voicemail' ? t('Voicemail', 'Messagerie') : t('In transfer', 'En transfert'));
@@ -207,13 +259,8 @@ function Talking({ call }: { call: CallView }) {
           <Button size="sm" onClick={phone.stopListening}>
             <Square size={16} /> {t('Stop', 'Arrêter')}
           </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={onCall}
-            onClick={() => run(() => phone.listen(call.id))}
-          >
+        ) : onCall ? null : (
+          <Button size="sm" variant="secondary" onClick={() => run(() => phone.listen(call.id))}>
             <Headphones size={16} /> {t('Listen', 'Écouter')}
           </Button>
         ))}

@@ -77,11 +77,11 @@ export function Bin() {
               <Button
                 size="sm"
                 variant="secondary"
-                aria-label={t(`Take back ${page.title}`, `Reprendre ${page.title}`)}
+                aria-label={t(`Restore ${page.title}`, `Restaurer ${page.title}`)}
                 busy={restore.isPending && restore.variables?.id === page.id}
                 onClick={() => restore.mutate(page)}
               >
-                {t('Take back', 'Reprendre')}
+                {t('Restore', 'Restaurer')}
               </Button>
             </li>
           ))}

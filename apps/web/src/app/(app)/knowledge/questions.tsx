@@ -163,8 +163,8 @@ function Question({
               <span className="min-w-0 break-words">{t(`“${call.quote}”`, `« ${call.quote} »`)}</span>
               <Link href={callHref(call.callId, call)} className="num link shrink-0 text-sm max-lg:py-3">
                 {t(
-                  `${dayName(call.at, language, t)}, at ${clock(call.atMs / 1000)}`,
-                  `${dayName(call.at, language, t)}, à ${clock(call.atMs / 1000)}`,
+                  `${dayName(call.at, language, t)}, listen at ${clock(call.atMs / 1000)}`,
+                  `${dayName(call.at, language, t)}, écouter à ${clock(call.atMs / 1000)}`,
                 )}
               </Link>
             </li>

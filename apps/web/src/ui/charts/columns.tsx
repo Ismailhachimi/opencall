@@ -1,11 +1,12 @@
 'use client';
-import { useLanguage, useT } from '@/lib/i18n';
+import { useLanguage } from '@/lib/i18n';
 import { Chart, Key, Tip, type Tone, useMarks, useWidth } from './frame';
 
 const FILLS: Record<Tone, string> = {
   ink: 'fill-ink',
   base: 'fill-chart-base',
   soft: 'fill-chart-soft',
+  near: 'fill-chart-near',
   miss: 'fill-chart-miss',
 };
 /** 1, 2 or 5 times a power of ten: the scale has round numbers, and its middle is a whole one. */
@@ -20,6 +21,7 @@ function roundUp(max: number) {
 export function Columns({
   title,
   note,
+  heading,
   series,
   items,
   height = 176,
@@ -28,6 +30,8 @@ export function Columns({
 }: {
   title: string;
   note?: string;
+  /** What `label` is, at the top of the table. */
+  heading: string;
   series: { key: string; label: string; tone: Tone }[];
   /** `partial`: this period is not over. Its column is lighter. */
   items: { key: string; label: string; values: number[]; partial?: boolean }[];
@@ -36,7 +40,6 @@ export function Columns({
   reference?: { value: number; label: string; span: number };
   onOpen?: (key: string) => void;
 }) {
-  const t = useT();
   const { language } = useLanguage();
   const [ref, width] = useWidth<HTMLDivElement>();
   const { active, mark, group } = useMarks(items.length);
@@ -56,7 +59,7 @@ export function Columns({
       title={title}
       note={note}
       data={{
-        columns: [t('Date', 'Date'), ...series.map((s) => s.label)],
+        columns: [heading, ...series.map((s) => s.label)],
         rows: items.map((i) => [i.label, ...i.values.map((v) => number.format(v))]),
       }}
     >
