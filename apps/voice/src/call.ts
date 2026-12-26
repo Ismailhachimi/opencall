@@ -10,6 +10,7 @@ import { Mouth } from './audio/mouth.js';
 import { EAR_FRAME_MS } from './audio/sound.js';
 import { SpeechDetector } from './audio/vad.js';
 import { enter, type LiveKitAccess } from './room.js';
+import { Refused } from './stages/fetch.js';
 import { type Hearing, hearingOf } from './stages/hearing.js';
 import { speakingOf } from './stages/speaking.js';
 import { thinkingOf } from './stages/thinking.js';
@@ -273,22 +274,31 @@ export class Call {
 
   // ------------------------------------------------------------------ Telling the engine
 
-  private report(state: AssistantReport['state'], why?: string) {
+  private report(state: AssistantReport['state'], why?: string, refused?: Refused) {
     const { version, callId } = this.first;
-    const report = { version, seq: this.seq++, state, why, ...this.talk.state, used: { ...this.used } };
+    const report = {
+      version,
+      seq: this.seq++,
+      state,
+      why: why?.slice(0, 300),
+      refused: refused?.told,
+      ...this.talk.state,
+      used: { ...this.used },
+    };
     this.reports = this.reports.then(() => this.options.api.report(callId, report));
     this.reports.catch(() => this.stopped.abort());
   }
 
   /** Nothing more is said here. The engine hangs up, or plays the voicemail. */
-  private finish(state: 'done' | 'voicemail', why?: string) {
+  private finish(state: 'done' | 'voicemail', why?: string, refused?: Refused) {
     if (this.stopped.signal.aborted) return;
     if (why) console.log(`[${this.first.room}] over: ${state}, ${why}`);
-    if (this.talk) this.report(state, why);
+    if (this.talk) this.report(state, why, refused);
     this.stopped.abort();
   }
   private fail(error: unknown) {
-    this.finish('voicemail', error instanceof Error ? error.message : String(error));
+    const why = error instanceof Error ? error.message : String(error);
+    this.finish('voicemail', why, error instanceof Refused ? error : undefined);
   }
   /** This worker stops: the caller must not wait for it. */
   quit() {

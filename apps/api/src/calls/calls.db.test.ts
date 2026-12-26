@@ -18,6 +18,7 @@ import type { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import { Eraser } from '../privacy/eraser.js';
 import { PhoneRules } from '../privacy/rules.js';
 import { PrivacySettings } from '../privacy/settings.js';
+import type { Devices } from '../realtime/devices.js';
 import type { Presence } from '../realtime/presence.js';
 import type { Realtime } from '../realtime/realtime.js';
 import type { Allowance } from '../telephony/allowance.js';
@@ -142,6 +143,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
       makeRecorder(),
       { changed: () => {}, live: () => {} } as unknown as Realtime,
       presence,
+      { ring: async () => {} } as unknown as Devices,
       new Directory(db, presence),
       new CallViews(db, new PrivacySettings(db), rules),
       { emit } as unknown as WebhookDispatcher,

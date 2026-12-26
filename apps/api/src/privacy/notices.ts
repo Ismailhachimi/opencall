@@ -102,7 +102,7 @@ export class Notices {
       if (text !== notice?.text) toSay.push({ id: number.id, text, language });
     }
     for (const { id, text, language } of toSay) {
-      await this.telephony.setPromptText(workspaceId, id, 'notice', text, language);
+      await this.telephony.setPromptText(workspaceId, id, 'notice', text, language, true);
     }
   }
 

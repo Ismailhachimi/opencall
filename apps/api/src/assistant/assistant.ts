@@ -4,6 +4,7 @@ import {
   type AssistantContext,
   type AssistantReport,
   type AssistantView,
+  type KeptMoney,
   phoneCountry,
   VOICE_ALIVE_KEY,
   VOICE_ORDER_KEY,
@@ -15,13 +16,15 @@ import { type Db, schema, type Tx } from '@opencall/db';
 import { and, eq, gte, isNull, ne, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { Budget } from '../ai/budget.js';
+import { fromStatus } from '../ai/provider.js';
+import { AiSettings } from '../ai/settings.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { DB, REDIS } from '../common/infra.module.js';
 import { Gaps } from '../knowledge/gaps.js';
 import { Knowledge } from '../knowledge/knowledge.js';
 import { PhoneRules } from '../privacy/rules.js';
 import { languageOfNumber } from './greeting.js';
-import { AssistantStages, PAGES_TOKENS } from './stages.js';
+import { AssistantStages, costOf, type Equipment, PAGES_TOKENS, worstOf } from './stages.js';
 
 const { calls, callRequests, numbers, prompts, workspaces } = schema;
 type Call = typeof calls.$inferSelect;
@@ -41,6 +44,7 @@ export class Assistant {
     @Inject(CONFIG) private readonly config: Config,
     private readonly stages: AssistantStages,
     private readonly budget: Budget,
+    private readonly settings: AiSettings,
     private readonly knowledge: Knowledge,
     private readonly gaps: Gaps,
     private readonly rules: PhoneRules,
@@ -48,24 +52,36 @@ export class Assistant {
 
   /** For the page of a number. */
   async view(workspaceId: string): Promise<AssistantView> {
-    const [equipment, alive, spent, { pages, ...others }] = await Promise.all([
+    const [equipment, alive, { pages, ...others }] = await Promise.all([
       this.stages.of(workspaceId),
       this.redis.exists(VOICE_ALIVE_KEY),
-      this.budget.spentMicros(workspaceId),
       this.knowledge.publicPages(workspaceId, PAGES_TOKENS),
     ]);
     const missing = !alive
       ? 'off'
       : typeof equipment === 'string'
         ? equipment
-        : spent + equipment.worst > equipment.setup.limitMicros
-          ? 'money'
-          : null;
+        : (await this.affordable(workspaceId, equipment))
+          ? null
+          : 'money';
     return { missing, pages: pages.length, ...others };
   }
 
+  /** Each payer has a limit, and one conversation may have two. */
+  private async affordable(workspaceId: string, { paid }: Equipment): Promise<boolean> {
+    for (const payer of ['workspace', 'server'] as const) {
+      const theirs = paid.filter((p) => p.route.paidBy === payer);
+      if (!theirs.length) continue;
+      const worst = theirs.reduce((sum, p) => sum + worstOf(p), 0);
+      const spent = await this.budget.spentMicros(workspaceId, payer);
+      if (spent + worst > theirs[0]!.route.limitMicros) return false;
+      if (payer === 'server' && (await this.budget.serverLimitReached())) return false;
+    }
+    return true;
+  }
+
   /** Keeps the money of one conversation aside. Null: there is something missing, and the log says what. */
-  async reserve(workspaceId: string, callId: string | null): Promise<string | null> {
+  async reserve(workspaceId: string, callId: string | null): Promise<KeptMoney[] | null> {
     const no = (why: string) => {
       this.log.warn(`No conversation for organization ${workspaceId}: ${why}`);
       return null;
@@ -73,24 +89,26 @@ export class Assistant {
     if (!(await this.redis.exists(VOICE_ALIVE_KEY))) return no('no voice worker is running');
     const equipment = await this.stages.of(workspaceId);
     if (typeof equipment === 'string') return no(`${equipment} is missing`);
-    const { setup, worst } = equipment;
-    const usageId = await this.budget.reserve(setup.limitMicros, worst, {
-      workspaceId,
-      callId,
-      paidByServer: setup.source === 'server' || !!this.config.ELEVENLABS_API_KEY,
-      purpose: 'assistant',
-      provider: setup.provider,
-      model: setup.models.insight,
-    });
-    return usageId ?? no('the limit of the month is reached');
+    const kept: KeptMoney[] = [];
+    for (const paid of equipment.paid) {
+      const { step, purpose, route, price } = paid;
+      const use = { workspaceId, callId, purpose, costMicros: worstOf(paid) };
+      const id = await this.budget.reserve(route, use);
+      if (!id) {
+        await this.release(kept);
+        return no('the limit of the month is reached');
+      }
+      kept.push({ id, step, price });
+    }
+    return kept;
   }
 
-  release(usageId: string) {
-    return this.budget.release(usageId);
+  async release(kept: KeptMoney[]) {
+    for (const { id } of kept) await this.budget.release(id);
   }
 
   /** What to play first, and the money. Null: this caller gets the voicemail. */
-  async prepare(call: Call): Promise<{ greeting: string; usageId: string } | null> {
+  async prepare(call: Call): Promise<{ greeting: string; kept: KeptMoney[] } | null> {
     const [greeting] = await this.db
       .select({ file: prompts.file })
       .from(prompts)
@@ -98,12 +116,12 @@ export class Assistant {
     if (!greeting) return null;
     // They refused once that a machine writes down what they say.
     if ((await this.rules.of(call.workspaceId, call.remote)).neverRecord) return null;
-    const usageId = await this.reserve(call.workspaceId, call.id);
-    return usageId ? { greeting: greeting.file, usageId } : null;
+    const kept = await this.reserve(call.workspaceId, call.id);
+    return kept && { greeting: greeting.file, kept };
   }
 
   /** Takes one of the places. One caller after the other, so that nobody takes the same. */
-  async claim(tx: Tx, call: Call, version: string, usageId: string): Promise<boolean> {
+  async claim(tx: Tx, call: Call, version: string, kept: KeptMoney[]): Promise<boolean> {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('assistant', 0))`);
     const now = await tx.$count(
       callRequests,
@@ -123,7 +141,7 @@ export class Assistant {
       );
     if (theirs!.count >= CALLS_A_DAY) return false;
     const { id: callId, workspaceId } = call;
-    await tx.insert(callRequests).values({ callId, workspaceId, version, usageId });
+    await tx.insert(callRequests).values({ callId, workspaceId, version, kept });
     return true;
   }
 
@@ -188,11 +206,28 @@ export class Assistant {
   }
 
   /** The conversation is over: what it really cost replaces what was kept aside. */
-  async settle(workspaceId: string, usageId: string, used: AssistantReport['used']) {
+  async settle(kept: KeptMoney[], used: AssistantReport['used']) {
+    for (const { id, step, price } of kept) {
+      const real = {
+        thinking: {
+          inputTokens: used.input,
+          cacheWriteTokens: used.cacheWrite,
+          cacheReadTokens: used.cacheRead,
+          outputTokens: used.output,
+        },
+        hearing: { seconds: Math.ceil(used.heardMs / 1000) },
+        speaking: { characters: used.characters },
+      }[step];
+      await this.budget.settle(id, costOf(step, price, used), real);
+    }
+  }
+
+  /** A service refused in the middle of a call. When only a person can repair it, the next callers do not wait for it. */
+  async refused(workspaceId: string, { step, status, detail }: NonNullable<AssistantReport['refused']>) {
     const equipment = await this.stages.of(workspaceId);
-    // The key was removed in between: the reservation stays.
-    if (typeof equipment === 'string') return;
-    await this.budget.settle(usageId, equipment.setup.models.insight, used, equipment.costOf(used));
+    const { fix, message } = fromStatus(status, detail);
+    if (typeof equipment === 'string' || !fix) return;
+    await this.settings.pause(workspaceId, equipment.routes[step], fix, message);
   }
 
   /** Questions of callers that no public page answers join those of the knowledge base. */

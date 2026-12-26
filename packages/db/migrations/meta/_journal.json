@@ -54,8 +54,36 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1798323558212,
-      "tag": "0007_assistant",
+      "when": 1798322973952,
+      "tag": "0007_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798323691739,
+      "tag": "0008_follow_up_message",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798324029530,
+      "tag": "0009_pause_after_calls",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798324089530,
+      "tag": "0010_models_and_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798324149530,
+      "tag": "0011_assistant",
       "breakpoints": true
     }
   ]

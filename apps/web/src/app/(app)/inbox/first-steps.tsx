@@ -1,12 +1,12 @@
 'use client';
-import { type ConnectionView, formatPhone, type InvitationView } from '@opencall/contracts';
+import { type ConnectionView, formatPhone, type InvitationView, type NumberView } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Circle, CircleCheck, X } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { useCalls, useCan, useMe, useMembers, useNumbers } from '@/lib/queries';
+import { useCalls, useCan, useContacts, useMe, useMembers, useNumbers } from '@/lib/queries';
 import { usePreferences } from '@/phone/preferences';
 import { Dialog, IconButton, SectionTitle } from '@/ui/kit';
 import { Headset } from '../sound';
@@ -46,6 +46,7 @@ function Steps({ onHide }: { onHide: () => void }) {
   const micHeard = usePreferences((s) => s.micHeard);
   const { data: numbers } = useNumbers();
   const { data: members } = useMembers();
+  const { data: contacts } = useContacts('');
   const { data: calls } = useCalls(`view=all&limit=${STARTED}`);
   const { data: invitations } = useQuery({
     queryKey: ['members', 'invitations'],
@@ -57,11 +58,14 @@ function Steps({ onHide }: { onHide: () => void }) {
   });
   const [trying, setTrying] = useState(false);
   // All of it, or nothing: a step must not look undone while we ask.
-  if (!numbers || !members || !calls || !invitations || !connections || calls.length >= STARTED) return null;
+  if (!numbers || !members || !contacts || !calls || !invitations || !connections) return null;
+  if (calls.length >= STARTED) return null;
 
   const number = numbers[0];
   const talked = calls.some((c) => c.agent && c.answeredAt);
-  const simulated = connections.some((c) => c.id === number?.connectionId && c.kind === 'simulator');
+  const pretend = (n?: NumberView) =>
+    connections.some((c) => c.id === n?.connectionId && c.kind === 'simulator');
+  const simulated = pretend(number);
   /** The page of the number, when there is one. */
   const ofNumber = (about: string) =>
     number
@@ -70,8 +74,13 @@ function Steps({ onHide }: { onHide: () => void }) {
   const steps: Step[] = [
     {
       title: t('Choose a phone number', 'Choisir un numéro de téléphone'),
-      about: t('The one your customers dial.', 'Celui que vos clients composent.'),
-      done: !!number,
+      about: number
+        ? t(
+            'Yours is a pretend one: customers cannot dial it.',
+            'Le vôtre est un numéro d’essai : un client ne peut pas le composer.',
+          )
+        : t('The one your customers dial.', 'Celui que vos clients composent.'),
+      done: numbers.some((n) => !pretend(n)),
       go: '/settings/numbers',
     },
     {
@@ -96,6 +105,13 @@ function Steps({ onHide }: { onHide: () => void }) {
       done: members.length > 1 || invitations.length > 0,
       optional: true,
       go: '/settings/team',
+    },
+    {
+      title: t('Bring your contacts', 'Apporter vos contacts'),
+      about: t('From a file. You see who is calling.', 'Depuis un fichier. Vous voyez qui appelle.'),
+      done: contacts.length > 0,
+      optional: true,
+      go: '/contacts?import',
     },
     {
       title: t('Make a test call', 'Faire un appel test'),

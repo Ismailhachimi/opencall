@@ -37,7 +37,15 @@ const good: RecordOutput = {
   topic: 1,
   outcome: { text: 'Nous rappelons mardi.', evidence: quote(3) },
   decisions: [],
-  next_steps: [{ evidence: quote(3), text: 'Rappeler', due: '2026-01-06', owner: 'agent' }],
+  next_steps: [
+    {
+      evidence: quote(3),
+      text: 'Rappeler',
+      due: '2026-01-06',
+      owner: 'agent',
+      to_customer: 'Je vous rappelle mardi.',
+    },
+  ],
   objections: [{ evidence: quote(4), answer: quote(5), kind: 'price' }],
   chapters: [
     { line: 2, title: 'Livraison' },
@@ -47,7 +55,7 @@ const good: RecordOutput = {
   speaks_to_ai: true,
 };
 const build = (change: Partial<RecordOutput> = {}, mood: Parameters<typeof toContent>[1] = null) =>
-  toContent({ ...good, ...change }, mood, lines, call, topics, [page]);
+  toContent({ ...good, ...change }, mood, lines, call, topics, [page], 'fr');
 
 describe('the record of a call', () => {
   it('keeps what is proven', () => {
@@ -61,6 +69,29 @@ describe('the record of a call', () => {
     expect(build({ questions: [{ ...good.questions[0]!, page: 1 }] }).content.questions[0]!.documentId).toBe(
       'p1',
     );
+  });
+  it('prepares a message from the promises that are proven, and only from them', () => {
+    const [ours] = good.next_steps;
+    const theirs = {
+      ...ours!,
+      owner: 'customer' as const,
+      evidence: quote(4),
+      to_customer: 'Vous y réfléchissez.',
+    };
+    const lie = {
+      ...ours!,
+      evidence: { line: 3, quote: 'Je vous offre la pose gratuite' },
+      to_customer: 'Pose offerte.',
+    };
+    expect(build({ next_steps: [ours!, lie, theirs] }).content.message).toMatchObject({
+      language: 'fr',
+      lines: [
+        { text: 'Je vous rappelle mardi.', ours: true, evidence: { atMs: 10_000 } },
+        { text: 'Vous y réfléchissez.', ours: false },
+      ],
+    });
+    expect(build({ next_steps: [theirs] }).content.message).toBeUndefined();
+    expect(build({ next_steps: [lie] }).content.message).toBeUndefined();
   });
   it('drops every statement whose quote was never said', () => {
     const lie = { line: 3, quote: 'Je vous offre la livraison gratuite' };

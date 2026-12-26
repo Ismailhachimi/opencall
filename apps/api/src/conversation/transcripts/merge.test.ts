@@ -1,10 +1,44 @@
 import type { TranscriptSegment } from '@opencall/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Side } from '../../common/sound.js';
-import { believable, bodyOf, gainFor, languageCode, merge, piecesOf, read } from './merge.js';
+import { believable, bodyOf, gainFor, languageCode, merge, piecesOf, read, sentencesOf } from './merge.js';
 
 const MINUTE = 240; // quarters of a second
 const speech = (steps: number) => Array.from({ length: steps }, () => 0.1);
+
+describe('sentences, for a service that gives no times', () => {
+  const cut = (steps: number[]) => sentencesOf({ loud: 1, steps }, steps.length * 250);
+  const quiet = (steps: number) => Array<number>(steps).fill(0.001);
+
+  it('sends each run of voice alone, with a little silence around it', () => {
+    const steps = [
+      ...quiet(8),
+      ...speech(8),
+      ...quiet(2),
+      ...speech(4),
+      ...quiet(20),
+      ...speech(4),
+      ...quiet(8),
+    ];
+    expect(cut(steps)).toEqual([
+      [1750, 5750],
+      [10_250, 11_750],
+    ]);
+    expect(cut(quiet(40)), 'nobody speaks').toEqual([]);
+  });
+
+  it('cuts a long run where it is the most quiet, and loses nothing', () => {
+    const steps = speech(5 * MINUTE);
+    for (let i = 0; i < steps.length; i += 70) steps[i] = 0.05;
+    const sentences = cut(steps);
+    expect(sentences[0]).toEqual([0, 70 * 250]);
+    expect(sentences.at(-1)![1]).toBe(5 * 60_000);
+    for (const [i, [from, to]] of sentences.entries()) {
+      if (i) expect(from).toBe(sentences[i - 1]![1]);
+      expect(to - from).toBeLessThanOrEqual(20_000);
+    }
+  });
+});
 
 describe('pieces', () => {
   it('keeps a short recording whole, up to its real end', () => {
@@ -102,6 +136,10 @@ describe('answers', () => {
     ['fr', 'fr'],
     ['klingon', null],
     [null, null],
+    ['fra', 'fr'],
+    ['eng', 'en'],
+    ['yue', null],
+    ['?', null],
   ])('language %s', (name, code) => expect(languageCode(name)).toBe(code));
 });
 

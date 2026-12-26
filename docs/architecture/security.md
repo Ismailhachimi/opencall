@@ -24,7 +24,7 @@
 
 ## Secrets
 
-- Carrier credentials and the key of the language model are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
+- Carrier credentials and the keys of the models are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
 - `.env` holds the server secrets, readable by its owner only. **Losing `APP_SECRET` means connecting carriers again.**
 
 - The voice worker gets the keys of the services it uses, and the public pages, from the API, once per call and in memory only. It signs its request with the LiveKit secret. Neither passes through Redis, a room or a log.
@@ -32,16 +32,18 @@
 
 ## Edges
 
-| Entry                | Protection                                                                                                                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Passwords            | 30 attempts a minute per address, sign-in form cannot be sent before the page is ready                                                                                                                                              |
-| WebSocket            | Session cookie and origin check                                                                                                                                                                                                     |
-| LiveKit events       | Signed, and not reachable from outside: the gateway does not route `/internal`                                                                                                                                                      |
-| Webhooks we send     | Private addresses refused at the connection itself, no redirects. Signed with HMAC-SHA256                                                                                                                                           |
-| SIP port             | Allowed addresses per carrier. Also close it in the firewall                                                                                                                                                                        |
-| Registration gateway | Port 5070 answers only calls that carry the secret word of our registration. Each connection has its own password with LiveKit, so it can only ring its own numbers                                                                 |
-| Carrier addresses    | Private, loopback and link-local addresses refused, SRV records included: when connecting, at each outgoing call and each time an account is sent to the gateway. A name that changes between our check and the call can still pass |
-| Uploaded audio       | Always converted by FFmpeg, never served as received                                                                                                                                                                                |
+| Entry                 | Protection                                                                                                                                                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passwords             | 30 attempts a minute per address, sign-in form cannot be sent before the page is ready                                                                                                                                              |
+| WebSocket             | Session cookie and origin check                                                                                                                                                                                                     |
+| LiveKit events        | Signed, and not reachable from outside: the gateway does not route `/internal`                                                                                                                                                      |
+| Webhooks we send      | Private addresses refused at the connection itself, no redirects. Signed with HMAC-SHA256                                                                                                                                           |
+| Devices that ring     | A wake-up carries nothing about the call: Google, Apple or Mozilla learn that something happens, never who calls. The device then asks this server, with the session of its owner. Private addresses refused, as for webhooks       |
+| SIP port              | Allowed addresses per carrier. Also close it in the firewall                                                                                                                                                                        |
+| Registration gateway  | Port 5070 answers only calls that carry the secret word of our registration. Each connection has its own password with LiveKit, so it can only ring its own numbers                                                                 |
+| Carrier addresses     | Private, loopback and link-local addresses refused, SRV records included: when connecting, at each outgoing call and each time an account is sent to the gateway. A name that changes between our check and the call can still pass |
+| Models and their keys | A key only goes to the address it came with: a new address asks for the key again. An address typed by an organization must be public, checked at each connection. Sound from a service is always converted by FFmpeg               |
+| Uploaded audio        | Always converted by FFmpeg, never served as received                                                                                                                                                                                |
 
 ## Toll fraud
 

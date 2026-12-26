@@ -14,7 +14,11 @@ import { sql } from 'drizzle-orm';
 import { AiController } from './ai/ai.controller.js';
 import { Ai } from './ai/ai.js';
 import { Budget } from './ai/budget.js';
+import { Models } from './ai/models.js';
+import { ModelRouter } from './ai/router.js';
 import { AiSettings } from './ai/settings.js';
+import { Speech } from './ai/speech.js';
+import { Voices } from './ai/voices.js';
 import { AssistantController, AssistantWorkerController } from './assistant/assistant.controller.js';
 import { Assistant } from './assistant/assistant.js';
 import { Greeting } from './assistant/greeting.js';
@@ -43,7 +47,6 @@ import { Pipeline } from './conversation/pipeline.js';
 import { Recovery } from './conversation/recovery.js';
 import { ReviewsController } from './conversation/reviews/reviews.controller.js';
 import { SpokenCalls } from './conversation/spoken.js';
-import { Speech } from './conversation/transcripts/speech.js';
 import { TranscriptsController } from './conversation/transcripts/transcripts.controller.js';
 import { Transcripts } from './conversation/transcripts/transcripts.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
@@ -62,6 +65,7 @@ import { PrivacyController } from './privacy/privacy.controller.js';
 import { Retention } from './privacy/retention.js';
 import { PhoneRules } from './privacy/rules.js';
 import { PrivacySettings } from './privacy/settings.js';
+import { Devices, DevicesController } from './realtime/devices.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Callbacks } from './reports/callbacks.js';
@@ -165,11 +169,13 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     KnowledgeController,
     AssistantController,
     AssistantWorkerController,
+    DevicesController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
     { provide: APP_GUARD, useClass: AccessGuard },
     Identity,
+    Devices,
     Presence,
     Realtime,
     Directory,
@@ -192,7 +198,10 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     WebhookDispatcher,
     Pipeline,
     Budget,
+    ModelRouter,
     AiSettings,
+    Voices,
+    Models,
     Speech,
     Transcripts,
     AccessLog,

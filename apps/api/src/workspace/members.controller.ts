@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Put,
   Req,
 } from '@nestjs/common';
@@ -61,6 +62,12 @@ export class MembersController {
     await this.db.update(members).set(input).where(eq(members.id, ctx.memberId));
     this.realtime.changed(ctx.workspaceId, 'members');
     if (input.availability === 'available') await this.engine.offerWaitingCalls(ctx.workspaceId);
+  }
+
+  /** Ends the pause after a call: the next one may ring now. */
+  @Post('me/ready')
+  ready(@Ctx() ctx: Context) {
+    return this.engine.endPause(ctx.workspaceId, ctx.memberId);
   }
 
   /** The same name in every organization of the person. */

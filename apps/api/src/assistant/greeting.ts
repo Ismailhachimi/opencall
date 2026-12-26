@@ -2,9 +2,10 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs
 import { assistantNotice, companyLanguage, type NoticeLanguage, phoneCountry } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, eq, ne } from 'drizzle-orm';
+import { ModelRouter } from '../ai/router.js';
+import { Voices } from '../ai/voices.js';
 import { DB } from '../common/infra.module.js';
 import { Telephony } from '../telephony/telephony.service.js';
-import { AssistantStages } from './stages.js';
 
 const { numbers, prompts, workspaces } = schema;
 
@@ -21,7 +22,8 @@ export class Greeting implements OnApplicationBootstrap {
 
   constructor(
     @Inject(DB) private readonly db: Db,
-    private readonly stages: AssistantStages,
+    private readonly router: ModelRouter,
+    private readonly voices: Voices,
     private readonly telephony: Telephony,
   ) {}
 
@@ -54,34 +56,22 @@ export class Greeting implements OnApplicationBootstrap {
       .innerJoin(workspaces, eq(workspaces.id, numbers.workspaceId))
       .leftJoin(prompts, and(eq(prompts.numberId, numbers.id), eq(prompts.kind, 'assistant')))
       .where(which);
-    const speaking = this.stages.speaking();
     for (const { id, workspaceId, e164, company, ...now } of rows) {
       const language = languageOfNumber(e164);
       const text = assistantNotice(language, company);
-      const voice = `${speaking.service} ${speaking.voices[language]}`;
-      if (now.text === text && now.voice === voice) continue;
-      const spoken = await this.read(text, language);
-      await this.telephony.setPrompt(workspaceId, id, 'assistant', spoken.audio, text, spoken.voice);
+      if (now.text === text && now.voice === (await this.voiceOf(workspaceId))) continue;
+      // Our own sentence, that must be there: the voice of this server says it when the other cannot.
+      await this.telephony.setPromptText(workspaceId, id, 'assistant', text, language, true);
     }
   }
 
-  /** The same voice as the one that talks afterwards. Without it, the one of this server says the same thing. */
-  private async read(text: string, language: NoticeLanguage) {
-    const { service, url, key, model, voices } = this.stages.speaking();
-    const voice = `${service} ${voices[language]}`;
-    if (service === 'elevenlabs') {
-      const answer = await fetch(`${url}/v1/text-to-speech/${voices[language]}?output_format=mp3_44100_128`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'xi-api-key': key ?? '' },
-        body: JSON.stringify({ text, model_id: model, language_code: language }),
-        redirect: 'error',
-        signal: AbortSignal.timeout(30_000),
-      }).catch(() => null);
-      if (answer?.ok) return { audio: Buffer.from(await answer.arrayBuffer()), voice };
-      this.log.warn(`ElevenLabs did not read the greeting: ${answer?.status ?? 'no answer'}`);
-      // Not its voice: it is asked again the next time.
-      return { audio: await this.telephony.speak(text, language), voice: null };
-    }
-    return { audio: await this.telephony.speak(text, language), voice };
+  /** The person who talks with callers after it, written as `prompts` does. Undefined: nobody was chosen yet. */
+  private async voiceOf(workspaceId: string): Promise<string | null | undefined> {
+    const [route, voice] = await Promise.all([
+      this.router.route(workspaceId, 'voice'),
+      this.voices.current(workspaceId),
+    ]);
+    if (!route || route.service === 'local' || route.problem) return null;
+    return voice ? `${route.service}:${voice.id}` : undefined;
   }
 }

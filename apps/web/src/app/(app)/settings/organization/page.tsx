@@ -43,6 +43,7 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
     country: workspace.country,
     timezone: workspace.timezone,
     conversationSec: workspace.conversationSec,
+    pauseSec: workspace.pauseSec,
   });
   const zones = Intl.supportedValuesOf('timeZone');
   const better = betterZones(form.country, form.timezone, form.country !== workspace.country);
@@ -129,6 +130,41 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
             </div>
           </Notice>
         )}
+      </Section>
+      <Section
+        title={t('After a call', 'Après un appel')}
+        intro={t(
+          'Time to write down what was said. Callers wait with music meanwhile, or ring somebody else.',
+          'Le temps de noter ce qui s’est dit. Pendant ce temps, les appels attendent en musique ou sonnent chez quelqu’un d’autre.',
+        )}
+      >
+        <Field
+          label={t('Pause before the next call rings', 'Pause avant que l’appel suivant sonne')}
+          hint={t(
+            'Each person can end it sooner. A colleague can still transfer a call to them.',
+            'Chacun peut l’écourter. Un collègue peut toujours lui transférer un appel.',
+          )}
+        >
+          {(id) => (
+            <Select
+              id={id}
+              value={form.pauseSec}
+              onChange={(e) => setForm({ ...form, pauseSec: Number(e.target.value) })}
+            >
+              {[...new Set([0, 15, 30, 60, 120, 300, form.pauseSec])]
+                .sort((a, b) => a - b)
+                .map((s) => (
+                  <option key={s} value={s}>
+                    {s === 0
+                      ? t('No pause', 'Pas de pause')
+                      : s % 60
+                        ? t(`${s} seconds`, `${s} secondes`)
+                        : t(`${s / 60} min`, `${s / 60} min`)}
+                  </option>
+                ))}
+            </Select>
+          )}
+        </Field>
       </Section>
       <Section
         title={t('Conversations', 'Conversations')}

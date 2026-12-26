@@ -1,5 +1,6 @@
 import type { AssistantReport, Stage } from '@opencall/contracts';
 import { EAR_FRAME_MS, EAR_RATE, joined, toWav } from '../audio/sound.js';
+import { agreed, Refused } from './fetch.js';
 
 /** Turns what the caller says into text. Sound comes in frames of 32 ms at 16 kHz. */
 export interface Hearing {
@@ -16,7 +17,7 @@ type Used = Pick<AssistantReport['used'], 'heardMs'>;
 export const hearingOf = (stage: Stage, used: Used): Hearing =>
   stage.service === 'elevenlabs' ? new Live(stage, used) : new Phrases(stage, used);
 
-/** Any service with the requests of OpenAI: ours, Mistral, OpenAI. The sentence is sent once it is over. */
+/** The program of this server, with the request of OpenAI. The sentence is sent once it is over. */
 class Phrases implements Hearing {
   private frames: Int16Array[] = [];
 
@@ -44,8 +45,7 @@ class Phrases implements Hearing {
       redirect: 'error',
       signal,
     });
-    if (!answer.ok) throw new Error(`Speech to text answered ${answer.status}`);
-    return ((await answer.json()) as { text: string }).text.trim();
+    return ((await (await agreed('hearing', answer)).json()) as { text: string }).text.trim();
   }
   close() {}
 }
@@ -95,7 +95,8 @@ class Live implements Hearing {
       if (this.stale) this.stale--;
       else if (event.text) this.parts.push(event.text.trim());
     } else if (/error|exceeded|unaccepted|limited|overflow|exhausted|invalid|insufficient/.test(type)) {
-      this.failed = new Error(`Live speech to text: ${type}`);
+      // The status of a key that is refused, or of a service that has trouble: see `fromStatus` in the API.
+      this.failed = new Refused('hearing', /auth|quota|insufficient/.test(type) ? 401 : 500, type);
     }
     if (!this.owed || this.failed) this.settled();
   }

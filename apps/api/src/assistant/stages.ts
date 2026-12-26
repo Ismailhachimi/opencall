@@ -1,102 +1,129 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ASSISTANT_LIMITS, type AssistantReport, type Stage, type Stages } from '@opencall/contracts';
-import { cost, type Price, priceOf } from '../ai/prices.js';
-import { AiSettings, type AiSetup } from '../ai/settings.js';
-import { CONFIG, type Config } from '../common/config.js';
+import { Injectable } from '@nestjs/common';
+import {
+  type AiPurpose,
+  ASSISTANT_LIMITS,
+  type AssistantReport,
+  type ModelPrice,
+  type SpeechPrice,
+  type Stage,
+  type StageName,
+  type Stages,
+  type TextPrice,
+  type VoicePrice,
+} from '@opencall/contracts';
+import { cost } from '../ai/prices.js';
+import { ModelRouter, type Route } from '../ai/router.js';
+import { Voices } from '../ai/voices.js';
 
-/** Read on 2026-12-26, in millionths of a dollar: https://elevenlabs.io/pricing/api */
-const ELEVENLABS = { hearingHour: 220_000, character: 40 };
+/** Listens while somebody speaks. Its price was read on 2026-12-26: https://elevenlabs.io/pricing/api */
+const LIVE_EAR = { model: 'scribe_v3_live', price: { minute: 0.22 / 60 } };
+/** The model of the messages reads better, and starts too late for somebody who waits on the phone. */
+const QUICK_VOICE = { model: 'eleven_flash_v2_5', price: { thousand: 0.04 } };
 /** Given to the model with each question. More would cost more, and be read slower while somebody waits. */
 export const PAGES_TOKENS = 20_000;
 /** The rules, the conversation so far, and an answer. */
 const [TALK_TOKENS, ANSWER_TOKENS] = [3_000, 500];
 
+type Used = AssistantReport['used'];
+/** A step that somebody pays for. */
+export interface Paid {
+  step: StageName;
+  purpose: AiPurpose;
+  route: Route;
+  price: ModelPrice;
+}
 export interface Equipment {
   stages: Stages;
-  setup: AiSetup;
-  /** In millionths of a dollar. `worst`: what one call can cost at most. */
-  worst: number;
-  costOf: (used: AssistantReport['used']) => number;
+  routes: Record<StageName, Route>;
+  paid: Paid[];
 }
+const PURPOSE = { hearing: 'speech', thinking: 'assistant', speaking: 'voice' } as const;
 
-/**
- * The only place that says who listens, who thinks and who speaks, where, and with which key. Today: the model of the
- * summaries, and either ElevenLabs or what this server runs itself.
- */
+/** Who listens, who thinks and who speaks during a call: what `ModelRouter` says, when it can be done live. */
 @Injectable()
 export class AssistantStages {
   constructor(
-    @Inject(CONFIG) private readonly config: Config,
-    private readonly ai: AiSettings,
+    private readonly router: ModelRouter,
+    private readonly voices: Voices,
   ) {}
 
   /** Or what is missing. */
   async of(workspaceId: string): Promise<Equipment | 'model' | 'hearing'> {
-    const setup = await this.ai.setup(workspaceId);
-    const price = setup && priceOf(setup.provider, setup.models.insight, setup.prices);
-    if (!setup || setup.pausedReason || !price) return 'model';
-    const hearing = this.hearing();
+    const [state, voice] = await Promise.all([
+      this.router.state(workspaceId),
+      this.voices.current(workspaceId),
+    ]);
+    const thinking = state.route('summary');
+    // The one on your own machine writes drafts, and starts too late for somebody who waits on the phone.
+    if (!thinking || thinking.problem || thinking.service === 'ollama') return 'model';
+    const hearing = this.ear(state.route('speech'));
     if (!hearing) return 'hearing';
-    const stages: Stages = { hearing, thinking: thinking(setup), speaking: this.speaking() };
-    const costOf = (used: AssistantReport['used']) => tokens(price, used) + this.sound(used);
-    const { questions, stopMs: heardMs, characters } = ASSISTANT_LIMITS;
-    const perQuestion = PAGES_TOKENS + TALK_TOKENS;
-    const worst = {
-      input: questions * TALK_TOKENS,
-      cacheWrite: price.cacheRead ? perQuestion : questions * PAGES_TOKENS,
-      cacheRead: price.cacheRead ? questions * perQuestion : 0,
-      output: questions * ANSWER_TOKENS,
-      heardMs,
-      characters,
-    };
-    return { stages, setup, costOf, worst: costOf(worst) };
-  }
-
-  private hearing(): Stage | null {
-    const { ELEVENLABS_API_KEY: key, ELEVENLABS_URL, SPEECH_URL, SPEECH_KEY, SPEECH_MODEL } = this.config;
-    if (key) return { service: 'elevenlabs', url: ELEVENLABS_URL, key, model: 'scribe_v3_live' };
-    if (!SPEECH_URL) return null;
+    const speaking = this.mouth(state.route('voice')!, voice?.id);
+    const voices = speaking.service === 'local' ? HERE : { fr: voice!.id, en: voice!.id };
+    const routes = { hearing, thinking, speaking };
     return {
-      service: 'server',
-      url: SPEECH_URL.replace(/\/+$/, ''),
-      key: SPEECH_KEY ?? null,
-      model: SPEECH_MODEL!,
+      stages: {
+        hearing: stage(hearing),
+        thinking: stage(thinking),
+        speaking: { ...stage(speaking), voices },
+      },
+      routes,
+      paid: (Object.keys(routes) as StageName[]).flatMap((step) => {
+        const route = routes[step];
+        return route.price ? [{ step, purpose: PURPOSE[step], route, price: route.price }] : [];
+      }),
     };
   }
 
-  speaking(): Stages['speaking'] {
-    const { ELEVENLABS_API_KEY: key, ELEVENLABS_URL, ELEVENLABS_VOICE: voice, TTS_URL } = this.config;
-    if (key) {
-      const voices = { fr: voice, en: voice };
-      return { service: 'elevenlabs', url: ELEVENLABS_URL, key, model: 'eleven_flash_v2_5', voices };
+  /** What callers say goes to the service that was chosen, or stays on this server. Never to a third one. */
+  private ear(route: Route<'speech'> | null): Route<'speech'> | null {
+    // Only this one listens live. An address that somebody typed could not be checked at each connection.
+    if (route?.service === 'elevenlabs' && !route.problem && !route.publicOnly) {
+      return { ...route, ...LIVE_EAR };
     }
-    const voices = { fr: 'fr_FR-siwis-medium', en: 'en_US-ljspeech-medium' };
-    return { service: 'server', url: TTS_URL, key: null, model: 'piper', voices };
+    return route?.service === 'local' ? route : this.router.here('speech');
   }
 
-  /** What this server runs itself costs nothing. Its `SPEECH_URL` is not counted, here as for recordings. */
-  private sound({ heardMs, characters }: Pick<AssistantReport['used'], 'heardMs' | 'characters'>) {
-    if (!this.config.ELEVENLABS_API_KEY) return 0;
-    return Math.ceil((heardMs / 3_600_000) * ELEVENLABS.hearingHour + characters * ELEVENLABS.character);
+  /** The person who reads the messages. Without one that works, the voice of this server. */
+  private mouth(route: Route<'voice'>, voice: string | undefined): Route<'voice'> {
+    if (route.service === 'local' || route.problem || !voice) return this.router.here('voice')!;
+    return route.service === 'elevenlabs' ? { ...route, ...QUICK_VOICE } : route;
+  }
+}
+const HERE = { fr: 'fr_FR-siwis-medium', en: 'en_US-ljspeech-medium' };
+
+const stage = ({ service, baseUrl, key, model, publicOnly }: Route): Stage => ({
+  service,
+  url: baseUrl,
+  key,
+  model,
+  publicOnly,
+});
+
+/** In millionths of a dollar. */
+export function costOf(step: StageName, price: ModelPrice, used: Used): number {
+  switch (step) {
+    case 'thinking':
+      // Added up over a call: no single question is long enough for the higher price.
+      return cost({ ...(price as TextPrice), long: undefined }, used);
+    case 'hearing':
+      return Math.ceil(((price as SpeechPrice).minute * 1_000_000 * used.heardMs) / 60_000);
+    case 'speaking':
+      return Math.ceil((price as VoicePrice).thousand * 1000 * used.characters);
   }
 }
 
-/** Added up over a call: no single question is long enough for the higher price. */
-const tokens = (price: Price, used: AssistantReport['used']) => cost({ ...price, long: undefined }, used);
-
-function thinking({ provider, key, baseUrl, publicOnly, models }: AiSetup): Stage {
-  const base = baseUrl?.replace(/\/+$/, '');
-  const url = {
-    anthropic: base ?? 'https://api.anthropic.com',
-    openai: base ?? 'https://api.openai.com/v1',
-    // Ollama also answers to the requests of OpenAI.
-    ollama: `${base}/v1`,
-  }[provider];
-  return {
-    service: provider === 'anthropic' ? 'anthropic' : 'openai',
-    url,
-    key,
-    model: models.insight,
-    publicOnly,
-  };
+/** What one step of one call can cost at most. */
+export function worstOf({ step, price }: Pick<Paid, 'step' | 'price'>): number {
+  const { questions, stopMs: heardMs, characters } = ASSISTANT_LIMITS;
+  const remembers = !!(price as TextPrice).cacheRead;
+  const perQuestion = PAGES_TOKENS + TALK_TOKENS;
+  return costOf(step, price, {
+    input: questions * TALK_TOKENS,
+    cacheWrite: remembers ? perQuestion : questions * PAGES_TOKENS,
+    cacheRead: remembers ? questions * perQuestion : 0,
+    output: questions * ANSWER_TOKENS,
+    heardMs,
+    characters,
+  });
 }

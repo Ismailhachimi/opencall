@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
@@ -13,11 +14,17 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { type ContactView, contactInput, toE164 } from '@opencall/contracts';
+import {
+  type ContactsImported,
+  type ContactView,
+  contactInput,
+  importContactsInput,
+  toE164,
+} from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { type Context, Ctx } from '../auth/context.js';
+import { type Context, Ctx, SupervisorOnly } from '../auth/context.js';
 import { DB } from '../common/infra.module.js';
 import { valid } from '../common/zod.pipe.js';
 import { Realtime } from '../realtime/realtime.js';
@@ -25,6 +32,16 @@ import { namedOrNumbered } from './search.js';
 
 const { contacts, contactPhones, calls, workspaces } = schema;
 type Input = z.output<typeof contactInput>;
+
+const numbersOf = (phones: string[], country: string) => [
+  ...new Set(
+    phones.map((phone) => {
+      const number = toE164(phone, country);
+      if (!number) throw new BadRequestException(`${phone} is not a valid phone number`);
+      return number;
+    }),
+  ),
+];
 
 @Controller('api/contacts')
 export class ContactsController {
@@ -63,6 +80,71 @@ export class ContactsController {
     return { id };
   }
 
+  /** Sent again after a failure, it adds nobody twice. */
+  @Post('import')
+  @SupervisorOnly()
+  async import(
+    @Ctx() ctx: Context,
+    @Body(valid(importContactsInput)) input: z.output<typeof importContactsInput>,
+  ): Promise<ContactsImported> {
+    const { workspaceId } = ctx;
+    const added = await this.db.transaction(async (tx) => {
+      const [workspace] = await tx
+        .select({ country: workspaces.country })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId));
+      const people = input.contacts.map(({ phones, ...values }) => ({
+        id: randomUUID(),
+        values,
+        phones: numbersOf(phones, workspace!.country),
+      }));
+      const saved = await tx
+        .select({ e164: contactPhones.e164 })
+        .from(contactPhones)
+        .where(
+          and(
+            eq(contactPhones.workspaceId, workspaceId),
+            inArray(
+              contactPhones.e164,
+              people.flatMap((p) => p.phones),
+            ),
+          ),
+        );
+      const taken = new Set(saved.map((s) => s.e164));
+      const fresh = people.filter(({ phones }) => {
+        if (phones.some((p) => taken.has(p))) return false;
+        for (const p of phones) taken.add(p);
+        return true;
+      });
+      if (!fresh.length) return 0;
+      await tx.insert(contacts).values(fresh.map(({ id, values }) => ({ ...values, id, workspaceId })));
+      await tx
+        .insert(contactPhones)
+        .values(
+          fresh.flatMap(({ id, phones }) => phones.map((e164) => ({ workspaceId, contactId: id, e164 }))),
+        );
+      await tx
+        .update(calls)
+        .set({ contactId: contactPhones.contactId })
+        .from(contactPhones)
+        .where(
+          and(
+            eq(calls.workspaceId, workspaceId),
+            isNull(calls.contactId),
+            eq(contactPhones.workspaceId, workspaceId),
+            eq(contactPhones.e164, calls.remote),
+            inArray(
+              contactPhones.contactId,
+              fresh.map((p) => p.id),
+            ),
+          ),
+        );
+      return fresh.length;
+    });
+    if (added) this.realtime.changed(workspaceId, 'contacts', 'calls');
+    return { added, known: input.contacts.length - added };
+  }
+
   @Put(':id')
   async update(
     @Ctx() ctx: Context,
@@ -92,15 +174,7 @@ export class ContactsController {
   /** Saves the numbers, and links past calls to this contact. */
   private async setPhones(tx: Tx, ctx: Context, contactId: string, phones: string[]) {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.id, ctx.workspaceId));
-    const e164 = [
-      ...new Set(
-        phones.map((phone) => {
-          const number = toE164(phone, workspace!.country);
-          if (!number) throw new BadRequestException(`${phone} is not a valid phone number`);
-          return number;
-        }),
-      ),
-    ];
+    const e164 = numbersOf(phones, workspace!.country);
     const [taken] = await tx
       .select()
       .from(contactPhones)

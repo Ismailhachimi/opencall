@@ -25,8 +25,14 @@ export class FakeModel {
     this.server = createServer(async (req, res) => {
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      const body = JSON.parse(raw);
       const key = String(req.headers.authorization).replace('Bearer ', '');
+      // The free check, when the key is typed: a good one that is refused later shows what a call does then.
+      if (req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ data: [], has_more: false, first_id: null, last_id: null }));
+        return;
+      }
+      const body = JSON.parse(raw);
       const last: string = body.messages.at(-1).content;
       this.asked.push({ key, system: body.system[0].text, last });
       const mood = key.split('.')[1] as Mood;
@@ -50,7 +56,7 @@ export class FakeModel {
       send('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 60 } });
       res.end();
     });
-    await new Promise<void>((resolve) => this.server.listen(8193, resolve));
+    await new Promise<void>((resolve) => this.server.listen(8195, resolve));
   }
   stop() {
     this.server.closeAllConnections();

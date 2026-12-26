@@ -6,10 +6,12 @@ import { useSay } from '@/lib/errors';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMedia } from '@/lib/media';
 import { useMe } from '@/lib/queries';
+import { unlink } from '@/phone/device';
 import { setPreference, usePreferences } from '@/phone/preferences';
 import { run } from '@/phone/run';
 import { Button, Choice, Dialog, Field, Input, SectionTitle, Shortcut, Switch, Toggle } from '@/ui/kit';
 import { toast } from '@/ui/toast';
+import { Announce } from './announce';
 import { Headset, Ring } from './sound';
 
 /** Whether calls ring here. The words change with it: nobody has to guess what the switch means. */
@@ -52,6 +54,7 @@ export function AccountDialog({
   // A phone has no keyboard.
   const computer = useMedia('(min-width: 1024px), (any-pointer: fine)');
   const signOut = async () => {
+    await unlink().catch(() => undefined);
     await post('/auth/sign-out');
     // A full load drops the phone, its socket and every cached answer.
     window.location.href = '/login';
@@ -88,6 +91,7 @@ export function AccountDialog({
         </section>
         <section className="grid gap-3">
           <SectionTitle level="h3">{t('Ring', 'Sonnerie')}</SectionTitle>
+          <Announce />
           <Ring />
         </section>
         {computer && <Shortcuts />}

@@ -14,6 +14,10 @@ interface Preferences {
   speaker: string;
   /** This browser has heard a voice at least once, so the microphone works. */
   micHeard: boolean;
+  /** Off: no notification, even though the browser would allow them. */
+  announce: boolean;
+  /** This person has said yes or no to a device that rings while OpenCall is closed. */
+  askedToAnnounce: boolean;
 }
 const KEY = 'opencall:phone';
 const DEFAULTS: Preferences = {
@@ -23,6 +27,8 @@ const DEFAULTS: Preferences = {
   microphone: '',
   speaker: '',
   micHeard: false,
+  announce: true,
+  askedToAnnounce: false,
 };
 
 function read(): Preferences {

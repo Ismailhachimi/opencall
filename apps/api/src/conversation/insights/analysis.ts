@@ -11,9 +11,9 @@ import type { KnowledgeContext } from '../../knowledge/knowledge.js';
 import { type Claim, clip, fit, type Line, locate, toJsonLines } from '../lines.js';
 
 /** Kept with each result: a report must not mix two versions without knowing it. */
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 
-type Asked<T> = Omit<AiRequest<T>, 'workspaceId' | 'callId' | 'purpose' | 'model'>;
+type Asked<T> = Omit<AiRequest<T>, 'workspaceId' | 'callId' | 'purpose' | 'task'>;
 export type Language = 'fr' | 'en';
 export interface CallFacts {
   direction: 'inbound' | 'outbound';
@@ -37,6 +37,7 @@ const recordOutput = z.object({
       text: z.string(),
       due: z.string().nullable(),
       owner: z.enum(['agent', 'customer']),
+      to_customer: z.string(),
     }),
   ),
   objections: z.array(z.object({ evidence: claim, answer: claim.nullable(), kind: z.enum(OBJECTION_KINDS) })),
@@ -79,7 +80,7 @@ What to write
 - topic: the number of the topic of the list below that fits the main reason of the call, or null when none does.
 - outcome: where things stand when the call ends, in one sentence.
 - decisions: what both sides settled. Often none.
-- next_steps: only what somebody undertook to do. owner: who has to do it. due: the day as YYYY-MM-DD when one was said, worked out from the date of the call, else null.
+- next_steps: only what somebody undertook to do. owner: who has to do it. due: the day as YYYY-MM-DD when one was said, worked out from the date of the call, else null. to_customer: one polite sentence that the agent could write to the customer to confirm this step, such as "I will send you the quote by Tuesday 6 January." or "On your side, you will send me the floor plan." It says exactly what the evidence says: no price, date, condition or favour that is not in it.
 - objections: reasons the customer gave for hesitating. evidence: the customer's words. answer: the agent's reply, or null.
 - chapters: 2 to 6 parts of the call, each with the line where it starts and a title of 2 to 5 words. None for a call under 3 minutes.
 - questions: what the customer asked about our products, prices, conditions or ways of working. text: the question in general terms, without the name, the figures or the situation of this customer. page: the number of the page below that answers it, or null when no page does. Leave out questions about this customer's own file, such as "where is my order".
@@ -206,9 +207,27 @@ export function toContent(
   call: CallFacts,
   topics: TopicView[],
   pages: KnowledgeContext['pages'],
+  language: Language,
 ): { content: InsightContent; topicId: string | null } {
   const outcome = locate(lines, output.outcome.evidence);
   const mood = sentiment && locate(lines, sentiment.evidence, 'us');
+  const steps = output.next_steps
+    .flatMap((s) => {
+      const ours = s.owner === 'agent';
+      // Nobody else can promise something for us.
+      const evidence = locate(lines, s.evidence, ours ? 'them' : 'us');
+      return evidence
+        ? [
+            {
+              step: { text: clip(s.text, 300), ours, due: day(s.due, call.date), evidence },
+              written: clip(s.to_customer, 400),
+            },
+          ]
+        : [];
+    })
+    .slice(0, 8);
+  // Without a promise of ours, there is nothing to confirm. A voicemail promises nothing.
+  const confirms = !call.voicemail && steps.some(({ step, written }) => step.ours && written);
   const content: InsightContent = {
     summary: clip(output.summary, 1500),
     why: clip(output.why, 200),
@@ -219,14 +238,15 @@ export function toContent(
         return evidence ? [{ text: clip(d.text), evidence }] : [];
       })
       .slice(0, 5),
-    nextSteps: output.next_steps
-      .flatMap((s) => {
-        const ours = s.owner === 'agent';
-        // Nobody else can promise something for us.
-        const evidence = locate(lines, s.evidence, ours ? 'them' : 'us');
-        return evidence ? [{ text: clip(s.text, 300), ours, due: day(s.due, call.date), evidence }] : [];
-      })
-      .slice(0, 8),
+    nextSteps: steps.map(({ step }) => step),
+    ...(confirms && {
+      message: {
+        language,
+        lines: steps.flatMap(({ step: { ours, evidence }, written }) =>
+          written ? [{ text: written, ours, evidence }] : [],
+        ),
+      },
+    }),
     objections: output.objections
       .flatMap((o) => {
         const evidence = locate(lines, o.evidence, 'us');

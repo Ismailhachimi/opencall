@@ -1,12 +1,14 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type { AssistantReport, MediaEvent, VoiceOrder } from '@opencall/contracts';
+import type { AssistantReport, MediaEvent, ModelService, VoiceOrder } from '@opencall/contracts';
 import { createDb, schema } from '@opencall/db';
 import { eq, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ai } from '../ai/ai.js';
 import { Budget } from '../ai/budget.js';
+import { ModelRouter } from '../ai/router.js';
 import { AiSettings } from '../ai/settings.js';
+import { Voices } from '../ai/voices.js';
 import type { Context } from '../auth/context.js';
 import { CallEngine } from '../calls/engine.js';
 import type { Media } from '../calls/media.js';
@@ -14,6 +16,7 @@ import type { Recorder } from '../calls/recorder.js';
 import type { Timer, Timers } from '../calls/timers.js';
 import { CallViews } from '../calls/views.js';
 import type { Config } from '../common/config.js';
+import { seal } from '../common/crypto.js';
 import type { LiveKit } from '../common/livekit.js';
 import type { Storage } from '../common/storage.js';
 import type { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
@@ -22,6 +25,7 @@ import { Knowledge } from '../knowledge/knowledge.js';
 import { Eraser } from '../privacy/eraser.js';
 import { PhoneRules } from '../privacy/rules.js';
 import { PrivacySettings } from '../privacy/settings.js';
+import type { Devices } from '../realtime/devices.js';
 import type { Presence } from '../realtime/presence.js';
 import type { Realtime } from '../realtime/realtime.js';
 import { Callbacks } from '../reports/callbacks.js';
@@ -30,7 +34,7 @@ import type { Telephony } from '../telephony/telephony.service.js';
 import type { TestCalls } from '../telephony/test-calls.js';
 import { Directory } from '../workspace/directory.js';
 import { Assistant } from './assistant.js';
-import { AssistantStages } from './stages.js';
+import { AssistantStages, worstOf } from './stages.js';
 
 // Needs an empty database: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
 const url = process.env.TEST_DATABASE_URL;
@@ -46,6 +50,10 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
     SPEECH_URL: 'http://stt/v1',
     SPEECH_MODEL: 'none',
     TTS_URL: 'http://tts',
+    ANTHROPIC_API_URL: 'http://claude',
+    ELEVENLABS_API_URL: 'http://eleven',
+    AI_SERVER_MONTHLY_LIMIT_USD: 100,
+    AI_MONTHLY_LIMIT_USD: 20,
     ASSISTANT_MAX_CALLS: 1000,
   } as Config;
   let ctx: Context;
@@ -65,8 +73,18 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
     publish: async () => 0,
   } as unknown as Redis;
   const budget = new Budget(db, config);
+  const settings = new AiSettings(db);
+  const stagesWith = (c: Config) => {
+    const router = new ModelRouter(db, c);
+    return new AssistantStages(router, new Voices(c, router, budget, settings));
+  };
   /** Its own key: what the server pays is counted by other tests at the same time. */
-  const settings = new AiSettings(db, config, budget);
+  const connect = (service: ModelService) =>
+    db.insert(schema.aiKeys).values({
+      workspaceId: ctx.workspaceId,
+      service,
+      secret: seal(config.APP_SECRET, `key of ${service}`),
+    });
   const play = vi.fn(async (..._: unknown[]) => {});
 
   beforeAll(async () => {
@@ -108,7 +126,7 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
       { ...page, path: 'methode', title: 'Méthode', kind: 'method' },
     ]);
 
-    await settings.update(workspaceId, { provider: 'anthropic', key: 'none', monthlyLimitUsd: 1 });
+    await connect('anthropic');
 
     const realtime = { changed: () => {}, live: () => {}, onPresence: () => {} } as unknown as Realtime;
     const livekit = { rooms: { deleteRoom: async () => {} } } as unknown as LiveKit;
@@ -122,8 +140,9 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
       db,
       redis,
       config,
-      new AssistantStages(config, settings),
+      stagesWith(config),
       budget,
+      settings,
       new Knowledge(db, config, {} as Ai, gaps),
       gaps,
       rules,
@@ -152,6 +171,7 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
       } as unknown as Recorder,
       realtime,
       presence,
+      {} as Devices,
       directory,
       views,
       { emit: () => {} } as unknown as WebhookDispatcher,
@@ -249,7 +269,12 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
       why: NOTE.want,
     });
     const [cost] = await db.select().from(aiUsage).where(eq(aiUsage.callId, c.id));
-    expect(cost).toMatchObject({ purpose: 'assistant', costMicros: 150, paidByServer: false });
+    expect(cost).toMatchObject({
+      purpose: 'assistant',
+      costMicros: 150,
+      paidByServer: false,
+      provider: 'anthropic',
+    });
     const { rows } = await db.execute(
       sql`select question from kb_gaps where workspace_id = ${ctx.workspaceId}`,
     );
@@ -378,7 +403,7 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
     await new PhoneRules(db, config).set(ctx.workspaceId, refused, { neverRecord: true }, null);
     await plain(await arrives(refused));
 
-    await settings.update(ctx.workspaceId, { monthlyLimitUsd: 0 });
+    await settings.save(ctx.workspaceId, { monthlyLimitMicros: 0 });
     expect(await assistant.view(ctx.workspaceId)).toEqual({
       missing: 'money',
       pages: 1,
@@ -386,8 +411,62 @@ describe.skipIf(!url)('a caller talks with the assistant', () => {
       left: 0,
     });
     await plain(await arrives());
-    await settings.update(ctx.workspaceId, { monthlyLimitUsd: 1 });
+    await settings.save(ctx.workspaceId, { monthlyLimitMicros: 1_000_000 });
     expect(await assistant.view(ctx.workspaceId)).toMatchObject({ missing: null });
+  });
+
+  it('hears, thinks and speaks with whom the organization chose', async () => {
+    const { workspaceId } = ctx;
+    const nowhere = stagesWith({ ...config, SPEECH_URL: undefined } as Config);
+    const names = async (stages = stagesWith(config)) => {
+      const found = await stages.of(workspaceId);
+      if (typeof found === 'string') return found;
+      return Object.values(found.stages).map((s) => `${s.service} ${s.model}`);
+    };
+    const claude = 'anthropic claude-haiku-5-5';
+    expect(await names()).toEqual(['local none', claude, 'local piper']);
+    expect(await names(nowhere)).toBe('hearing');
+
+    await connect('mistral');
+    expect(await names(nowhere), 'it only writes recordings').toBe('hearing');
+    await connect('elevenlabs');
+    await settings.save(workspaceId, { voice: { service: 'elevenlabs', id: 'lea', name: 'Léa' } });
+    const eleven = ['elevenlabs scribe_v3_live', claude, 'elevenlabs eleven_flash_v2_5'];
+    expect(await names(nowhere)).toEqual(eleven);
+    expect((await names())[0], 'this server comes first').toBe('local none');
+
+    // Mistral was chosen for what people say: nobody else outside gets it.
+    await settings.save(workspaceId, { choices: { speech: { service: 'mistral' } } });
+    expect(await names(nowhere)).toBe('hearing');
+    await settings.save(workspaceId, { choices: { speech: { service: 'elevenlabs' } } });
+    expect(await names()).toEqual(eleven);
+
+    const c = await arrives();
+    const kept = () => db.select().from(aiUsage).where(eq(aiUsage.callId, c.id));
+    expect((await kept()).map((k) => k.purpose).sort()).toEqual(['assistant', 'speech', 'voice']);
+    const context = await assistant.contextOfCall(c.id, c.order()!.version);
+    expect(context!.stages.speaking).toMatchObject({ key: 'key of elevenlabs', voices: { fr: 'lea' } });
+    await c.tells('ready');
+    await c.hears();
+    const refused = { step: 'speaking' as const, status: 401, detail: 'invalid_api_key' };
+    await c.tells('voicemail', { refused, used: { ...NOTHING, heardMs: 60_000, characters: 1000 } });
+    await expect.poll(async () => (await kept()).every((k) => k.settledAt)).toBe(true);
+    const real = Object.fromEntries((await kept()).map((k) => [k.purpose, k]));
+    expect(real.speech).toMatchObject({ seconds: 60, costMicros: 3667 });
+    expect(real.voice).toMatchObject({ characters: 1000, costMicros: 40_000 });
+    await expect
+      .poll(() => names(), 'a refused key is not asked again')
+      .toEqual(['local none', claude, 'local piper']);
+    await db.delete(schema.aiKeys).where(sql`workspace_id = ${workspaceId} and service <> 'anthropic'`);
+    await settings.save(workspaceId, { choices: {}, voice: null });
+  });
+
+  it('keeps enough money for the longest conversation', async () => {
+    const found = await stagesWith(config).of(ctx.workspaceId);
+    if (typeof found === 'string') throw new Error(found);
+    expect(found.paid.map((p) => p.step)).toEqual(['thinking']);
+    expect(worstOf(found.paid[0]!)).toBeGreaterThan(5000);
+    expect(worstOf(found.paid[0]!)).toBeLessThan(100_000);
   });
 
   it('starts once when the API stopped in the middle', async () => {

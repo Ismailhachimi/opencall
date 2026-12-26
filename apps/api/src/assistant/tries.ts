@@ -3,6 +3,7 @@ import { ConflictException, Inject, Injectable, NotFoundException } from '@nestj
 import {
   type AssistantContext,
   type AssistantReport,
+  type KeptMoney,
   type TryResultView,
   type TryView,
   type VoiceOrder,
@@ -25,7 +26,7 @@ interface Try {
   workspaceId: string;
   memberId: string;
   numberId: string;
-  usageId: string;
+  kept: KeptMoney[];
   order: VoiceOrder;
   report: AssistantReport | null;
 }
@@ -44,12 +45,12 @@ export class AssistantTries {
   /** The browser plays the greeting meanwhile: `talk` starts the conversation. */
   async start({ workspaceId, memberId }: Context, numberId: string): Promise<TryView> {
     await this.greeting.ofNumber(workspaceId, numberId);
-    const usageId = await this.assistant.reserve(workspaceId, null);
-    if (!usageId) throw new ConflictException('The assistant is not available at the moment');
+    const kept = await this.assistant.reserve(workspaceId, null);
+    if (!kept) throw new ConflictException('The assistant is not available at the moment');
     const room = `try-${randomUUID()}`;
     const caller = `try:${memberId}`;
     const order: VoiceOrder = { callId: room, room, version: randomUUID(), caller, talk: false };
-    await this.save({ workspaceId, memberId, numberId, usageId, order, report: null });
+    await this.save({ workspaceId, memberId, numberId, kept, order, report: null });
     await this.assistant.order(order);
     return { room, url: this.config.LIVEKIT_PUBLIC_URL, token: await this.livekit.tryToken(room, caller) };
   }
@@ -82,7 +83,8 @@ export class AssistantTries {
     if (found?.order.version !== report.version || report.seq <= (found.report?.seq ?? -1)) return;
     await this.save({ ...found, report });
     if (report.state === 'done' || report.state === 'voicemail') {
-      await this.assistant.settle(found.workspaceId, found.usageId, report.used);
+      await this.assistant.settle(found.kept, report.used);
+      if (report.refused) await this.assistant.refused(found.workspaceId, report.refused);
     }
   }
 

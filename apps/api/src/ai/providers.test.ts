@@ -1,5 +1,6 @@
 import { createServer, type RequestListener, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { knownModel, type TextPrice } from '@opencall/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { anywhere, isPrivateAddress } from '../common/private-address.js';
@@ -7,7 +8,7 @@ import { read } from './ai.js';
 import { anthropic } from './anthropic.js';
 import { ollama } from './ollama.js';
 import { openai } from './openai.js';
-import { cost, missingForProvider, priceOf } from './prices.js';
+import { cost } from './prices.js';
 import { fromStatus, type ProviderRequest, safeFetch } from './provider.js';
 
 const request: ProviderRequest = {
@@ -134,6 +135,16 @@ const completion = (content: string, more = {}) => ({
   usage: { prompt_tokens: 7, completion_tokens: 3 },
 });
 describe('openai and its copies', () => {
+  it('tells OpenAI itself how long to think, and counts what it had in memory apart', async () => {
+    const usage = { prompt_tokens: 100, completion_tokens: 3, prompt_tokens_details: { cached_tokens: 80 } };
+    const { url, sent } = await fake({ body: { ...completion('{"ok":true}'), usage } });
+    const reply = await openai('k', url, open, true)({ ...request, model: 'gpt-6-luna' });
+    expect(reply.usage).toEqual({ input: 20, cacheRead: 80, cacheWrite: 0, output: 3 });
+    expect(sent[0]!.body).toMatchObject({ reasoning_effort: 'high', max_completion_tokens: 500 });
+    await openai('k', url, open)(request);
+    expect(sent[1]!.body).toMatchObject({ max_tokens: 500 });
+    expect(sent[1]!.body).not.toHaveProperty('reasoning_effort');
+  });
   it('asks for a strict answer, then for a loose one when the server refuses the first', async () => {
     const refused = { status: 400, body: { error: { message: 'response_format json_schema unknown' } } };
     const { url, sent } = await fake(refused, { body: completion('{"ok":true,"count":2}') });
@@ -294,6 +305,24 @@ describe('errors', () => {
     [400, 'This model requires a data retention of 30 days', 'retention', false],
     [400, 'messages: too long', null, false],
     [503, '', null, true],
+    // OpenAI, a key with restricted rights.
+    [
+      403,
+      'You have insufficient permissions for this operation. Missing scopes: model.request.',
+      'permission',
+      false,
+    ],
+    [429, '{"error":{"code":"insufficient_quota"}}', 'credit', false],
+    // Mistral
+    [400, '{"type":"invalid_model","message":"Invalid model: x"}', 'model', false],
+    [401, '{"detail":"Unauthorized"}', 'key', false],
+    // ElevenLabs
+    [401, '{"detail":{"status":"invalid_api_key"}}', 'key', false],
+    [401, '{"detail":{"status":"missing_permissions"}}', 'permission', false],
+    [403, '{"detail":{"type":"authorization_error","code":"insufficient_permissions"}}', 'permission', false],
+    [402, '{"detail":{"type":"payment_required","code":"insufficient_credits"}}', 'credit', false],
+    [403, '{"detail":{"type":"authorization_error","code":"subscription_required"}}', 'plan', false],
+    [429, '{"detail":{"type":"rate_limit_error","code":"concurrent_limit_exceeded"}}', null, true],
   ])('%i %s', (status, body, fix, again) => {
     expect(fromStatus(status, body)).toMatchObject({ fix, again });
   });
@@ -301,19 +330,12 @@ describe('errors', () => {
 
 describe('prices', () => {
   it('counts each kind of token at its own price', () => {
-    const haiku = priceOf('anthropic', 'claude-haiku-5-5', null)!;
+    const price = (model: string) => knownModel('anthropic', 'summary', model)!.price as TextPrice;
+    const haiku = price('claude-haiku-5-5');
     expect(cost(haiku, { input: 4000, cacheWrite: 0, cacheRead: 0, output: 2000 })).toBe(1400);
     expect(cost(haiku, { input: 0, cacheWrite: 8000, cacheRead: 100_000, output: 0 })).toBe(10_000);
-    const opus = priceOf('anthropic', 'claude-opus-5-6', null)!;
+    const opus = price('claude-opus-5-6');
     expect(cost(opus, { input: 5000, cacheWrite: 0, cacheRead: 0, output: 3000 })).toBe(80_000);
-  });
-  it('refuses settings that could not respect the monthly limit', () => {
-    const openai = { provider: 'openai' as const, key: 'k', insightModel: 'gpt-x' };
-    expect(missingForProvider(openai)).toMatch(/price of gpt-x/);
-    expect(missingForProvider({ ...openai, prices: { 'gpt-x': { input: 1, output: 2 } } })).toBeNull();
-    expect(missingForProvider({ provider: 'anthropic', key: 'k' })).toBeNull();
-    expect(missingForProvider({ provider: 'anthropic' })).toMatch(/key/);
-    expect(missingForProvider({ provider: 'ollama', insightModel: 'q' })).toMatch(/address/);
   });
 });
 

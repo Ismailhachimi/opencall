@@ -21,7 +21,7 @@ export function callerSays(world: World, sentences: string[], voice = 'fr_FR-siw
 }
 
 /** Always closed, with a public page and an internal one, and a language model of the tests. */
-export async function openAtNight(world: World, mood: Mood = 'ok', settings: object = {}) {
+export async function openAtNight(world: World, mood: Mood = 'ok') {
   await world.addNumber({ businessHours: {} });
   const { api } = world.owner;
   await ok(api.post('/api/knowledge', { data: page('tarifs.md', 'Tarifs', PRICE) }));
@@ -30,10 +30,15 @@ export async function openAtNight(world: World, mood: Mood = 'ok', settings: obj
       data: { ...page('marges.md', 'Marges', 'Notre marge est de 40 %.'), internal: true },
     }),
   );
-  const key = `${randomBytes(6).toString('hex')}.${mood}`;
-  const baseUrl = 'http://host.docker.internal:8193';
-  await ok(api.patch('/api/ai/settings', { data: { provider: 'anthropic', baseUrl, key, ...settings } }));
+  const key = await plugModel(world, mood);
   await world.configure({ assistant: 'closed' });
+  return key;
+}
+/** `fake-model.ts`, in the place of Claude. It answers bit by bit, which the imitation of the other tests does not. */
+export async function plugModel(world: World, mood: Mood) {
+  const key = `${randomBytes(6).toString('hex')}.${mood}`;
+  const baseUrl = 'http://host.docker.internal:8195';
+  await ok(world.owner.api.put('/api/ai/keys/anthropic', { data: { baseUrl, key } }));
   return key;
 }
 export const PRICE = 'Le déplacement coûte 49 euros.';

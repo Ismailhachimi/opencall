@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ModelPrice, TaskService } from './models.js';
 import type { NoticeLanguage } from './notice.js';
 
 /**
@@ -40,7 +41,7 @@ export const ASSISTANT_LIMITS = {
 
 /** Who does one of the three steps, and where. */
 export interface Stage {
-  service: 'server' | 'anthropic' | 'openai' | 'mistral' | 'elevenlabs';
+  service: TaskService;
   url: string;
   key: string | null;
   model: string;
@@ -48,10 +49,18 @@ export interface Stage {
   publicOnly?: boolean;
 }
 export interface Stages {
-  /** Speech to text. `elevenlabs` listens live, the others write each sentence once it is over. */
+  /** Speech to text. `elevenlabs` listens live, `local` writes each sentence once it is over. */
   hearing: Stage;
   thinking: Stage;
   speaking: Stage & { voices: Record<NoticeLanguage, string> };
+}
+export type StageName = keyof Stages;
+/** Kept aside for one step of one call, at the price of that moment. */
+export interface KeptMoney {
+  /** In `ai_usage`. */
+  id: string;
+  step: StageName;
+  price: ModelPrice;
 }
 
 export interface AssistantPage {
@@ -109,6 +118,14 @@ export const assistantReport = z.object({
   state: z.enum(['ready', 'talking', 'done', 'voicemail']),
   /** For the log of the server, never for a screen. */
   why: z.string().max(300).optional(),
+  /** A service refused: only a person can repair some of these. */
+  refused: z
+    .object({
+      step: z.enum(['hearing', 'thinking', 'speaking']),
+      status: z.number().int(),
+      detail: z.string().max(300),
+    })
+    .optional(),
   note: requestNote.nullable(),
   /** Somebody may be hurt: shown first. */
   danger: z.boolean(),
@@ -142,8 +159,8 @@ export interface RequestView {
 /** For the page of a number. */
 export interface AssistantView {
   /**
-   * What is missing, or null. off: this server has no voice worker. model: no language model is connected.
-   * hearing: nothing turns speech into text. money: the limit of the month is reached.
+   * What is missing, or null. off: the voice worker of this server is not running. model: no model can think.
+   * hearing: nobody can listen live. money: the limit of the month is reached.
    */
   missing: 'off' | 'model' | 'hearing' | 'money' | null;
   /** Pages that it reads, and those that it never sees. */

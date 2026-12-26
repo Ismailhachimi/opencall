@@ -5,6 +5,7 @@ import {
   type Stages,
 } from '@opencall/contracts';
 import { fromWav, type Sound, toSamples } from '../audio/sound.js';
+import { agreed, safeFetch } from './fetch.js';
 
 /** Reads a sentence aloud, piece by piece. */
 export interface Speaking {
@@ -13,7 +14,7 @@ export interface Speaking {
 type Stage = Stages['speaking'];
 
 export function speakingOf(stage: Stage, used: Pick<AssistantReport['used'], 'characters'>): Speaking {
-  const read = stage.service === 'elevenlabs' ? elevenlabs : piper;
+  const read = { elevenlabs, mistral }[stage.service as string] ?? piper;
   return {
     async *say(text, language, signal) {
       used.characters += text.length;
@@ -30,22 +31,44 @@ type Read = (
   signal: AbortSignal,
 ) => AsyncGenerator<Sound>;
 
-async function send(url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal) {
-  const answer = await fetch(url, {
+async function send(
+  stage: Stage,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  signal: AbortSignal,
+) {
+  const answer = await safeFetch(stage)(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
-    redirect: 'error',
     signal,
   });
-  if (!answer.ok) throw new Error(`The voice answered ${answer.status}`);
-  return answer;
+  return agreed('speaking', answer);
 }
 
 /** The voice of this server. It reads the whole sentence at once, in less than a tenth of a second. */
 const piper: Read = async function* (stage, text, language, signal) {
-  const answer = await send(stage.url, {}, { text, voice: stage.voices[language] }, signal);
+  const answer = await send(stage, stage.url, {}, { text, voice: stage.voices[language] }, signal);
   yield fromWav(Buffer.from(await answer.arrayBuffer()));
+};
+
+/** https://docs.mistral.ai/api/endpoint/audio/speech : the whole sentence at once. */
+const mistral: Read = async function* (stage, text, language, signal) {
+  const headers = { Authorization: `Bearer ${stage.key ?? ''}` };
+  const voice_id = stage.voices[language];
+  // A mark that nobody hears tells that no person said it.
+  const body = {
+    model: stage.model,
+    input: text,
+    voice_id,
+    language,
+    response_format: 'wav',
+    watermarking: true,
+  };
+  const answer = await send(stage, `${stage.url}/audio/speech`, headers, body, signal);
+  const { audio_data } = (await answer.json()) as { audio_data: string };
+  yield fromWav(Buffer.from(audio_data, 'base64'));
 };
 
 const RATE = 24_000;
@@ -53,7 +76,7 @@ const RATE = 24_000;
 const elevenlabs: Read = async function* (stage, text, language, signal) {
   const url = `${stage.url}/v1/text-to-speech/${stage.voices[language]}/stream?output_format=pcm_${RATE}`;
   const body = { text, model_id: stage.model, language_code: language };
-  const answer = await send(url, { 'xi-api-key': stage.key ?? '' }, body, signal);
+  const answer = await send(stage, url, { 'xi-api-key': stage.key ?? '' }, body, signal);
   let odd: Uint8Array = new Uint8Array(0);
   for await (const chunk of answer.body!) {
     // A sample may be cut in two between two pieces.

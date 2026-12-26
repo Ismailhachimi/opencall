@@ -6,7 +6,7 @@
 
 1. When nobody can answer, a worker of ours, `apps/voice`, talks with the caller. **Off by default**, switched on number by number. The voicemail stays behind it, unchanged: every failure ends there.
 2. It joins the room of the call directly with `@livekit/rtc-node`, as the media worker does. **No `@livekit/agents`.**
-3. Three steps, each behind a small interface: hearing, thinking, speaking. Today ElevenLabs or this server for the sound, Anthropic or any service with the requests of OpenAI for the thinking.
+3. Three steps, each behind a small interface: hearing, thinking, speaking. `ModelRouter` ([0014](0014-model-router.md)) says who does each: thinking is the task `summary`, speaking is `voice`, hearing is `speech` when that service listens live, else the program of this server. If neither can, the screen says which key to add.
 4. The model never speaks freely. It writes orders, one per line, and **our code decides what the caller hears**: a fact needs a quote found in a public page, a promise is replaced by a fixed sentence.
 5. A call taken by the assistant is **not** answered. Its outcome stays `voicemail`, with a request attached, so the person stays in the list to call back.
 6. The caller hears first, from a file, that a machine answers, that the words are written down, and that the star key gives an ordinary voicemail.
@@ -35,8 +35,8 @@ The answer is prepared at the first pause of 0.2 s and said only if the silence 
 
 ## What it costs
 
-- With Claude Haiku and ElevenLabs, 4 to 5 cents for a call of about 90 seconds, **computed from the published prices, not measured**. With the voice and the ear of this server, under one cent. The worst possible call is set aside before it starts, then counted for what it used.
-- 1 GB of memory at most for the worker, and 1.7 GB more with Parakeet and Piper.
+- With Claude Haiku and ElevenLabs, about 4 cents for a call of 90 seconds, nearly all for the voice, **computed from the published prices, not measured**. With the voice and the ear of this server, a tenth of a cent. The worst possible call is set aside for each service before it starts, then counted for what it used.
+- 80 MB of memory for the worker when nobody calls, and no processor. It starts by default: one switch fewer for whoever runs the server. Parakeet, if you use it, takes 1 GB.
 
 ## Wrong choice if
 
@@ -45,6 +45,9 @@ The answer is prepared at the first pause of 0.2 s and said only if the silence 
 
 ## Not chosen
 
+- **Hearing with Mistral or OpenAI**: we only know how to send them recordings. Sending the caller to ElevenLabs instead would be a company that nobody chose for this.
+- **Ollama**: too slow for a phone call, and it forgets the beginning of long pages.
+- **The model chosen for the messages, at ElevenLabs**: it starts too late. Flash v2.5 has the same voices.
 - **Speech-to-speech models**: nothing to check before the caller hears it.
 - **Ringing the team once more, or two voices to choose from**: more settings, for later if somebody asks.
 - **Keeping the sound of the conversation**: the text is enough to call back, and there is less to protect.

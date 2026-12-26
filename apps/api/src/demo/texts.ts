@@ -66,7 +66,7 @@ export interface Script {
   outcome: [text: string, line: number];
   decision?: [text: string, line: number];
   /** `days`: working days after the call. Null: nobody gave a date. */
-  next?: { text: string; line: number; days: number | null };
+  next?: { text: string; written: string; line: number; days: number | null };
   objection?: { kind: ObjectionKind; line: number; answer: number | null };
   sentiment: [value: Sentiment, line: number];
   /** Either the page that answers, or the gap. */

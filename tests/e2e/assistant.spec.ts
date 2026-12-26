@@ -1,5 +1,5 @@
 import type { AssistantView, CallbacksView } from '@opencall/contracts';
-import { callerSays, openAtNight, PRICE } from './assistant';
+import { callerSays, openAtNight, PRICE, plugModel } from './assistant';
 import { FakeModel } from './fake-model';
 import { expect, ok, sql, test, type World } from './helpers';
 
@@ -78,11 +78,11 @@ test('the caller is not left waiting: wrong key, slow model, no money', async ({
   await voicemail(world);
   await world.hangUpPhone();
   await world.lastCall();
+  const { api } = world.owner;
+  const missing = async () => ((await ok(api.get('/api/assistant'))) as AssistantView).missing;
+  expect(await missing(), 'the next callers do not wait for a key that is refused').toBe('model');
 
-  const baseUrl = 'http://host.docker.internal:8193';
-  const settings = (data: object) =>
-    ok(world.owner.api.patch('/api/ai/settings', { data: { provider: 'anthropic', baseUrl, ...data } }));
-  await settings({ key: `${Date.now()}.slow` });
+  await plugModel(world, 'slow');
   const again = new Date();
   await world.ring('converse');
   await voicemail(world);
@@ -90,8 +90,9 @@ test('the caller is not left waiting: wrong key, slow model, no money', async ({
   await world.hangUpPhone();
   await world.lastCall();
 
-  await settings({ key: `${Date.now()}.ok`, monthlyLimitUsd: 0 });
-  expect(await ok(world.owner.api.get('/api/assistant'))).toMatchObject({ missing: 'money' });
+  await plugModel(world, 'ok');
+  await ok(api.patch('/api/ai/settings', { data: { monthlyLimitUsd: 0 } }));
+  expect(await missing()).toBe('money');
   await world.ring('converse');
   await voicemail(world);
   expect(

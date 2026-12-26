@@ -1,11 +1,15 @@
 'use client';
-import type { AiSettingsView } from '@opencall/contracts';
+import type { ModelsView } from '@opencall/contracts';
+import Link from 'next/link';
 import { useT } from '@/lib/i18n';
+import { useServiceName } from '../models/words';
 import { Section } from '../parts';
 
-/** Exactly what is sent to the provider. The same as docs/architecture/analysis.md: change both. */
-export function Leaves({ provider }: { provider: AiSettingsView['provider'] }) {
+/** Exactly what is sent to the service that reads. The same as docs/architecture/analysis.md: change both. */
+export function Leaves({ models: { tasks } }: { models: ModelsView }) {
   const t = useT();
+  const name = useServiceName();
+  const sound = tasks.speech.now?.service;
   const rows = [
     {
       what: t('To write a summary', 'Pour écrire un résumé'),
@@ -36,16 +40,13 @@ export function Leaves({ provider }: { provider: AiSettingsView['provider'] }) {
     <Section
       title={t('What leaves this server', 'Ce qui sort de ce serveur')}
       intro={
-        provider === 'ollama'
-          ? t('Goes to the machine where Ollama runs.', 'Va à la machine où tourne Ollama.')
-          : provider === 'anthropic'
-            ? t(
-                'Goes to Anthropic, possibly outside Europe.',
-                'Va chez Anthropic, éventuellement hors d’Europe.',
-              )
-            : provider
-              ? t('Goes to the service that you chose.', 'Va au service que vous avez choisi.')
-              : t('Nothing, as long as there is no provider.', 'Rien, tant qu’il n’y a pas de fournisseur.')
+        <>
+          {t('Who receives it is in ', 'Qui le reçoit est dans ')}
+          <Link href="/settings/models" className="link">
+            {t('Models and keys', 'Modèles et clés')}
+          </Link>
+          .
+        </>
       }
     >
       <table className="-mt-2 block w-full text-left sm:table">
@@ -79,9 +80,20 @@ export function Leaves({ provider }: { provider: AiSettingsView['provider'] }) {
         </tbody>
       </table>
       <p className="text-sm text-soft">
+        {!sound
+          ? t('The sound does not leave this server.', 'Le son ne sort pas de ce serveur.')
+          : sound === 'local'
+            ? t(
+                'The sound stays with the transcription of this server.',
+                'Le son reste dans la transcription de ce serveur.',
+              )
+            : t(
+                `The sound of recorded calls goes to ${name(sound)}, to be written down.`,
+                `Le son des appels enregistrés va chez ${name(sound)}, pour être écrit.`,
+              )}{' '}
         {t(
-          'A name or a number said aloud during the call is in its words. The sound only goes to the transcription service chosen by the person who runs this server.',
-          'Un nom ou un numéro prononcé pendant l’appel se trouve dans ses mots. Le son ne va qu’au service de transcription choisi par la personne qui gère ce serveur.',
+          'A name or a number said aloud during the call is in its words.',
+          'Un nom ou un numéro prononcé pendant l’appel se trouve dans ses mots.',
         )}
       </p>
     </Section>

@@ -1,5 +1,5 @@
 import { ASSISTANT_LIMITS, type AssistantReport, type Stage } from '@opencall/contracts';
-import { safeFetch } from './fetch.js';
+import { agreed, safeFetch } from './fetch.js';
 
 export interface Message {
   role: 'user' | 'assistant';
@@ -86,11 +86,12 @@ const anthropic: Read = async function* (stage, system, messages, signal) {
 };
 
 const openai: Read = async function* (stage, system, messages, signal) {
-  // OpenAI renamed this setting, the others did not follow.
-  const limit = stage.url.includes('://api.openai.com') ? 'max_completion_tokens' : 'max_tokens';
   const body = {
     model: stage.model,
-    [limit]: MAX_TOKENS,
+    // OpenAI renamed this setting, and thinks for a long time unless it is told not to. The others did not follow.
+    ...(stage.service === 'openai'
+      ? { max_completion_tokens: MAX_TOKENS, reasoning_effort: 'low' }
+      : { max_tokens: MAX_TOKENS }),
     stream: true,
     stream_options: { include_usage: true },
     messages: [
@@ -137,7 +138,7 @@ async function* post(
     body: JSON.stringify(body),
     signal,
   });
-  if (!answer.ok) throw new Error(`The model answered ${answer.status}`);
+  await agreed('thinking', answer);
   let rest = '';
   const decoder = new TextDecoder();
   for await (const chunk of answer.body!) {

@@ -1,16 +1,13 @@
 import { createDb, schema } from '@opencall/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { Config } from '../common/config.js';
-import { Budget } from './budget.js';
 import { AiSettings } from './settings.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)('the language of the summaries', () => {
   const { db, pool } = createDb(url!);
-  const config = { APP_SECRET: 'x'.repeat(40) } as Config;
-  const settings = new AiSettings(db, config, new Budget(db, config));
+  const settings = new AiSettings(db);
   const made: string[] = [];
   const organization = async (country: string) => {
     const values = { name: 'Test', country, timezone: 'Europe/Paris' };

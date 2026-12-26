@@ -6,6 +6,7 @@ import { useSideBySide } from '@/lib/media';
 import { forgetLastCall, useLastCall } from '@/phone/last-call';
 import { usePhone } from '@/phone/store';
 import { Empty } from '@/ui/kit';
+import { PretendCall, useCanPretend } from '../settings/numbers/pretend-call';
 import { CallList } from './list';
 import { PersonSheet } from './person-sheet';
 
@@ -21,6 +22,7 @@ export default function InboxPage() {
 function Inbox() {
   const t = useT();
   const wide = useSideBySide();
+  const canPretend = useCanPretend();
   const ringing = usePhone((s) => s.live.ringing[0]?.id);
   const { chosen, phone, select, leave } = useOpenCall();
   // Without a choice, the sheet follows the phone. Alone on the screen, it waits for the answer.
@@ -57,14 +59,19 @@ function Inbox() {
           }}
         />
       ) : (
-        wide && (
+        wide &&
+        (canPretend ? (
+          <div className="px-6 py-10">
+            <PretendCall main />
+          </div>
+        ) : (
           <Empty title={t('Pick a call', 'Choisissez un appel')}>
             {t(
               'Who the person is, what was said and what is left to do open here.',
               'Qui est la personne, ce qui s’est dit et ce qui reste à faire s’ouvrent ici.',
             )}
           </Empty>
-        )
+        ))
       )}
     </div>
   );

@@ -92,11 +92,11 @@ export class WorkspaceController {
     if (!('memberId' in ctx)) return { ...common, member: null, workspace: null };
     const [workspace] = await this.db.select().from(workspaces).where(eq(workspaces.id, ctx.workspaceId));
     const all = await this.directory.members(ctx.workspaceId);
-    const { id, name, country, timezone, conversationSec } = workspace!;
+    const { id, name, country, timezone, conversationSec, pauseSec } = workspace!;
     return {
       ...common,
       member: all.find((m) => m.id === ctx.memberId)!,
-      workspace: { id, name, country, timezone, conversationSec },
+      workspace: { id, name, country, timezone, conversationSec, pauseSec },
     };
   }
 

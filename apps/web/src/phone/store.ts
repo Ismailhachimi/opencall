@@ -35,7 +35,7 @@ interface PhoneState {
   listening: string | null;
 }
 
-const EMPTY: LiveState = { current: null, ringing: [] };
+const EMPTY: LiveState = { current: null, pausedUntil: null, ringing: [] };
 export const usePhone = create<PhoneState>(() => ({
   online: false,
   known: false,
@@ -273,6 +273,8 @@ export const takeOver = () => {
 };
 export const decline = (id: string) => post(`/calls/${id}/decline`);
 export const hangup = () => act(() => post(`/calls/${get().live.current?.id}/hangup`));
+/** Ends the pause after a call. */
+export const ready = () => act(() => post('/me/ready'));
 export const hold = (on: boolean) => act(() => post(`/calls/${get().live.current?.id}/hold`, { hold: on }));
 export const transfer = (memberId: string, mode: TransferMode) =>
   act(() => post(`/calls/${get().live.current?.id}/transfer`, { memberId, mode }));

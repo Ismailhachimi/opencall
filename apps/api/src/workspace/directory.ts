@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import type { MemberView, TeamView } from '@opencall/contracts';
+import type { MemberPresence, MemberView, TeamView } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
@@ -24,6 +24,7 @@ export class Directory {
         role: members.role,
         availability: members.availability,
         neverRecord: members.neverRecord,
+        pausedUntil: members.pausedUntil,
       })
       .from(members)
       .innerJoin(user, eq(user.id, members.userId))
@@ -31,10 +32,14 @@ export class Directory {
       .orderBy(asc(user.name));
     const ids = rows.map((r) => r.id);
     const [online, busy] = await Promise.all([this.presence.online(ids), this.onCall(this.db, ids)]);
-    return rows.map((r) => ({
-      ...r,
-      presence: busy.has(r.id) ? 'on_call' : !online.has(r.id) ? 'offline' : r.availability,
-    }));
+    const presence = ({ id, availability, pausedUntil }: (typeof rows)[number]): MemberPresence => {
+      if (busy.has(id)) return 'on_call';
+      if (!online.has(id)) return 'offline';
+      return availability === 'available' && pausedUntil && pausedUntil > new Date()
+        ? 'after_call'
+        : availability;
+    };
+    return rows.map(({ pausedUntil, ...r }) => ({ ...r, presence: presence({ ...r, pausedUntil }) }));
   }
 
   /** Members who hold a call, or who are being consulted before a transfer. */

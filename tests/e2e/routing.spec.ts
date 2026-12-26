@@ -179,3 +179,38 @@ test('an unanswered call rings for its full time, then goes to voicemail', async
   await expect(page.getByTestId('incoming')).toBeHidden();
   await expect.poll(async () => (await world.active())[0]?.status, { timeout: 25_000 }).toBe('voicemail');
 });
+
+test('after a call there is time to write, and the next caller waits', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  const pause = (pauseSec: number) => ok(world.owner.api.patch('/api/workspace', { data: { pauseSec } }));
+  const incoming = page.getByTestId('incoming');
+  const left = page.getByText(/^Calls ring again in/);
+  const talk = async () => {
+    await incoming.getByRole('button', { name: 'Answer' }).click();
+    await expect.poll(async () => (await world.active())[0]?.status).toBe('in_progress');
+    world.hangUpPhone();
+    await expect(left).toBeVisible();
+  };
+  await pause(300);
+  await world.ring();
+  await talk();
+
+  // The person is there, so the caller waits for them instead of leaving a message.
+  await world.ring();
+  await expect.poll(async () => (await world.active())[0]?.status).toBe('ringing');
+  const [me] = await ok(world.owner.api.get('/api/members'));
+  expect(me.presence).toBe('after_call');
+  await page.waitForTimeout(1500);
+  await expect(incoming).toBeHidden();
+  await pause(5);
+  await page.getByRole('button', { name: 'Ready now' }).click();
+  await expect(incoming).toBeVisible();
+  await expect(left).toBeHidden();
+  await talk();
+
+  // And it ends by itself.
+  await world.ring();
+  await expect(incoming).toBeVisible({ timeout: 12_000 });
+  await expect(left).toBeHidden();
+});

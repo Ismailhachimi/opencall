@@ -22,7 +22,7 @@ export const createWorkspaceInput = z.object({
   timezone: timezone.default('Europe/Paris'),
 });
 export const updateWorkspaceInput = createWorkspaceInput
-  .extend({ conversationSec: z.number().int().min(5).max(600) })
+  .extend({ conversationSec: z.number().int().min(5).max(600), pauseSec: z.number().int().min(0).max(600) })
   .partial();
 export const availabilityInput = z.object({ availability: z.enum(AVAILABILITIES) });
 export const personNameInput = z.object({ name });
@@ -145,6 +145,14 @@ export const contactInput = z.object({
   notes: z.string().max(4000).default(''),
 });
 export type ContactInput = z.input<typeof contactInput>;
+/** A browser that rings while OpenCall is closed, by the address that it gave. */
+export const deviceInput = z.object({ endpoint: z.url().max(1000) });
+/** Part of a file of contacts. Somebody whose number is already saved is left as they are. */
+export const importContactsInput = z.object({ contacts: z.array(contactInput).min(1).max(500) });
+export interface ContactsImported {
+  added: number;
+  known: number;
+}
 
 export const dialInput = z.object({ numberId: id, to: z.string().max(40) });
 export const holdInput = z.object({ hold: z.boolean() });

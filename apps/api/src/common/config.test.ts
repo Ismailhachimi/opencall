@@ -37,6 +37,11 @@ it('refuses a language model that could not work, or whose price is unknown', ()
     m: { input: 0.5, output: 1.5 },
   });
   expect(loadConfig({ ...base, AI_PROVIDER: '' }).AI_PROVIDER).toBeUndefined();
+  // Its models and prices are in our list.
+  expect(() => loadConfig({ ...base, AI_PROVIDER: 'openai', AI_API_KEY: 'k' })).not.toThrow();
+  const elsewhere = { ...openai, AI_PRICES: 'm=1/2', AI_BASE_URL: 'https://models.test/v1' };
+  expect(() => loadConfig(elsewhere)).not.toThrow();
+  expect(() => loadConfig({ ...elsewhere, AI_INSIGHT_MODEL: '' })).toThrow(/name of the model/);
 });
 it('always limits what the key of the server can cost', () => {
   expect(loadConfig({ ...base, AI_SERVER_MONTHLY_LIMIT_USD: '' }).AI_SERVER_MONTHLY_LIMIT_USD).toBe(100);

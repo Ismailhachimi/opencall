@@ -273,7 +273,7 @@ function Talking({ call }: { call: CallView }) {
   );
 }
 
-const ORDER: MemberPresence[] = ['available', 'on_call', 'away', 'offline'];
+const ORDER: MemberPresence[] = ['available', 'on_call', 'after_call', 'away', 'offline'];
 
 /** Grouped by what they can do now, those who can answer first. */
 function Team({ members }: { members: MemberView[] }) {

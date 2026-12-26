@@ -14,7 +14,9 @@ export type Timer =
   /** The voice worker may be dead, or the conversation too long. Repeated while they talk. */
   | { type: 'assistant-check'; callId: string }
   /** The greeting is over: the assistant should be listening by now. */
-  | { type: 'assistant-late'; callId: string };
+  | { type: 'assistant-late'; callId: string }
+  /** The pause of somebody after a call may be over. */
+  | { type: 'pause'; workspaceId: string; memberId: string };
 
 /** Delayed work that survives a restart of the API. A timer only says "look again": the engine decides. */
 @Injectable()

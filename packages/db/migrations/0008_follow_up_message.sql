@@ -1,0 +1,1 @@
+ALTER TABLE "call_insights" ADD COLUMN "message_done_at" timestamp with time zone;

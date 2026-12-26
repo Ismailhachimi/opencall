@@ -1,4 +1,5 @@
 'use client';
+import type { ConnectionView } from '@opencall/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { post } from '@/lib/api';
@@ -10,9 +11,16 @@ import { SipFields, type SipForm, sipBody, sipStart } from './sip-fields';
 
 type Kind = 'twilio' | 'sip' | 'simulator';
 
-export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
+export function ConnectCarrier({
+  connected,
+  onDone,
+}: {
+  connected: ConnectionView[];
+  onDone: (id: string) => void;
+}) {
   const t = useT();
-  const simulator = useMe().data?.features.simulator;
+  // One is enough: it gives as many pretend numbers as one likes.
+  const simulator = useMe().data?.features.simulator && !connected.some((c) => c.kind === 'simulator');
   const [kind, setKind] = useState<Kind>(simulator ? 'simulator' : 'twilio');
   const [twilio, setTwilio] = useState({ accountSid: '', authToken: '' });
   const [sip, setSip] = useState<SipForm>(sipStart);

@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import { daysUntil, needsAttention } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useSideBySide } from '@/lib/media';
 import { useCallbacks, useCalls, useMe, useMembers, useNumbers } from '@/lib/queries';
 import { useShortcut } from '@/phone/shortcuts';
 import { usePhone } from '@/phone/store';
@@ -19,6 +20,8 @@ import {
   Skeleton,
   Tabs,
 } from '@/ui/kit';
+import { AnnounceOffer } from '../announce';
+import { PretendCall, useCanPretend } from '../settings/numbers/pretend-call';
 import { isWaiting, useMarkAllDone } from './actions';
 import { FirstSteps } from './first-steps';
 import { CallRow, CurrentRow, PersonRow, PromiseRow } from './rows';
@@ -51,6 +54,8 @@ export function CallList({
   const { data: numbers = [] } = useNumbers();
   /** One of our numbers. */
   const [line, setLine] = useState('');
+  const canPretend = useCanPretend();
+  const wide = useSideBySide();
   const allDone = useMarkAllDone();
   const [limit, setLimit] = useState(40);
   const [search, setSearch] = useState('');
@@ -101,9 +106,24 @@ export function CallList({
   let body: ReactNode;
   if (isPending || (groups && waitingForPeople)) body = <Skeleton rows={6} className="px-4 py-5" />;
   else if (isError) body = <Failure onRetry={refetch} />;
-  else if (!people.length && !promises.length && !rest?.length) {
+  else if (groups && !asked && canPretend) {
+    // On a large screen it has the place of the sheet.
+    body = !wide && (
+      <div className="px-4 py-8">
+        <PretendCall main />
+      </div>
+    );
+  } else if (!people.length && !promises.length && !rest?.length) {
     body = (
-      <Empty title={asked ? t('No match', 'Aucun résultat') : t('Nothing here', 'Rien ici')}>
+      <Empty
+        title={
+          asked
+            ? t('No match', 'Aucun résultat')
+            : groups
+              ? t('Nothing to do', 'Rien à traiter')
+              : t('Nothing here', 'Rien ici')
+        }
+      >
         {groups &&
           t(
             'Every call that ends lands here until someone marks it done.',
@@ -287,7 +307,12 @@ export function CallList({
             <CurrentRow call={current} {...row(current.id)} />
           </ul>
         )}
-        {view === 'todo' && !searching && <FirstSteps />}
+        {view === 'todo' && !searching && (
+          <>
+            <AnnounceOffer />
+            <FirstSteps />
+          </>
+        )}
         {body}
       </div>
     </section>

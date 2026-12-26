@@ -14,6 +14,8 @@ The second version: new interface, conversations turned into text, a knowledge b
 - The page and the route of analytics are gone: `GET /api/reports/weekly` replaces `GET /api/analytics`.
 - Webhooks: the new event `contact.erased` is added to those you have. It carries `numbers` and no `call`.
 - With one key for every organization of the server, all of them together stop at 100 dollars a month: `AI_SERVER_MONTHLY_LIMIT_USD`. Raise it if one organization alone may spend more.
+- **An organization with a key of OpenAI or Mistral can now have its calls transcribed there too**, if this server has no transcription of its own and the organization had switched it on. Look at Settings, Models and keys.
+- `GET /api/ai/settings` only holds the language and the number of advices. Keys, choices and spending moved to `/api/ai/models`, `/api/ai/keys` and `/api/ai/tasks`. Your key, models and limit are kept.
 - `.env` has new, optional lines. Compare yours with `.env.example`.
 
 ### New
@@ -22,6 +24,13 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Missed calls are people to call back, taken by a colleague or planned for a day. Done can be undone, one by one or together
 - Transcripts made on your own server, optional, both voices apart
 - With a language model of your choice, optional: summary, promises, reason of the call, mood of the customer, each with the words that prove it. The spending is counted and limited
+- Models and keys: connect Claude, OpenAI, Mistral or ElevenLabs by pasting a key. One is enough: it transcribes, sums up, advises and speaks, as far as it can, with the models we recommend. Several can share the work
+- Your messages read by a voice of ElevenLabs or Mistral, that you listen to before choosing. All the messages can be read again at once
+- A pause after each conversation before the next call rings, if you want one: Settings, Organization. Callers wait with music, and anybody can end their own pause
+- Fixed: a page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
+- Every message of the server is now in French too
+- Before any number, one click makes a made-up customer call you. A pretend number says that nobody can dial it
+- After a call, the message to the customer is already written: one sentence for each promise, each with its second to listen to. It opens in your own email or as a text, and never leaves by itself
 - Private advice after a call, and a progress page, for the salesperson alone
 - Reviews of a call, written by a manager and read by the person
 - Knowledge base: Markdown pages in folders, import of files and web pages, search, the page of a number opens during its calls, questions that no page answers
@@ -35,6 +44,8 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Everyone chooses and tries their microphone and headset, changes their name and password, and can leave an organization
 - Settings: a page for the tags. The country gives the language of the messages and of the summaries, and proposes the time zone
 - A dialer behind "New call": the last people, the contacts and a whole number each call in one click. On a phone it has the whole screen, with keys
+- Contacts come from a file: CSV of any program, or the cards of a phone. You check the columns first, and nobody is added twice
+- A device can ring while OpenCall is closed, once its owner says so: a phone in a pocket, a computer with no OpenCall page open. It needs https. On an iPhone, OpenCall is first added to the home screen
 - `make demo`: an invented company to look around
 
 ## First version, 2026-12-26

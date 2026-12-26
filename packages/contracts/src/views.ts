@@ -25,6 +25,8 @@ export interface WorkspaceView {
   timezone: string;
   /** Answered calls shorter than this are not counted as conversations. */
   conversationSec: number;
+  /** After a conversation, seconds before the next call may ring the same person. */
+  pauseSec: number;
 }
 export interface MemberView {
   id: string;
@@ -258,6 +260,8 @@ export interface LiveState {
         guidePath: string | null;
       })
     | null;
+  /** The person has just ended a conversation: calls ring them again from then on. */
+  pausedUntil: string | null;
   ringing: (CallView & { ring: { kind: RingKind; from: string | null; expiresAt: string } })[];
 }
 export interface LiveTransfer {

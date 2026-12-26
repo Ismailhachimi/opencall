@@ -13,6 +13,7 @@ import type {
 import { type Db, schema } from '@opencall/db';
 import { and, asc, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { Ai } from '../../ai/ai.js';
+import { ModelRouter } from '../../ai/router.js';
 import { AiSettings } from '../../ai/settings.js';
 import type { Context } from '../../auth/context.js';
 import { DB } from '../../common/infra.module.js';
@@ -46,6 +47,7 @@ export class Coaching implements OnApplicationBootstrap {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly ai: Ai,
+    private readonly router: ModelRouter,
     private readonly settings: AiSettings,
     private readonly knowledge: Knowledge,
     private readonly pipeline: Pipeline,
@@ -146,8 +148,7 @@ export class Coaching implements OnApplicationBootstrap {
   private async choose(s: Spoken, memberId: string, asked = false): Promise<Note | null> {
     const { workspaceId, id: callId } = s.call;
     const { coachingPerWeek } = await this.settings.preferences(workspaceId);
-    const setup = await this.settings.setup(workspaceId);
-    if (!setup?.models.coaching) return null;
+    if (!(await this.router.route(workspaceId, 'advice'))) return null;
     let chosen: Note | null = null;
     await ifKept(this.db, callId, async (tx) => {
       // Two calls ending together cannot both take the last place.
@@ -238,7 +239,7 @@ export class Coaching implements OnApplicationBootstrap {
     const s = await this.spoken.load(callId);
     const reason = s && (await this.unsuitable(s));
     if (!s || reason) return { ...present, reason };
-    if (!(await this.settings.setup(ctx.workspaceId))?.models.coaching) {
+    if (!(await this.router.route(ctx.workspaceId, 'advice'))) {
       return { ...present, reason: 'no_provider' };
     }
     if (!(await this.choose(s, ctx.memberId, true))) return { ...present, reason: 'week_full' };

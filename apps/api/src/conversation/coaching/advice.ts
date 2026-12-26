@@ -53,7 +53,7 @@ ${method.text || 'Not written yet: use common good practice, and answer null for
 </method>`;
   return {
     purpose: 'coaching',
-    model: 'coaching',
+    task: 'advice',
     system: [{ text: system(language) }, { text: pages, cache: true }],
     untrusted: toJsonLines(fit(lines, 200_000)),
     user: `The call lasted about ${Math.max(1, minutes)} minutes. Help the agent.`,

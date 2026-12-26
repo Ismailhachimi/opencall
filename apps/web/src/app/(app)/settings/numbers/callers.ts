@@ -32,7 +32,8 @@ export function reach(
   if (!people.length) return { state: 'empty' };
   const free = people.filter((m) => m.presence === 'available');
   if (free.length) return { state: 'rings', ids: free.map((m) => m.id) };
-  return { state: people.some((m) => m.presence === 'on_call') ? 'busy' : 'away' };
+  const soon = people.some((m) => m.presence === 'on_call' || m.presence === 'after_call');
+  return { state: soon ? 'busy' : 'away' };
 }
 
 /** What a caller gets now, in one or two short sentences. */

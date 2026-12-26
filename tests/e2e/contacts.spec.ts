@@ -117,3 +117,48 @@ test('a contact shows its calls, and an admin erases the person', async ({ world
   expect(call).toMatchObject({ contact: null, notes: [] });
   expect(call.remote).not.toContain('+');
 });
+
+test('a file brings the contacts, and nobody twice', async ({ world }) => {
+  await world.addNumber();
+  const [known, ann, tom] = [phone(), phone(), phone()];
+  await ok(
+    world.owner.api.post('/api/contacts', {
+      data: { lastName: 'Untouched', phones: [known], notes: 'Ours' },
+    }),
+  );
+  const callId = await world.call(world.owner, ann);
+  await ok(world.owner.api.post(`/api/calls/${callId}/hangup`));
+  const national = (e164: string) => e164.replace('+33', '0');
+  const file = {
+    name: 'customers.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      `First name;Surname;Company;Line\r\nAnn;Archer;Archer & Co;${national(ann)}\r\nTom;Tailor;;${national(tom)}\r\nLost;Person;;12\r\nOther;Name;;${national(known)}\r\n`,
+    ),
+  };
+  const page = await world.sit(world.owner, '/contacts');
+  await page.getByRole('button', { name: 'Import contacts' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import contacts' });
+  await dialog
+    .getByLabel('File of contacts')
+    .setInputFiles({ name: 'a.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK\u0003\u0004\0') });
+  await expect(dialog.getByRole('alert')).toContainText('save it as CSV');
+  await dialog.getByLabel('File of contacts').setInputFiles(file);
+  // The title of the column says nothing: the person does.
+  await expect(dialog.getByText('Say above which column holds the phone number.')).toBeVisible();
+  await dialog.getByLabel('What “Line” holds').selectOption({ label: 'Phone' });
+  await expect(dialog.getByText('1 is left out: no readable number')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add 3 contacts' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('2 contacts added.');
+  await expect(dialog).toContainText('1 was already here and has not changed.');
+  await dialog.getByRole('button', { name: 'See the contacts' }).click();
+  await expect(page.getByTestId('contact-row')).toHaveText([/Ann Archer/, /Tom Tailor/, /Untouched/]);
+  const call = await ok(world.owner.api.get(`/api/calls/${callId}`));
+  expect(call.contact, 'a past call finds its name').toMatchObject({ name: 'Ann Archer' });
+
+  const agent = await world.hire('Adam Agent');
+  const refused = await agent.api.post('/api/contacts/import', {
+    data: { contacts: [{ lastName: 'X', phones: [phone()] }] },
+  });
+  expect(refused.status()).toBe(403);
+});

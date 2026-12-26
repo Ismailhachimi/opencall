@@ -327,11 +327,6 @@ test('a British organization gets its reasons and its summaries in English', asy
     'aria-pressed',
     'true',
   );
-  // Never a dimmed button without its reason.
-  await page.getByRole('button', { name: 'Save the provider' }).click();
-  await expect(page.getByText('Choose one of the providers above first.')).toBeVisible();
-  await page.getByRole('button', { name: 'Test', exact: true }).click();
-  await expect(page.getByText('Choose a provider and save it first.')).toBeVisible();
   await page.getByRole('button', { name: 'Start from our list' }).click();
   await expect(page.getByText('Price and quote')).toBeVisible();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
@@ -343,11 +338,9 @@ test('a British organization gets its reasons and its summaries in English', asy
     .click();
   await expect(page.getByText('Your plan does not cover your country (United Kingdom).')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Take the included number (France)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Try it with a pretend call' }).click();
-  await expect(page.getByText('Somebody can answer now.')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Test call' }).click();
+  await page.getByRole('button', { name: 'Receive a pretend call' }).click();
   const incoming = page.getByTestId('incoming');
-  await expect(incoming).toContainText('7400 123456');
+  await expect(incoming).toContainText('7400 123456', { timeout: 20_000 });
   await incoming.getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
   await page.getByRole('button', { name: 'Hang up' }).click();

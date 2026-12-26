@@ -1,6 +1,21 @@
 import { Readable } from 'node:stream';
-import type { Stage } from '@opencall/contracts';
+import type { AssistantReport, Stage, StageName } from '@opencall/contracts';
 import { isPrivateAddress, request } from '@opencall/contracts/net';
+
+/** A service said no. The API knows what each answer means, and whether a person must repair something. */
+export class Refused extends Error {
+  readonly told: NonNullable<AssistantReport['refused']>;
+
+  constructor(step: StageName, status: number, detail: string) {
+    super(`${step}: the service answered ${status}`);
+    this.told = { step, status, detail: detail.slice(0, 300) };
+  }
+}
+/** Throws unless the service agreed. */
+export async function agreed(step: StageName, answer: Response): Promise<Response> {
+  if (answer.ok) return answer;
+  throw new Refused(step, answer.status, await answer.text().catch(() => ''));
+}
 
 type Send = (
   url: string,

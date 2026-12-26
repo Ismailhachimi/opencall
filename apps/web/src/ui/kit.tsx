@@ -483,6 +483,8 @@ const PRESENCE = {
   available: 'bg-live',
   /** The person is talking: it is happening now. */
   on_call: 'bg-signal outline outline-ink',
+  /** Soon free. */
+  after_call: 'border-2 border-live',
   away: 'bg-wait',
   offline: 'bg-field',
 } as const;

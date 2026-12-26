@@ -297,6 +297,7 @@ async function fill(db: Db) {
               workspaceId: WORKSPACE,
               firstName: pick(TEXT.firstNames),
               lastName: last,
+              email: i % 3 ? `client.${i}@demo.example` : '',
               company: roll() < 0.7 ? pick(TEXT.companies).replace('{name}', last) : '',
               createdAt: at(opened + i * MINUTE),
             },
@@ -539,6 +540,9 @@ async function fill(db: Db) {
       outcome: { text: say(script.outcome[0]), evidence: proof(script.outcome[1]) },
       decisions: decision ? [{ text: decision[0], evidence: proof(decision[1]) }] : [],
       nextSteps: next ? [{ text: say(next.text), ours: true, due: dueDay, evidence: proof(next.line) }] : [],
+      ...(next && {
+        message: { language, lines: [{ text: say(next.written), ours: true, evidence: proof(next.line) }] },
+      }),
       objections: objection
         ? [
             {
@@ -575,6 +579,8 @@ async function fill(db: Db) {
       nextStep: next ? say(next.text) : null,
       nextStepDue: due,
       nextStepDoneAt: kept ? due : null,
+      // Those of the last days wait for somebody to try.
+      messageDoneAt: age > 3 * DAY ? at(call.endMs + 600_000) : null,
       correctedBy: noted > 0.97 ? handedOver.id : null,
       correctedAt: noted > 0.97 ? at(call.endMs + HOUR) : null,
       model: 'demo',

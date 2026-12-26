@@ -2,15 +2,15 @@
 
 Talks with a caller when nobody can answer. Why it is built this way: [decision 0015](../decisions/0015-assistant.md). How to switch it on: [runbook](../runbooks/assistant.md).
 
-| Code                                  | Job                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------- |
-| `apps/api/src/calls/engine.ts`        | Starts it, stops it, files the request. The only one that changes the call      |
-| `apps/api/src/assistant`              | Who may use it, what it may know, money, the greeting, "Call it now"            |
-| `apps/api/src/assistant/stages.ts`    | **The one place** that chooses the service, model, key and address of each step |
-| `apps/voice/src/call.ts`              | One conversation: when to answer, when to stop, the limits                      |
-| `apps/voice/src/talk`                 | What the model is told, what it answers, and what we accept to say              |
-| `apps/voice/src/stages`               | The services that hear, think and speak                                         |
-| `packages/contracts/src/assistant.ts` | The order, the report, the limits                                               |
+| Code                                  | Job                                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/api/src/calls/engine.ts`        | Starts it, stops it, files the request. The only one that changes the call                           |
+| `apps/api/src/assistant`              | Who may use it, what it may know, money, the greeting, "Call it now"                                 |
+| `apps/api/src/assistant/stages.ts`    | Turns the answer of [`ModelRouter`](models.md) into the service, model, key and address of each step |
+| `apps/voice/src/call.ts`              | One conversation: when to answer, when to stop, the limits                                           |
+| `apps/voice/src/talk`                 | What the model is told, what it answers, and what we accept to say                                   |
+| `apps/voice/src/stages`               | The services that hear, think and speak                                                              |
+| `packages/contracts/src/assistant.ts` | The order, the report, the limits                                                                    |
 
 ## A call
 
@@ -38,17 +38,18 @@ The order holds no name, no page and no key: only the room and a version. The wo
 
 The caller hears the ordinary voicemail, never an error.
 
-| What                                                                         | Then                                                        |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| No worker, no model, no money, too many calls at once, sixth call of the day | Voicemail at once, without the greeting of the assistant    |
-| The person refused to be recorded, before or now                             | Same                                                        |
-| Star key                                                                     | Voicemail                                                   |
-| Wrong key, service down, no answer in 4 s                                    | Voicemail                                                   |
-| The greeting is over and the worker is not in the room                       | Voicemail after 4 s                                         |
-| The worker dies                                                              | Its lock expires in 4 s, a timer looks every 2 s: voicemail |
-| Silence of 6 s, twice, or two sentences we could not hear                    | Voicemail, or goodbye if there is already a request         |
-| 2 min 30                                                                     | It repeats the request and says goodbye. 3 min: it is cut   |
-| The caller hangs up                                                          | What was said is kept, even if the report comes afterwards  |
+| What                                                                         | Then                                                                                            |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| No worker, no model, no money, too many calls at once, sixth call of the day | Voicemail at once, without the greeting of the assistant                                        |
+| The person refused to be recorded, before or now                             | Same                                                                                            |
+| Star key                                                                     | Voicemail                                                                                       |
+| Service down, no answer in 4 s                                               | Voicemail                                                                                       |
+| A service refuses the key, or has no money left                              | Voicemail. The service is paused as for the other tasks, so the next callers do not wait for it |
+| The greeting is over and the worker is not in the room                       | Voicemail after 4 s                                                                             |
+| The worker dies                                                              | Its lock expires in 4 s, a timer looks every 2 s: voicemail                                     |
+| Silence of 6 s, twice, or two sentences we could not hear                    | Voicemail, or goodbye if there is already a request                                             |
+| 2 min 30                                                                     | It repeats the request and says goodbye. 3 min: it is cut                                       |
+| The caller hangs up                                                          | What was said is kept, even if the report comes afterwards                                      |
 
 What was already written down stays with the call when the voicemail takes over.
 
@@ -76,6 +77,6 @@ The text of the conversation and the request (`call_requests`), as long as a voi
 ## Limits known
 
 - French and English. It changes language when the caller does.
-- One voice for both languages with ElevenLabs.
+- One voice for both languages with ElevenLabs and Mistral.
 - The words of danger are a list. Some will be missed.
-- The greeting read once by ElevenLabs costs one or two cents that are not counted.
+- If the worker dies, the money set aside for that call stays counted.

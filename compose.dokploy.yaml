@@ -43,14 +43,15 @@ services:
       - AI_PRICES=${AI_PRICES:-}
       - AI_PROVIDER=${AI_PROVIDER:-}
       - AI_SERVER_MONTHLY_LIMIT_USD=${AI_SERVER_MONTHLY_LIMIT_USD:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_API_URL=${ANTHROPIC_API_URL:-}
       - APP_SECRET=${APP_SECRET:?set APP_SECRET}
       - APP_URL=https://${DOMAIN:?set DOMAIN}
       - ASSISTANT_MAX_CALLS=${ASSISTANT_MAX_CALLS:-}
       - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-true}
       - DATABASE_URL=postgres://opencall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/opencall
       - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
-      - ELEVENLABS_URL=${ELEVENLABS_URL:-}
-      - ELEVENLABS_VOICE=${ELEVENLABS_VOICE:-}
+      - ELEVENLABS_API_URL=${ELEVENLABS_API_URL:-}
       - EMAIL_FROM=${EMAIL_FROM:-}
       - KB_PROMPT_TOKENS=${KB_PROMPT_TOKENS:-}
       - LIVEKIT_API_KEY=opencall
@@ -63,6 +64,10 @@ services:
       - MANAGED_NUMBERS=${MANAGED_NUMBERS:-}
       - MANAGED_TWILIO_ACCOUNT_SID=${MANAGED_TWILIO_ACCOUNT_SID:-}
       - MANAGED_TWILIO_AUTH_TOKEN=${MANAGED_TWILIO_AUTH_TOKEN:-}
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY:-}
+      - MISTRAL_API_URL=${MISTRAL_API_URL:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_API_URL=${OPENAI_API_URL:-}
       - OPEN_SIGNUP=${OPEN_SIGNUP:-false}
       - REDIS_URL=redis://redis:6379
       - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID:-}
@@ -486,8 +491,6 @@ services:
         max-file: "3"
         max-size: 10m
     mem_limit: 1g
-    profiles:
-      - assistant
     restart: unless-stopped
     stop_grace_period: 15s
     user: "1001:0"

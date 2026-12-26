@@ -94,9 +94,9 @@ export function WhenNobodyAnswers({
                   'En attendant, l’appelant entend la messagerie.',
                 )}
               </p>
-              {data.missing !== 'off' && data.missing !== 'hearing' && (
-                <Link href="/settings/analysis" className="link">
-                  {t('Open this setting', 'Ouvrir ce réglage')}
+              {data.missing !== 'off' && (
+                <Link href="/settings/models" className="link">
+                  {t('Models and keys', 'Modèles et clés')}
                 </Link>
               )}
             </Notice>
@@ -162,16 +162,16 @@ function Pages({ view: { pages, internal, left } }: { view: AssistantView }) {
 const missing = (what: NonNullable<AssistantView['missing']>, t: T) =>
   ({
     off: t(
-      'This server is not ready to talk with callers. Whoever runs it can turn this on.',
-      'Ce serveur n’est pas prêt à parler avec les appelants. La personne qui le gère peut activer cette fonction.',
+      'The program that talks with callers is not running. Tell whoever runs this server.',
+      'Le programme qui parle avec les appelants est arrêté. Prévenez la personne qui gère ce serveur.',
     ),
     model: t(
-      'It needs a language model: connect one first.',
-      'Il lui faut un modèle de langage : connectez-en un d’abord.',
+      'It needs somebody to think. Add the key of Claude, OpenAI or Mistral, or repair the one you have.',
+      'Il lui faut un service pour réfléchir. Ajoutez la clé de Claude, d’OpenAI ou de Mistral, ou réparez la vôtre.',
     ),
     hearing: t(
-      'This server cannot turn speech into text yet. Whoever runs it can turn this on.',
-      'Ce serveur ne sait pas encore transcrire la parole. La personne qui le gère peut activer cette fonction.',
+      'It cannot hear callers yet: only ElevenLabs listens live. Add its key and choose it for the transcription. Whoever runs this server can also start its own transcription.',
+      'Il n’entend pas encore les appelants : seul ElevenLabs écoute en direct. Ajoutez sa clé et choisissez-le pour la transcription. La personne qui gère ce serveur peut aussi y lancer la transcription.',
     ),
     money: t('The spending limit of the month is reached.', 'La limite de dépense du mois est atteinte.'),
   })[what];
