@@ -70,7 +70,12 @@ const checked =
 export async function request(
   url: URL,
   forbidden: Forbidden,
-  options: { method?: string; headers: Record<string, string>; body?: string; signal?: AbortSignal },
+  options: {
+    method?: string;
+    headers: Record<string, string>;
+    body?: string | Uint8Array;
+    signal?: AbortSignal;
+  },
 ): Promise<IncomingMessage> {
   // An address written as numbers is never looked up, so it is checked here.
   const host = hostOf(url);

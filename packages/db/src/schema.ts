@@ -1,6 +1,6 @@
 import type {
   AccessAction,
-  AiProvider,
+  AiPurpose,
   Availability,
   BusinessHours,
   CallCapture,
@@ -12,12 +12,17 @@ import type {
   InsightContent,
   JobStatus,
   MissedReason,
+  ModelPrice,
+  ModelProblem,
+  ModelService,
+  ModelTask,
   PromptKind,
   RecordMode,
   RingKind,
   RingStrategy,
   Role,
   Sentiment,
+  TaskService,
   TranscriptSegment,
   TransferMode,
   WebhookEvent,
@@ -282,6 +287,10 @@ export const prompts = pgTable(
     kind: text().$type<PromptKind>().notNull(),
     source: text().$type<'tts' | 'upload'>().notNull(),
     text: text(),
+    /** Of the text. Null for an uploaded sound. */
+    language: text().$type<'fr' | 'en'>(),
+    /** `service:voice` that read it. Null: the voice of this server, or an uploaded sound. */
+    voice: text(),
     file: text().notNull(),
     durationMs: integer().notNull(),
     updatedAt: createdAt(),
@@ -661,26 +670,44 @@ export const callReviews = pgTable(
   (t) => [uniqueIndex().on(t.callId, t.reviewerId), index().on(t.workspaceId)],
 );
 
-// --- AI provider ------------------------------------------------------------------------------------
-/** One row per workspace that set its own. Without it, the settings of the server apply. */
+// --- Models and keys --------------------------------------------------------------------------------
+/** The services an organization has a key for. Without any, the keys of the server do the work. */
+export const aiKeys = pgTable(
+  'ai_keys',
+  {
+    workspaceId: workspaceId(),
+    service: text().$type<ModelService>().notNull(),
+    /** AES-256-GCM envelope of the key. Null: the service asks for none. */
+    secret: text(),
+    /** Null: the address we know. */
+    baseUrl: text(),
+    /** For a service whose models we do not know, with its price in dollars per million tokens. */
+    model: text(),
+    price: jsonb().$type<{ input: number; output: number }>(),
+    /** Last time it answered us. */
+    checkedAt: at(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.service] })],
+);
+/** What an admin decided about models. No row, or an empty field: what we recommend. See apps/api/src/ai/router.ts */
 export const aiSettings = pgTable('ai_settings', {
   workspaceId: uuid()
     .primaryKey()
     .references(() => workspaces.id, { onDelete: 'cascade' }),
-  provider: text().$type<AiProvider>(),
-  baseUrl: text(),
-  /** AES-256-GCM envelope of the key. */
-  secret: text(),
-  insightModel: text(),
-  coachingModel: text(),
-  /** Prices typed by the admin for a model we do not know, in millionths of a dollar per million tokens. */
-  prices: jsonb().$type<Record<string, { input: number; output: number }>>(),
+  /** Who does each task. The price is there for a model that is not in our list. */
+  choices: jsonb()
+    .$type<Partial<Record<ModelTask, { service: TaskService; model: string; price?: ModelPrice }>>>()
+    .notNull()
+    .default({}),
+  /** Who reads the messages played to callers. It belongs to one service. */
+  voice: jsonb().$type<{ service: ModelService; id: string; name: string }>(),
+  /** What waits for a person to repair something: a whole service, or one task. */
+  pauses: jsonb().$type<Partial<Record<ModelService | ModelTask, ModelProblem>>>().notNull().default({}),
   monthlyLimitMicros: bigint({ mode: 'number' }).notNull().default(20_000_000),
   coachingPerWeek: integer().notNull().default(4),
   /** Null: the language of the country of the organization. */
   language: text().$type<'fr' | 'en'>(),
-  /** Set when retrying cannot work, for instance a wrong key. */
-  pausedReason: text(),
   updatedAt: createdAt(),
 });
 /** Every paid answer. Kept without its content when the call is deleted. */
@@ -693,13 +720,17 @@ export const aiUsage = pgTable(
     callId: uuid().references(() => calls.id, { onDelete: 'set null' }),
     /** Paid by whoever runs the server, and not by the organization with its own key. */
     paidByServer: boolean().notNull().default(false),
-    purpose: text().$type<'insight' | 'coaching' | 'answer' | 'draft'>().notNull(),
-    provider: text().$type<AiProvider>().notNull(),
+    purpose: text().$type<AiPurpose>().notNull(),
+    provider: text().$type<ModelService>().notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull().default(0),
     cacheWriteTokens: integer().notNull().default(0),
     cacheReadTokens: integer().notNull().default(0),
     outputTokens: integer().notNull().default(0),
+    /** Of sound turned into text. */
+    seconds: integer().notNull().default(0),
+    /** Read aloud. */
+    characters: integer().notNull().default(0),
     /** Reserved at the worst case, then replaced by the real cost. */
     costMicros: bigint({ mode: 'number' }).notNull(),
     settledAt: at(),

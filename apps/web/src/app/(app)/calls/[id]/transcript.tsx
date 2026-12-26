@@ -332,7 +332,7 @@ function Undone({ transcripts }: { transcripts: TranscriptView[] }) {
     api(`/calls/${call.id}/transcripts/retry`, { method: 'POST' }),
   );
   if (!transcripts.length) return null;
-  const failed = transcripts.some((x) => x.status === 'failed');
+  const again = transcripts.some((x) => x.status === 'failed' || x.reason === 'limit');
   return (
     <div className="mb-3 mt-1 grid justify-items-start gap-2 text-soft">
       {[...new Set(transcripts.map((x) => undoneText(x, t)))].map((text) => (
@@ -340,7 +340,7 @@ function Undone({ transcripts }: { transcripts: TranscriptView[] }) {
           {text}
         </p>
       ))}
-      {failed && supervisor && (
+      {again && supervisor && (
         <Button variant="secondary" busy={retry.isPending} onClick={() => retry.mutate()}>
           {t('Try again', 'Réessayer')}
         </Button>
@@ -354,6 +354,11 @@ function undoneText({ status, reason }: TranscriptView, t: T): string {
       'The service that writes calls down does not answer. OpenCall tries again by itself.',
       'Le service de transcription ne répond pas. OpenCall réessaie tout seul.',
     );
+  if (status === 'pending' && reason === 'paused')
+    return t(
+      'Transcription is paused. An administrator can see why in the settings, under Models and keys. This call will be written down afterwards.',
+      'La transcription est en pause. Un administrateur peut voir pourquoi dans les réglages, sous Modèles et clés. Cet appel sera transcrit ensuite.',
+    );
   if (status === 'pending' || status === 'running')
     return t(
       'The conversation is being transcribed. The words will appear here by themselves.',
@@ -363,6 +368,11 @@ function undoneText({ status, reason }: TranscriptView, t: T): string {
     return t(
       'The conversation could not be transcribed. The recording can still be heard.',
       'La transcription n’a pas abouti. L’enregistrement reste écoutable.',
+    );
+  if (reason === 'limit')
+    return t(
+      'Not turned into text: the spending limit of the month was reached.',
+      'Pas de transcription : la limite de dépense du mois était atteinte.',
     );
   if (reason === 'number_off')
     return t(

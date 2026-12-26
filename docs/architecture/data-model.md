@@ -22,6 +22,8 @@ erDiagram
   calls }o--o| contacts : ""
 ```
 
+`ai_keys` holds one sealed key per organization and service, `ai_settings` who does what, `ai_usage` one line per paid request.
+
 Not drawn: `user`, `session`, `account`, `verification` (owned by better-auth), `invitations`, `webhooks`, `api_keys`.
 
 ## Rules

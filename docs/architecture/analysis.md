@@ -6,25 +6,27 @@ transcript ready > insight (id of the call) > coaching (id of the call)
 
 Both are steps of `apps/api/src/conversation/pipeline.ts`. Why it is built this way: [0010](../decisions/0010-call-analysis.md).
 
-| Part                       | Does                                                                              |
-| -------------------------- | --------------------------------------------------------------------------------- |
-| `ai/`                      | `Ai.ask`, the only door to a model: settings, monthly limit, retries, 3 providers |
-| `conversation/lines.ts`    | Numbers the lines of a transcript, and checks the quotes                          |
-| `conversation/insights/`   | The record, its corrections, the topics                                           |
-| `conversation/coaching/`   | Private advice and personal progress                                              |
-| `transcripts/metrics.ts`   | Speaking time, interruptions, silences: computed, no model                        |
-| `conversation/reviews/`    | Reviews written by supervisors                                                    |
-| `conversation/recovery.ts` | Puts back in the queue what was left behind                                       |
+| Part                       | Does                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `ai/`                      | The only door to a model: who does it, monthly limit, retries. [Models](models.md) |
+| `conversation/lines.ts`    | Numbers the lines of a transcript, and checks the quotes                           |
+| `conversation/insights/`   | The record, its corrections, the topics                                            |
+| `conversation/coaching/`   | Private advice and personal progress                                               |
+| `transcripts/metrics.ts`   | Speaking time, interruptions, silences: computed, no model                         |
+| `conversation/reviews/`    | Reviews written by supervisors                                                     |
+| `conversation/recovery.ts` | Puts back in the queue what was left behind                                        |
 
 ## What leaves the server
 
-Only when a provider is set, and only for calls that are switched on (organization **and** number).
+Only when a service is connected, and only for calls that are switched on (organization **and** number).
 
 | Request                   | Contains                                                                                   | Never contains                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
 | Record                    | Words of both people, date, direction, length, topics, knowledge pages of the organization | Sound, phone numbers and names from our database |
 | Mood of the customer      | The customer's words                                                                       | The salesperson's words                          |
 | Private advice            | Words of both people, length, pages about the method                                       | Name of the salesperson                          |
+| Transcription             | The sound of the recording, each voice apart, when a service outside does it               | Numbers, names, who is on which side             |
+| Voice of the messages     | The text of the message                                                                    | Anything about a call                            |
 | Question of a salesperson | The question they typed, pages of the knowledge base                                       | Anything about a call                            |
 | Ollama                    | The same as the record, without topics and pages. Stays on your server if Ollama is there  |                                                  |
 
@@ -38,24 +40,22 @@ A question that no page answers is added to the missing answers of the [knowledg
 
 `pending` > `running` > `done`, `skipped` or `failed`, with a code in `reason`:
 
-| Code                                                     | Meaning                                                          |
-| -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `off`, `number_off`                                      | Not switched on                                                  |
-| `too_short`, `no_transcript`                             | Under 20 seconds of speech or 40 words, or nothing to read       |
-| `waiting`                                                | Another part of the call is still being turned into text         |
-| `no_provider`, `limit`                                   | No model, or the money of the month is spent                     |
-| `paused`                                                 | A person must fix the settings. `pausedReason` says what         |
-| `unavailable`                                            | The provider is down. Tried again for three days, then `gave_up` |
-| `refused`, `invalid`, `too_long`                         | No usable answer                                                 |
-| `draft`, `first_part`                                    | Done by a local model. Done on the beginning of a very long call |
-| `by_hand`                                                | Written by a person, no model involved                           |
-| `not_chosen`, `week_full`, `voices_mixed`, `transferred` | Advice only: why this call has none                              |
+| Code                                                     | Meaning                                                               |
+| -------------------------------------------------------- | --------------------------------------------------------------------- |
+| `off`, `number_off`                                      | Not switched on                                                       |
+| `too_short`, `no_transcript`                             | Under 20 seconds of speech or 40 words, or nothing to read            |
+| `waiting`                                                | Another part of the call is still being turned into text              |
+| `no_provider`, `limit`                                   | No model, or the money of the month is spent                          |
+| `paused`                                                 | A person must repair a key or a model: [problems](models.md#problems) |
+| `unavailable`                                            | The service is down. Tried again for three days, then `gave_up`       |
+| `refused`, `invalid`, `too_long`                         | No usable answer                                                      |
+| `draft`, `first_part`                                    | Done by a local model. Done on the beginning of a very long call      |
+| `by_hand`                                                | Written by a person, no model involved                                |
+| `not_chosen`, `week_full`, `voices_mixed`, `transferred` | Advice only: why this call has none                                   |
 
 The three days count from `trying_since`, not from the call: waiting for a repaired key or for a transcript is not a try, and a transcript started again starts them again. `created_at` never moves, because the weekly number of advice and the age for deletion read it.
 
 `call_insights.sentiment` is `unclear` when the customer did not say, and null when nobody looked: switched off, voices mixed, or no answer.
-
-`pausedReason`: `key`, `model`, `credit`, `retention` (the model needs 30 days of data retention) or `address`.
 
 ## Words of a caller are not instructions
 

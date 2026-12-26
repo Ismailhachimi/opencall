@@ -1,4 +1,5 @@
 import type { TranscriptSegment, Voice } from '@opencall/contracts';
+import type { Answer, Timed } from '../../ai/speech-services.js';
 import { type Moment, type Side, STEP_MS } from '../../common/sound.js';
 
 type Word = [startMs: number, endMs: number, word: string, unsure: 0 | 1];
@@ -8,21 +9,6 @@ export interface Heard {
   endMs: number;
   text: string;
   words?: Word[];
-}
-/** The answer of a speech service, in seconds from the start of the piece. OpenAI puts the words next to the segments. */
-export interface Answer {
-  text?: string;
-  language?: string | null;
-  segments?: Timed[] | null;
-  words?: Timed[] | null;
-}
-interface Timed {
-  start: number;
-  end: number;
-  text?: string;
-  word?: string;
-  unsure?: boolean;
-  words?: Timed[] | null;
 }
 
 // --- Before: cutting and level --------------------------------------------------------------------
@@ -47,6 +33,45 @@ export function piecesOf(steps: number[], durationMs: number): Moment[] {
     from = to;
   }
   return pieces.filter(([a, b]) => b > a);
+}
+
+/** Short enough to know when each thing was said, long enough to be understood. */
+const MAX_SENTENCE_STEPS = 20_000 / STEP_MS;
+/** A breath. Shorter silences are inside words. */
+const BREATH_STEPS = 750 / STEP_MS;
+/** What is not cut starts and ends with this much silence, so that no first letter is lost. */
+const EDGE_STEPS = 1;
+
+/**
+ * For a service that gives no times: each run of voice between two breaths, cut again where it is the most quiet when
+ * it lasts. Nothing silent is sent, so nothing silent is paid.
+ */
+export function sentencesOf({ steps, loud }: Side, durationMs: number): Moment[] {
+  // 30 dB under the loud parts of this voice.
+  const voiced = (i: number) => steps[i]! > loud * 0.03;
+  const runs: [number, number][] = [];
+  for (let i = 0; i < steps.length; i++) {
+    if (!voiced(i)) continue;
+    const last = runs.at(-1);
+    if (last && i - last[1] < BREATH_STEPS) last[1] = i + 1;
+    else runs.push([i, i + 1]);
+  }
+  return runs
+    .flatMap(([from, to]) => {
+      const parts: [number, number][] = [];
+      let start = from;
+      while (to - start > MAX_SENTENCE_STEPS) {
+        // In the second half, so that no part is tiny.
+        let cut = start + MAX_SENTENCE_STEPS / 2;
+        for (let i = cut; i < start + MAX_SENTENCE_STEPS; i++) if (steps[i]! < steps[cut]!) cut = i;
+        parts.push([start, cut]);
+        start = cut;
+      }
+      parts.push([start, to]);
+      return parts.map(([a, b]): Moment => [a === from ? a - EDGE_STEPS : a, b === to ? b + EDGE_STEPS : b]);
+    })
+    .map(([a, b]): Moment => [Math.max(0, a * STEP_MS), Math.min(durationMs, b * STEP_MS)])
+    .filter(([a, b]) => b > a);
 }
 
 /** Very quiet callers are missed by the detection of voices: their loud parts are brought to half scale. */
@@ -142,7 +167,7 @@ export const bodyOf = (segments: TranscriptSegment[]) =>
     .join('\n')
     .replaceAll('•', '');
 
-/** Services answer `fr`, `fr-FR` or `french`. */
+/** Services answer `fr`, `fr-FR`, `fra` or `french`. */
 export function languageCode(name: string | null | undefined): string | null {
   const key = name?.trim().toLowerCase() ?? '';
   const names: Record<string, string> = {
@@ -152,5 +177,9 @@ export function languageCode(name: string | null | undefined): string | null {
     german: 'de',
     italian: 'it',
   };
-  return names[key] ?? key.match(/^([a-z]{2})(-|$)/)?.[1] ?? null;
+  if (names[key]) return names[key];
+  if (!/^[a-z]{2,3}(-|$)/.test(key)) return null;
+  // Three letters become two when the language has both.
+  const { language } = new Intl.Locale(key.split('-')[0]!);
+  return language.length === 2 ? language : null;
 }

@@ -11,22 +11,37 @@ import {
 import { redactSegments, type TranscriptSegment, type Voice } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import type { Route } from '../../ai/router.js';
+import { AiSettings } from '../../ai/settings.js';
+import { SoundRefused, Speech, SpeechStopped } from '../../ai/speech.js';
 import { DB } from '../../common/infra.module.js';
 import { cutPieces, listen, type Moment, type Piece, silenceMoments } from '../../common/sound.js';
 import { Storage } from '../../common/storage.js';
 import { Realtime } from '../../realtime/realtime.js';
 import { Pipeline } from '../pipeline.js';
 import { asides } from './asides.js';
-import { believable, bodyOf, gainFor, type Heard, languageCode, merge, piecesOf, read } from './merge.js';
-import { SoundRefused, Speech } from './speech.js';
+import {
+  believable,
+  bodyOf,
+  gainFor,
+  type Heard,
+  languageCode,
+  merge,
+  piecesOf,
+  read,
+  sentencesOf,
+} from './merge.js';
 
-const { calls, callEvents, numbers, privacySettings, recordings, transcripts } = schema;
+const { aiSettings, calls, callEvents, numbers, privacySettings, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
+type Listener = { route: Route<'speech'>; sentences: boolean };
 
 const SWEEP_MS = 60_000;
 const GIVE_UP_MS = 24 * 3600_000;
 /** A recording that never told us it was finished. The rest of the call does not wait for it any longer. */
 const LOST_MS = 10 * 60_000;
+/** Files that FFmpeg writes at the same time. A long call has hundreds of sentences. */
+const PIECES_AT_ONCE = 40;
 const WORK_DIR = join(tmpdir(), 'opencall-speech');
 
 /**
@@ -34,7 +49,7 @@ const WORK_DIR = join(tmpdir(), 'opencall-speech');
  *
  * It starts when the call is over and all its recordings are complete. The row in `transcripts` says what is left to
  * do, the queue only makes it quick: `sweep` finds the rows that the queue forgot. A service that does not answer is
- * asked again for a day.
+ * asked again for a day. One that a person must repair is not asked, and what waits starts again by itself afterwards.
  */
 @Injectable()
 export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -45,6 +60,7 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     @Inject(DB) private readonly db: Db,
     private readonly storage: Storage,
     private readonly speech: Speech,
+    private readonly settings: AiSettings,
     private readonly pipeline: Pipeline,
     private readonly realtime: Realtime,
   ) {}
@@ -52,8 +68,11 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
   async onApplicationBootstrap() {
     // Sounds left by a crash.
     await rm(WORK_DIR, { recursive: true, force: true });
-    // One at a time: the service on this server does not work faster with two.
-    this.pipeline.handle('transcribe', 1, (id) => this.run(id));
+    // `Speech` gives one piece at a time to the program of this server. An outside service takes several calls.
+    this.pipeline.handle('transcribe', 3, (id) => this.run(id));
+    this.settings.onResume((workspaceId) => {
+      void this.resume(workspaceId).catch((e) => this.log.error(e));
+    });
     const tick = async (everything: boolean) => {
       await this.sweep(everything).catch((e) => this.log.warn(`Could not look for work: ${e.message}`));
       this.timer = setTimeout(tick, SWEEP_MS, false);
@@ -76,11 +95,29 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
         and(
           inArray(transcripts.status, ['pending', 'running']),
           eq(calls.status, 'ended'),
+          sql`not (${transcripts.reason} is not distinct from 'paused' and exists (select from ${aiSettings} where ${aiSettings.workspaceId} = ${transcripts.workspaceId} and ${aiSettings.pauses} <> '{}'))`,
           everything ? undefined : or(isNull(transcripts.reason), due),
         ),
       )
       .orderBy(asc(transcripts.recordingId))
       .limit(500);
+    for (const { id } of rows) await this.pipeline.add('transcribe', id);
+  }
+
+  /** Somebody repaired the settings: what waited for it starts now, as if it were new. */
+  private async resume(workspaceId: string) {
+    const now = new Date();
+    const rows = await this.db
+      .update(transcripts)
+      .set({ reason: null, createdAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(transcripts.workspaceId, workspaceId),
+          eq(transcripts.status, 'pending'),
+          eq(transcripts.reason, 'paused'),
+        ),
+      )
+      .returning({ id: transcripts.recordingId });
     for (const { id } of rows) await this.pipeline.add('transcribe', id);
   }
 
@@ -138,23 +175,23 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     // Comes back when the call is over.
     if (call.status !== 'ended' || (await this.stillRecording(call.id))) return;
 
-    const skip = !job.workspaceOn
-      ? 'off'
-      : recording.kind === 'call' && !job.numberOn
-        ? 'number_off'
-        : !this.speech.available
-          ? 'no_service'
-          : null;
+    const by = await this.speech.route(call.workspaceId);
+    const skip = !job.workspaceOn ? 'off' : recording.kind === 'call' && !job.numberOn ? 'number_off' : null;
     if (skip) await this.mark(recordingId, 'skipped', skip);
+    else if (!by) await this.mark(recordingId, 'skipped', 'no_service');
     else {
       await this.mark(recordingId, 'running', null);
       try {
-        await this.write(call.workspaceId, recording);
+        await this.write(call.workspaceId, recording, by);
       } catch (error) {
         // The error says what went wrong, never what was said.
         const { message, cause } = error as Error;
         this.log.warn(`Recording ${recordingId}: ${message} ${(cause as Error | undefined)?.message ?? ''}`);
-        if (error instanceof SoundRefused) await this.mark(recordingId, 'failed', 'refused');
+        if (error instanceof SpeechStopped) {
+          // The limit is not waited for: a whole month of calls would start again on the first of the next one.
+          const { reason } = error;
+          await this.mark(recordingId, reason === 'limit' ? 'skipped' : 'pending', reason);
+        } else if (error instanceof SoundRefused) await this.mark(recordingId, 'failed', 'refused');
         else if (Date.now() - transcript.createdAt.getTime() > GIVE_UP_MS)
           await this.mark(recordingId, 'failed', 'gave_up');
         else await this.mark(recordingId, 'pending', 'unavailable');
@@ -164,14 +201,14 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     await this.complete(call.id);
   }
 
-  private async write(workspaceId: string, recording: Recording) {
+  private async write(workspaceId: string, recording: Recording, by: Listener) {
     const { id, file, durationMs } = recording;
     const silent =
       recording.kind === 'call' && recording.startedAt
         ? asides(await this.events(recording.callId), recording.startedAt, durationMs)
         : [];
     const { segments, language } = await this.storage.withLocal(file, (path) =>
-      this.understand(path, recording, silent),
+      this.understand(workspaceId, path, recording, silent, by),
     );
 
     const clean = redactSegments(segments);
@@ -199,13 +236,19 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
         language,
         segments: clean.segments,
         body: bodyOf(clean.segments),
-        model: this.speech.model,
+        model: by.route.model,
         updatedAt: new Date(),
       })
       .where(and(eq(transcripts.recordingId, id), eq(transcripts.workspaceId, workspaceId)));
   }
 
-  private async understand(path: string, { kind, separated, durationMs }: Recording, silent: Moment[]) {
+  private async understand(
+    workspaceId: string,
+    path: string,
+    { callId, kind, separated, durationMs }: Recording,
+    silent: Moment[],
+    { route, sentences }: Listener,
+  ) {
     const sides = await listen(path, silent);
     const tracks: { channel: Piece['channel']; voice: Voice }[] = separated
       ? [
@@ -221,7 +264,8 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     try {
       const work = tracks.map(({ channel, voice }) => {
         const side = sides[channel === 'both' ? 0 : channel];
-        const pieces = piecesOf(side.steps, durationMs).map(
+        const moments = sentences ? sentencesOf(side, durationMs) : piecesOf(side.steps, durationMs);
+        const pieces = moments.map(
           ([fromMs, toMs]): Piece => ({
             channel,
             fromMs,
@@ -232,18 +276,21 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
         );
         return { voice, side, pieces };
       });
-      await cutPieces(
-        path,
-        work.flatMap((w) => w.pieces),
-        silent,
+      const all = work.flatMap(({ pieces }) => pieces);
+      for (let i = 0; i < all.length; i += PIECES_AT_ONCE) {
+        await cutPieces(path, all.slice(i, i + PIECES_AT_ONCE), silent);
+      }
+      const answers = await this.speech.hear(
+        route,
+        { workspaceId, callId },
+        all.map(({ file, fromMs, toMs }) => ({ file, seconds: (toMs - fromMs) / 1000 })),
       );
       for (const { voice, side, pieces } of work) {
-        const heard: Heard[] = [];
-        for (const { file, fromMs, toMs } of pieces) {
-          const answer = await this.speech.transcribe(file);
+        const heard = pieces.flatMap(({ fromMs, toMs }) => {
+          const answer = answers.shift()!;
           language ??= languageCode(answer.language);
-          heard.push(...read(answer, [fromMs, toMs]).filter((h) => believable(h, side)));
-        }
+          return read(answer, [fromMs, toMs]).filter((h) => believable(h, side));
+        });
         voices.push({ voice, heard });
       }
     } finally {

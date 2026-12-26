@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { roughTokens } from './prices.js';
-import { type Fetch, type Provider, ProviderError, type ProviderReply, parseJson, post } from './provider.js';
+import {
+  bearer,
+  callJson,
+  type Fetch,
+  type Provider,
+  ProviderError,
+  type ProviderReply,
+} from './provider.js';
 
 const answer = z.object({
   model: z.string().optional(),
@@ -12,7 +19,13 @@ const answer = z.object({
       }),
     ])
     .rest(z.unknown()),
-  usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).nullish(),
+  usage: z
+    .object({
+      prompt_tokens: z.number(),
+      completion_tokens: z.number(),
+      prompt_tokens_details: z.object({ cached_tokens: z.number().nullish() }).nullish(),
+    })
+    .nullish(),
 });
 
 /** Servers that refused a strict schema, so that they are not asked for one at each call. */
@@ -27,42 +40,41 @@ export function plainSchema(schema: z.ZodType): unknown {
   );
 }
 
-/** OpenAI, Mistral, and whoever copies `/chat/completions`. */
-export const openai = (apiKey: string, baseURL: string | null, fetch: Fetch): Provider => {
-  const base = (baseURL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
-  // OpenAI renamed this setting, the others did not follow.
-  const limit = base.includes('://api.openai.com') ? 'max_completion_tokens' : 'max_tokens';
+/** OpenAI, Mistral, and whoever copies `/chat/completions`. `original`: OpenAI itself. */
+export const openai = (apiKey: string, baseURL: string, fetch: Fetch, original = false): Provider => {
+  const base = baseURL.replace(/\/+$/, '');
   const send = async (r: Parameters<Provider>[0], strict: boolean): Promise<ProviderReply> => {
     const schema = plainSchema(r.schema);
     const system = r.system.map((s) => s.text);
     if (!strict)
       system.push(`Answer with one JSON object that follows this schema:\n${JSON.stringify(schema)}`);
-    const parsed = answer.safeParse(
-      parseJson(
-        await post(
-          fetch,
-          `${base}/chat/completions`,
-          { Authorization: `Bearer ${apiKey}` },
-          {
-            model: r.model,
-            [limit]: r.maxTokens,
-            messages: [
-              { role: 'system', content: system.join('\n\n') },
-              ...(r.untrusted === undefined
-                ? []
-                : [{ role: 'user', content: `<transcript>\n${r.untrusted}\n</transcript>` }]),
-              { role: 'user', content: r.user },
-            ],
-            response_format: strict
-              ? { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } }
-              : { type: 'json_object' },
-          },
-          r.timeoutMs,
-        ),
-      ),
+    const { choices, usage, model } = await callJson(
+      fetch,
+      `${base}/chat/completions`,
+      {
+        headers: bearer(apiKey),
+        body: {
+          model: r.model,
+          // OpenAI renamed this setting, and thinks for a long time unless it is told not to. The others did not follow.
+          ...(original
+            ? { max_completion_tokens: r.maxTokens, reasoning_effort: r.effort }
+            : { max_tokens: r.maxTokens }),
+          messages: [
+            { role: 'system', content: system.join('\n\n') },
+            ...(r.untrusted === undefined
+              ? []
+              : [{ role: 'user', content: `<transcript>\n${r.untrusted}\n</transcript>` }]),
+            { role: 'user', content: r.user },
+          ],
+          response_format: strict
+            ? { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } }
+            : { type: 'json_object' },
+        },
+        timeoutMs: r.timeoutMs,
+      },
+      answer,
     );
-    if (!parsed.success) throw new ProviderError('Unexpected answer', null, false, true);
-    const { choices, usage, model } = parsed.data;
+    const cached = usage?.prompt_tokens_details?.cached_tokens ?? 0;
     const [choice] = choices;
     const { content, refusal } = choice.message;
     return {
@@ -76,9 +88,11 @@ export const openai = (apiKey: string, baseURL: string | null, fetch: Fetch): Pr
       model: model ?? r.model,
       usage: {
         // Some servers do not count: without an estimate, the monthly limit would never be reached.
-        input: usage?.prompt_tokens ?? roughTokens(system.join() + (r.untrusted ?? '') + r.user),
+        input: usage
+          ? usage.prompt_tokens - cached
+          : roughTokens(system.join() + (r.untrusted ?? '') + r.user),
         cacheWrite: 0,
-        cacheRead: 0,
+        cacheRead: cached,
         output: usage?.completion_tokens ?? roughTokens(content ?? ''),
       },
     };

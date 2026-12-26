@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useKnowledge, useMe, useMembers, usePrivacy, useTeams } from '@/lib/queries';
-import { Button, Choice, Dialog, Field, Input, Select, Switch } from '@/ui/kit';
+import { Button, Dialog, Field, Input, Select, Switch } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { Notice, Picker, Refusal, Section } from '../parts';
 import { useUnsaved } from '../unsaved';
@@ -23,6 +23,7 @@ import { NewTeam } from './new-team';
 import { OpeningHours } from './opening-hours';
 import { PromptEditor } from './prompt-editor';
 import type { Messages, Speaker } from './prompts';
+import { Reader } from './reader';
 import { Recording, recordsByItself } from './recording';
 import { RemoveNumber } from './remove-number';
 
@@ -259,23 +260,7 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
               'Tapez un texte, il est lu à voix haute, ou importez votre propre son. L’appelant l’entend dès que vous validez.',
             )}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-rule pb-4">
-              <span>
-                <span className="block font-semibold">{t('Voice that reads', 'Voix qui lit')}</span>
-                <span className="block text-sm text-soft">
-                  {t('For the texts that you change.', 'Pour les textes que vous changez.')}
-                </span>
-              </span>
-              <Choice
-                label={t('Voice that reads', 'Voix qui lit')}
-                value={voice}
-                onChange={setVoice}
-                items={[
-                  { key: 'fr', label: 'Français' },
-                  { key: 'en', label: 'English' },
-                ]}
-              />
-            </div>
+            <Reader value={voice} onChange={setVoice} />
             <PromptEditor
               messages={messages}
               kind="welcome"

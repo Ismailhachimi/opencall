@@ -31,14 +31,15 @@ On your computer, in the project. It prints the settings with new secrets and sa
 
 Keep a copy in your password manager. Replacing `APP_SECRET` later means connecting carriers again.
 
-| Variable                   | Leave empty if                                                             |
-| -------------------------- | -------------------------------------------------------------------------- |
-| `SMTP_URL`, `EMAIL_FROM`   | You send invitation links yourself. There is then no password reset        |
-| `MANAGED_TWILIO_*`         | Each organization connects its own Twilio. Otherwise **your account pays** |
-| `COMPOSE_PROFILES`         | Your carrier does not want a registration. Otherwise `register`            |
-| `OPEN_SIGNUP`              | Keep `false`: people come by invitation                                    |
-| `SPEECH_URL`, `SPEECH_KEY` | Calls are not turned into text. Otherwise see [speech.md](speech.md)       |
-| `S3_BUCKET`                | Recordings stay on the disk. Otherwise: [storage.md](storage.md)           |
+| Variable                     | Leave empty if                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `SMTP_URL`, `EMAIL_FROM`     | You send invitation links yourself. There is then no password reset               |
+| `MANAGED_TWILIO_*`           | Each organization connects its own Twilio. Otherwise **your account pays**        |
+| `COMPOSE_PROFILES`           | Your carrier does not want a registration. Otherwise `register`                   |
+| `OPEN_SIGNUP`                | Keep `false`: people come by invitation                                           |
+| `MISTRAL_API_KEY` and others | Each organization connects its own keys. Otherwise see [analysis.md](analysis.md) |
+| `SPEECH_URL`, `SPEECH_KEY`   | Calls are not turned into text. Otherwise see [speech.md](speech.md)              |
+| `S3_BUCKET`                  | Recordings stay on the disk. Otherwise: [storage.md](storage.md)                  |
 
 ## 3. Create the application
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { plainSchema } from './openai.js';
-import { type Fetch, type Provider, ProviderError, parseJson, post } from './provider.js';
+import { bearer, call, type Fetch, type Provider, ProviderError, parseJson } from './provider.js';
 
 const piece = z.object({
   model: z.string().optional(),
@@ -25,11 +25,9 @@ export const ollama = (baseURL: string, apiKey: string | null, fetch: Fetch): Pr
       { role: 'user', content: r.user },
     ];
     const length = messages.reduce((sum, m) => sum + m.content.length, 0);
-    const text = await post(
-      fetch,
-      url,
-      apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
-      {
+    const answer = await call(fetch, url, {
+      headers: bearer(apiKey),
+      body: {
         model: r.model,
         messages,
         // Word by word, because a proxy in between gives up on an answer whose first byte takes minutes.
@@ -40,8 +38,9 @@ export const ollama = (baseURL: string, apiKey: string | null, fetch: Fetch): Pr
         // Gives the memory back to the calls.
         keep_alive: 0,
       },
-      r.timeoutMs,
-    );
+      timeoutMs: r.timeoutMs,
+    });
+    const text = answer.toString();
     const pieces = text
       .trim()
       .split('\n')

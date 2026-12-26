@@ -1,6 +1,5 @@
-import { AI_PROVIDERS } from '@opencall/contracts';
 import { z } from 'zod';
-import { missingForProvider } from '../ai/prices.js';
+import { missingForServer } from '../ai/server-models.js';
 import type { S3Options } from './s3.js';
 
 const flagOn = z
@@ -95,10 +94,20 @@ const env = z.object({
   /** Also for the web pages imported into the knowledge base. */
   WEBHOOKS_ALLOW_PRIVATE: flag,
   /**
-   * The language model that reads transcripts, for every organization of this server that did not choose its own.
-   * Whoever runs the server then pays. See docs/runbooks/analysis.md
+   * Keys of whoever runs this server, for every organization that has none of its own. They pay.
+   * See docs/runbooks/analysis.md
    */
-  AI_PROVIDER: z.enum(AI_PROVIDERS).optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  MISTRAL_API_KEY: z.string().optional(),
+  ELEVENLABS_API_KEY: z.string().optional(),
+  /** Another entrance of the same company, such as the European one. Every key typed here goes there. */
+  ANTHROPIC_API_URL: z.url().default('https://api.anthropic.com'),
+  OPENAI_API_URL: z.url().default('https://api.openai.com/v1'),
+  MISTRAL_API_URL: z.url().default('https://api.mistral.ai/v1'),
+  ELEVENLABS_API_URL: z.url().default('https://api.elevenlabs.io'),
+  /** One service for the texts, with its models: the older way, and the only one for Ollama or another address. */
+  AI_PROVIDER: z.enum(['anthropic', 'openai', 'mistral', 'custom', 'ollama']).optional(),
   AI_API_KEY: z.string().optional(),
   /** May be a private address, such as the one of Ollama: whoever writes it runs this server. */
   AI_BASE_URL: z.url().optional(),
@@ -143,17 +152,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     // Anybody could then create accounts without end and spend your money.
     throw new Error('OPEN_SIGNUP with a managed Twilio account needs SMTP_URL, to check email addresses');
   }
-  if (c.AI_PROVIDER) {
-    const problem = missingForProvider({
-      provider: c.AI_PROVIDER,
-      key: c.AI_API_KEY,
-      baseUrl: c.AI_BASE_URL,
-      insightModel: c.AI_INSIGHT_MODEL,
-      coachingModel: c.AI_COACHING_MODEL,
-      prices: c.AI_PRICES,
-    });
-    if (problem) throw new Error(`AI_PROVIDER=${c.AI_PROVIDER}: ${problem}`);
-  }
+  const problem = missingForServer(c);
+  if (problem) throw new Error(`AI_PROVIDER=${c.AI_PROVIDER}: ${problem}`);
   return {
     ...c,
     managedAccount,

@@ -72,7 +72,7 @@ export class Knowledge {
       const result = await this.ai.ask({
         workspaceId,
         purpose: 'answer',
-        model: 'insight',
+        task: 'summary',
         system: [{ text: RULES }, { text, cache: true }],
         user: question,
         schema: answer,

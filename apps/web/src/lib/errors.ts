@@ -1,6 +1,9 @@
-import { useCallback } from 'react';
+import type { ApiError } from './api';
 import { french } from './french';
 import { useLanguage } from './i18n';
+import { useProblem } from './problem';
+
+const NO_VOICE = 'The voice service is not available';
 
 /** The API answers in English. What a person can meet on a screen has its French here. */
 const FRENCH: Record<string, string> = {
@@ -121,8 +124,7 @@ const FRENCH: Record<string, string> = {
   'This server cannot register with a carrier yet. Start its registration service: add `register` to COMPOSE_PROFILES and set SIPGW_PASSWORD. See docs/runbooks/carriers.md':
     'Ce serveur ne peut pas encore s’inscrire chez un opérateur. Démarrez son service d’inscription : ajoutez `register` à COMPOSE_PROFILES et donnez une valeur à SIPGW_PASSWORD. Voir docs/runbooks/carriers.md',
   'Two menu choices use the same key': 'Deux choix du menu ont la même touche.',
-  'The voice service is not available':
-    'La voix qui lit les textes ne répond pas. Réessayez dans un instant.',
+  [NO_VOICE]: 'La voix qui lit les textes ne répond pas. Réessayez dans un instant.',
   'File too large': 'Ce fichier est trop lourd : 15 Mo au plus.',
   'Empty file': 'Ce fichier est vide.',
   'This file is not audio we can read': 'Ce fichier n’est pas un son que nous savons lire.',
@@ -143,10 +145,13 @@ const FRENCH: Record<string, string> = {
     'Certains enregistrements n’ont pas pu être supprimés. Réessayez.',
 
   // Analysis
-  'Choose a provider first': 'Choisissez d’abord un fournisseur.',
+  'Connect this service first': 'Connectez d’abord ce service.',
+  'This service cannot do it': 'Ce service ne sait pas le faire.',
+  'This server cannot do it by itself': 'Ce serveur ne sait pas le faire lui-même.',
   'A key is needed': 'Il faut une clé.',
-  'The address of the Ollama server is needed': 'Il faut l’adresse du serveur Ollama.',
+  'The address of the service is needed': 'Il faut l’adresse du service.',
   'The name of the model is needed': 'Il faut le nom du modèle.',
+  'The price of this model is needed': 'Il faut le prix de ce modèle, pour respecter la limite du mois.',
   'The address must start with https://': 'L’adresse doit commencer par https://',
   'This address is on a private network': 'Cette adresse est sur un réseau privé.',
   'This topic already exists': 'Ce motif existe déjà.',
@@ -163,10 +168,6 @@ const PATTERNS: [RegExp, string][] = [
   [
     /^(.+): its notice must say that the call is transcribed$/,
     '$1 : son annonce doit dire que l’appel est transcrit.',
-  ],
-  [
-    /^The price of (.+) is needed, to respect the monthly limit$/,
-    'Il faut le prix de $1, pour respecter la limite du mois.',
   ],
   [/^(\d+) topics at most$/, '$1 motifs au plus.'],
   [
@@ -195,8 +196,11 @@ export function inFrench(message: string): string {
 
 export function useSay() {
   const { language } = useLanguage();
-  return useCallback(
-    (error: Error) => (language === 'fr' ? inFrench(error.message) : error.message),
-    [language],
-  );
+  const problem = useProblem();
+  return (error: Error) => {
+    // A service that we pay for says more than "it did not work".
+    const { reason } = ((error as Partial<ApiError>).data ?? {}) as { reason?: string };
+    if (error.message === NO_VOICE && reason) return problem(reason);
+    return language === 'fr' ? inFrench(error.message) : error.message;
+  };
 }

@@ -13,7 +13,7 @@ import { type Claim, clip, fit, type Line, locate, toJsonLines } from '../lines.
 /** Kept with each result: a report must not mix two versions without knowing it. */
 export const PROMPT_VERSION = 2;
 
-type Asked<T> = Omit<AiRequest<T>, 'workspaceId' | 'callId' | 'purpose' | 'model'>;
+type Asked<T> = Omit<AiRequest<T>, 'workspaceId' | 'callId' | 'purpose' | 'task'>;
 export type Language = 'fr' | 'en';
 export interface CallFacts {
   direction: 'inbound' | 'outbound';
