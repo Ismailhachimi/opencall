@@ -15,6 +15,8 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Run, test or debug locally                 | [runbooks/development.md](runbooks/development.md)         |
 | Put it in production                       | [runbooks/deployment.md](runbooks/deployment.md)           |
 | Put it on a VPS with Dokploy               | [runbooks/dokploy.md](runbooks/dokploy.md)                 |
+| Choose where recordings are kept           | [runbooks/storage.md](runbooks/storage.md)                 |
+| Back up, and restore                       | [runbooks/backup.md](runbooks/backup.md)                   |
 | Connect Twilio or another carrier          | [runbooks/carriers.md](runbooks/carriers.md)               |
 | Know what is done and what is next         | [progress/STATUS.md](progress/STATUS.md)                   |
 
