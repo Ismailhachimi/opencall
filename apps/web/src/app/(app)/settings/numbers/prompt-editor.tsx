@@ -1,56 +1,54 @@
 'use client';
-import { type NumberView, type PromptKind } from '@opencall/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trash2, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
-import { useLanguage, useT } from '@/lib/i18n';
+import type { NumberView, PromptKind } from '@opencall/contracts';
+import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { Button, IconButton, Textarea } from '@/ui/kit';
+import { Refusal } from '../parts';
+import { Listen } from './listen';
+import { type Speaker, usePrompt } from './prompts';
+import { UploadSound } from './upload';
 
-/** One message played to callers: typed and read aloud, or uploaded. Saved at once, apart from the form. */
+/** One message played to callers: typed and read aloud, or uploaded. */
 export function PromptEditor({
   number,
   kind,
-  prompt,
   title,
   hint,
   example = '',
+  voice,
   uploadOnly,
 }: {
   number: NumberView;
   kind: PromptKind;
-  prompt?: NumberView['prompts'][number];
   title: string;
   hint?: string;
   example?: string;
+  /** Who reads the text. */
+  voice?: Speaker;
   uploadOnly?: boolean;
 }) {
   const t = useT();
-  const { language } = useLanguage();
-  const queries = useQueryClient();
-  const file = useRef<HTMLInputElement>(null);
+  const { prompt, save, sound } = usePrompt(number, kind);
   const [text, setText] = useState(prompt?.text ?? '');
-  const path = `/numbers/${number.id}/prompts/${kind}`;
-  const save = useMutation({
-    mutationFn: (change: { text: string } | { audio: Blob } | null) =>
-      change === null
-        ? api(path, { method: 'DELETE' })
-        : 'audio' in change
-          ? api(`${path}/audio`, { method: 'PUT', body: change.audio })
-          : api(`${path}/text`, { method: 'PUT', body: { text: change.text, voice: language } }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['numbers'] }),
-  });
-  const dirty = text.trim() !== (prompt?.text ?? '') && text.trim().length > 1;
+  const ready = text.trim().length > 1;
+  const uploaded = prompt?.source === 'upload' && !uploadOnly;
   return (
-    <div className="grid gap-2 border-b border-rule pb-5 last:border-0" data-testid={`prompt-${kind}`}>
+    <div
+      className="grid gap-2 border-b border-rule pb-5 last:border-0 last:pb-0"
+      data-testid={`prompt-${kind}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold">{title}</h3>
           {hint && <p className="text-sm text-soft">{hint}</p>}
         </div>
-        {prompt && (
+        <span className="flex gap-1">
+          <Listen name={title} sound={sound} seconds={prompt && prompt.durationMs / 1000} />
           <IconButton
             label={t(`Remove: ${title}`, `Supprimer : ${title}`)}
+            disabled={!prompt || save.isPending}
+            className="size-7!"
             onClick={() => {
               setText('');
               save.mutate(null);
@@ -58,44 +56,42 @@ export function PromptEditor({
           >
             <Trash2 size={16} />
           </IconButton>
-        )}
+        </span>
       </div>
-      {prompt && (
-        // biome-ignore lint/a11y/useMediaCaption: its text is shown just below when we have it
-        <audio controls preload="none" src={`/api${path}?v=${prompt.updatedAt}`} className="h-10 w-full" />
-      )}
       {!uploadOnly && (
         <Textarea
           rows={2}
           aria-label={title}
-          placeholder={example}
+          maxLength={600}
+          placeholder={
+            uploaded
+              ? t('Your own recording is played.', 'Votre propre enregistrement est joué.')
+              : t(`For instance: ${example}`, `Par exemple : ${example}`)
+          }
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {!uploadOnly && (
-          <Button size="sm" disabled={!dirty} busy={save.isPending} onClick={() => save.mutate({ text })}>
+          <Button
+            size="sm"
+            disabled={!ready || text.trim() === prompt?.text}
+            busy={save.isPending}
+            onClick={() => save.mutate({ text: text.trim(), voice: voice! })}
+          >
             {t('Read this text', 'Lire ce texte')}
           </Button>
         )}
-        <Button size="sm" variant="secondary" busy={save.isPending} onClick={() => file.current?.click()}>
-          <Upload size={16} /> {t('Upload audio', 'Importer un audio')}
-        </Button>
-        <input
-          ref={file}
-          type="file"
-          accept="audio/*"
-          hidden
-          onChange={(e) => {
-            const audio = e.target.files?.[0];
-            e.target.value = '';
-            if (!audio) return;
+        <UploadSound
+          busy={save.isPending}
+          onPick={(audio) => {
             setText('');
             save.mutate({ audio });
           }}
         />
       </div>
+      <Refusal error={save.error} />
     </div>
   );
 }

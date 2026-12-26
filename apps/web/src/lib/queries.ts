@@ -9,10 +9,12 @@ import {
   type MeView,
   type NumberView,
   type PlanView,
+  type PrivacyView,
   type Role,
   type ServerView,
   type TagView,
   type TeamView,
+  type TopicView,
 } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
@@ -56,6 +58,18 @@ export const useTeams = () =>
   useQuery({ queryKey: ['members', 'teams'], queryFn: () => api<TeamView[]>('/teams') });
 export const useNumbers = () =>
   useQuery({ queryKey: ['numbers'], queryFn: () => api<NumberView[]>('/numbers') });
+/** What is recorded, analysed and kept. Only admins may read it. */
+export const usePrivacy = () => {
+  const admin = useCan('admin');
+  return useQuery({
+    queryKey: ['settings', 'privacy'],
+    queryFn: () => api<PrivacyView>('/privacy'),
+    enabled: admin,
+  });
+};
+/** Reasons for calling, written by the organization. */
+export const useTopics = () =>
+  useQuery({ queryKey: ['settings', 'topics'], queryFn: () => api<TopicView[]>('/topics') });
 export const useTags = () =>
   useQuery({ queryKey: ['settings', 'tags'], queryFn: () => api<TagView[]>('/tags') });
 export const useContacts = (search: string) =>

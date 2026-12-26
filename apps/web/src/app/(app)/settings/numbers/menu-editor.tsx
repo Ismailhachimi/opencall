@@ -4,24 +4,27 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Button, IconButton, Select, Switch } from '@/ui/kit';
 import { PromptEditor } from './prompt-editor';
+import type { Speaker } from './prompts';
 
 /** "Press 1 for sales". `null` means no menu. */
 export function MenuEditor({
   number,
   teams,
   value,
+  voice,
   onChange,
 }: {
   number: NumberView;
   teams: TeamView[];
   value: NumberView['menu'];
+  voice: Speaker;
   onChange: (value: NumberView['menu']) => void;
 }) {
   const t = useT();
   if (!teams.length) {
     return (
       <p className="text-soft">
-        {t('Create a team first, in the Team tab.', 'Créez d’abord une équipe, dans l’onglet Équipe.')}
+        {t('Create a team first, in Team.', 'Créez d’abord une équipe, dans Équipe.')}
       </p>
     );
   }
@@ -93,7 +96,7 @@ export function MenuEditor({
         <PromptEditor
           number={number}
           kind="menu"
-          prompt={number.prompts.find((p) => p.kind === 'menu')}
+          voice={voice}
           title={t('Menu message', 'Message du menu')}
           example={t(
             'For sales, press 1. For support, press 2.',

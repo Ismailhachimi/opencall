@@ -1,5 +1,6 @@
 'use client';
 import { create } from 'zustand';
+import { inFrench } from '@/lib/errors';
 
 type Toast = { id: number; text: string; tone: 'info' | 'error' };
 const useToasts = create<{ list: Toast[] }>(() => ({ list: [] }));
@@ -7,7 +8,9 @@ let next = 1;
 
 export function toast(text: string, tone: Toast['tone'] = 'info') {
   const id = next++;
-  useToasts.setState((s) => ({ list: [...s.list.slice(-2), { id, text, tone }] }));
+  // Errors come from the API, in English.
+  const said = tone === 'error' && document.documentElement.lang === 'fr' ? inFrench(text) : text;
+  useToasts.setState((s) => ({ list: [...s.list.slice(-2), { id, text: said, tone }] }));
   setTimeout(() => useToasts.setState((s) => ({ list: s.list.filter((t) => t.id !== id) })), 6000);
 }
 
