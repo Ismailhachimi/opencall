@@ -4,6 +4,7 @@ import {
   createLocalAudioTrack,
   type LocalAudioTrack,
   ParticipantKind,
+  type RemoteAudioTrack,
   type RemoteTrack,
   Room,
   RoomEvent,
@@ -11,6 +12,7 @@ import {
 } from 'livekit-client';
 import { create } from 'zustand';
 import { ApiError, api, post } from '@/lib/api';
+import { usePreferences } from './preferences';
 import { tick } from './ringer';
 
 type Audio = 'off' | 'connecting' | 'on' | 'reconnecting';
@@ -53,17 +55,49 @@ const TAB_CALL = 'opencall:call';
 
 // ---------------------------------------------------------------- Audio
 
+const USUAL = { ideal: 'default' };
+/** Opens the microphone this person chose. When it is unplugged, the usual one rather than nothing. */
+export async function withMicrophone<T>(open: (deviceId: ConstrainDOMString) => Promise<T>): Promise<T> {
+  const { microphone } = usePreferences.getState();
+  if (!microphone) return open(USUAL);
+  // `exact`: asked as a wish (`ideal`), Chrome takes the usual one without a word.
+  return open({ exact: microphone }).catch((error) => {
+    if (!['OverconstrainedError', 'NotFoundError'].includes((error as DOMException).name)) throw error;
+    return open(USUAL);
+  });
+}
+export function micErrorOf(error: unknown): MicError {
+  const { name } = error as DOMException;
+  return name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing' : 'other';
+}
+/** Another microphone was chosen: the call in progress takes it at once. */
+export const applyMicrophone = async () => {
+  await withMicrophone(async (deviceId) => mic?.setDeviceId(deviceId));
+};
+const toSpeaker = (track: RemoteAudioTrack) =>
+  // A headset that was unplugged: the usual output rather than nothing.
+  track.setSinkId(usePreferences.getState().speaker).catch(() => undefined);
+/** Another speaker was chosen: the voices of the call in progress go there at once. */
+export function applySpeaker() {
+  for (const p of room?.remoteParticipants.values() ?? []) {
+    for (const { track } of p.audioTrackPublications.values())
+      if (track) void toSpeaker(track as RemoteAudioTrack);
+  }
+}
+
 async function openMic(): Promise<LocalAudioTrack> {
   set({ micError: null });
   try {
-    return await createLocalAudioTrack({
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    });
+    return await withMicrophone((deviceId) =>
+      createLocalAudioTrack({
+        deviceId,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      }),
+    );
   } catch (error) {
-    const name = (error as DOMException).name;
-    set({ micError: name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing' : 'other' });
+    set({ micError: micErrorOf(error) });
     throw new MicFailure();
   }
 }
@@ -73,7 +107,9 @@ export class MicFailure extends Error {}
 function newRoom(): Room {
   const r = new Room({ disconnectOnPageLeave: true });
   r.on(RoomEvent.TrackSubscribed, (track) => {
-    if (track.kind === Track.Kind.Audio) document.body.append(track.attach());
+    if (track.kind !== Track.Kind.Audio) return;
+    document.body.append(track.attach());
+    void toSpeaker(track as RemoteAudioTrack);
   });
   r.on(RoomEvent.TrackUnsubscribed, (track) => {
     for (const element of track.detach()) element.remove();
@@ -246,7 +282,13 @@ export const recording = (action: 'start' | 'pause' | 'resume' | 'refuse') =>
 
 export async function toggleMute() {
   const muted = !get().muted;
-  await (muted ? mic?.mute() : mic?.unmute());
+  if (muted) await mic?.mute();
+  else
+    await mic?.unmute().catch(async () => {
+      // The headset was unplugged in the meantime.
+      await mic?.setDeviceId(USUAL);
+      await mic?.unmute();
+    });
   set({ muted });
   tick(muted);
 }

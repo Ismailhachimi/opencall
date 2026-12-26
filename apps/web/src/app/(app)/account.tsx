@@ -1,15 +1,16 @@
 'use client';
-import { useQueryClient } from '@tanstack/react-query';
-import { Play } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useId, useState } from 'react';
 import { api, post } from '@/lib/api';
+import { useSay } from '@/lib/errors';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMedia } from '@/lib/media';
 import { useMe } from '@/lib/queries';
 import { setPreference, usePreferences } from '@/phone/preferences';
-import { applyOutput, burst, canChooseOutput, unlockSound } from '@/phone/ringer';
 import { run } from '@/phone/run';
-import { Button, Choice, Dialog, Field, SectionTitle, Select, Shortcut, Switch, Toggle } from '@/ui/kit';
+import { Button, Choice, Dialog, Field, Input, SectionTitle, Shortcut, Switch, Toggle } from '@/ui/kit';
+import { toast } from '@/ui/toast';
+import { Headset, Ring } from './sound';
 
 /** Whether calls ring here. The words change with it: nobody has to guess what the switch means. */
 export function AvailabilityToggle({ className = '' }: { className?: string }) {
@@ -35,7 +36,7 @@ export function AvailabilityToggle({ className = '' }: { className?: string }) {
   );
 }
 
-/** What belongs to one person on one computer: language, ring, keys. `children`: what the small menu adds. */
+/** What belongs to one person: who they are, then this computer. `children`: what the small menu adds. */
 export function AccountDialog({
   open,
   onClose,
@@ -48,7 +49,7 @@ export function AccountDialog({
   const t = useT();
   const { data: me } = useMe();
   const { language, setLanguage } = useLanguage();
-  // A phone has no keyboard, and one speaker.
+  // A phone has no keyboard.
   const computer = useMedia('(min-width: 1024px), (any-pointer: fine)');
   const signOut = async () => {
     await post('/auth/sign-out');
@@ -57,101 +58,177 @@ export function AccountDialog({
   };
   return (
     <Dialog open={open} onClose={onClose} title={me?.user.name ?? ''}>
-      <div className="grid gap-4">
+      <div className="grid gap-6">
         {children}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-soft">{me?.user.email}</p>
-          <Choice
-            label={t('Language', 'Langue')}
-            value={language}
-            onChange={setLanguage}
-            items={[
-              { key: 'en', label: 'English' },
-              { key: 'fr', label: 'Français' },
-            ]}
-          />
-        </div>
-        <Ring choice={computer} />
-        {computer && <Keys />}
-        <Button variant="secondary" className="justify-self-start" onClick={() => run(signOut)}>
-          {t('Sign out', 'Se déconnecter')}
-        </Button>
+        <section className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 break-words text-soft">{me?.user.email}</p>
+            <Button variant="secondary" onClick={() => run(signOut)}>
+              {t('Sign out', 'Se déconnecter')}
+            </Button>
+          </div>
+          {me && <Name key={me.user.name} name={me.user.name} />}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-semibold">{t('Language', 'Langue')}</span>
+            <Choice
+              label={t('Language', 'Langue')}
+              value={language}
+              onChange={setLanguage}
+              items={[
+                { key: 'en', label: 'English' },
+                { key: 'fr', label: 'Français' },
+              ]}
+            />
+          </div>
+          <Password />
+        </section>
+        <section className="grid gap-3">
+          <SectionTitle level="h3">{t('Microphone and headset', 'Micro et casque')}</SectionTitle>
+          <Headset />
+        </section>
+        <section className="grid gap-3">
+          <SectionTitle level="h3">{t('Ring', 'Sonnerie')}</SectionTitle>
+          <Ring />
+        </section>
+        {computer && <Shortcuts />}
       </div>
     </Dialog>
   );
 }
 
-function Ring({ choice }: { choice: boolean }) {
+function Name({ name }: { name: string }) {
   const t = useT();
-  const { volume, output } = usePreferences();
-  const [speakers, setSpeakers] = useState<MediaDeviceInfo[]>([]);
-  useEffect(() => {
-    if (!canChooseOutput()) return;
-    navigator.mediaDevices
-      ?.enumerateDevices()
-      // Without the right to use the microphone, the browser hides the names: a list of blanks helps nobody.
-      .then((all) => setSpeakers(all.filter((d) => d.kind === 'audiooutput' && d.label)))
-      .catch(() => undefined);
-  }, []);
-  const listen = () => {
-    unlockSound();
-    burst();
-  };
+  const say = useSay();
+  const queries = useQueryClient();
+  const [typed, setTyped] = useState(name);
+  const save = useMutation({
+    mutationFn: () => api('/me/name', { method: 'PUT', body: { name: typed } }),
+    onSuccess: async () => {
+      await queries.invalidateQueries({ queryKey: ['settings', 'me'] });
+      toast(t('Saved', 'C’est enregistré'));
+    },
+    meta: { shown: true },
+  });
   return (
-    <section className="grid gap-3">
-      <SectionTitle level="h3">{t('Ring', 'Sonnerie')}</SectionTitle>
-      <Field label={t('Volume', 'Volume')}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Field
+        label={t('Your name', 'Votre nom')}
+        hint={t('Your colleagues see it.', 'Vos collègues le voient.')}
+        error={save.error && say(save.error)}
+      >
         {(id) => (
-          <span className="flex items-center gap-3">
-            <input
+          <span className="flex gap-2">
+            <Input
               id={id}
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={volume}
-              onChange={(e) => setPreference({ volume: Number(e.target.value) })}
-              className="h-8 min-w-0 flex-1 accent-ink"
+              required
+              maxLength={80}
+              autoComplete="name"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
             />
-            <Button variant="secondary" onClick={listen}>
-              <Play size={16} /> {t('Listen', 'Écouter')}
-            </Button>
+            {typed !== name && (
+              <Button type="submit" busy={save.isPending}>
+                {t('Save', 'Enregistrer')}
+              </Button>
+            )}
           </span>
         )}
       </Field>
-      {choice && speakers.length > 0 && (
-        <Field
-          label={t('Ring on', 'Sonner sur')}
-          hint={t('The conversation stays in your headset.', 'La conversation reste dans votre casque.')}
-        >
-          {(id) => (
-            <Select
-              id={id}
-              value={output}
-              onChange={(e) => {
-                setPreference({ output: e.target.value });
-                applyOutput();
-              }}
-            >
-              <option value="">
-                {t('Usual output of this computer', 'Sortie habituelle de cet ordinateur')}
-              </option>
-              {speakers
-                .filter((d) => d.deviceId !== 'default')
-                .map((d) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {d.label}
-                  </option>
-                ))}
-            </Select>
-          )}
-        </Field>
-      )}
-    </section>
+    </form>
   );
 }
 
-function Keys() {
+function Password() {
+  const t = useT();
+  const say = useSay();
+  const { data: me } = useMe();
+  const [open, setOpen] = useState(false);
+  const change = useMutation({
+    mutationFn: (fields: Record<string, FormDataEntryValue>) =>
+      post('/auth/change-password', { ...fields, revokeOtherSessions: true }),
+    onSuccess: () => {
+      setOpen(false);
+      toast(
+        t(
+          'Password changed. Your other devices are signed out.',
+          'Mot de passe changé. Vos autres appareils sont déconnectés.',
+        ),
+      );
+    },
+    meta: { shown: true },
+  });
+  if (!open) {
+    return (
+      <Button variant="secondary" className="justify-self-start" onClick={() => setOpen(true)}>
+        {t('Change my password', 'Changer mon mot de passe')}
+      </Button>
+    );
+  }
+  return (
+    <form
+      className="grid gap-4 border-t border-rule pt-4"
+      method="post"
+      onSubmit={(e) => {
+        e.preventDefault();
+        change.mutate(Object.fromEntries(new FormData(e.currentTarget)));
+      }}
+    >
+      {/* Tells a password manager which account this is. */}
+      <input hidden readOnly autoComplete="username" value={me?.user.email ?? ''} />
+      <Field label={t('Current password', 'Mot de passe actuel')} error={change.error && say(change.error)}>
+        {(id) => (
+          <Input
+            id={id}
+            type="password"
+            name="currentPassword"
+            required
+            autoFocus
+            autoComplete="current-password"
+          />
+        )}
+      </Field>
+      <Field
+        label={t('New password', 'Nouveau mot de passe')}
+        hint={t(
+          '10 characters or more. Your other devices are then signed out.',
+          '10 caractères ou plus. Vos autres appareils sont alors déconnectés.',
+        )}
+      >
+        {(id) => (
+          <Input
+            id={id}
+            type="password"
+            name="newPassword"
+            required
+            minLength={10}
+            autoComplete="new-password"
+          />
+        )}
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" busy={change.isPending}>
+          {t('Change the password', 'Changer le mot de passe')}
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            change.reset();
+            setOpen(false);
+          }}
+        >
+          {t('Cancel', 'Annuler')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Shortcuts() {
   const t = useT();
   const letters = usePreferences((s) => s.letters);
   const keys = [
@@ -168,7 +245,7 @@ function Keys() {
   ] as const;
   return (
     <section className="grid gap-3">
-      <SectionTitle level="h3">{t('Keyboard', 'Clavier')}</SectionTitle>
+      <SectionTitle level="h3">{t('Shortcuts', 'Raccourcis')}</SectionTitle>
       <Switch
         checked={letters}
         onChange={(value) => setPreference({ letters: value })}
@@ -181,7 +258,7 @@ function Keys() {
       <dl className={`grid gap-x-4 gap-y-1.5 sm:grid-cols-2 ${letters ? '' : 'text-faint'}`}>
         {keys.map(([key, action]) => (
           <div key={key} className="flex items-center gap-3">
-            <dt className="w-10 shrink-0">
+            <dt className="w-12 shrink-0 whitespace-nowrap">
               <Shortcut keys={key} />
             </dt>
             <dd>{action}</dd>
