@@ -70,7 +70,13 @@ const env = z.object({
   EMAIL_FROM: z.string().default('OpenCall <opencall@localhost>'),
   /** Proxies in front of our gateway (CIDR), so that rate limits see the real visitor. */
   TRUSTED_PROXIES: list(''),
+  /** Also for the web pages imported into the knowledge base. */
   WEBHOOKS_ALLOW_PRIVATE: flag,
+  /**
+   * Knowledge base given to the language model, in tokens. Beyond it, only the closest pages are given. A model
+   * running on this server's own processor needs far less, about 4000.
+   */
+  KB_PROMPT_TOKENS: z.coerce.number().int().min(1000).max(500_000).default(60_000),
   PORT: z.coerce.number().default(4000),
 });
 
