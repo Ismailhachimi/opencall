@@ -12,13 +12,14 @@
 
 In the firewall of the host (Hostinger: VPS, Security, Firewall). `ufw` is not enough: Docker goes around it.
 
-| Port            | Open to                                                                         |
-| --------------- | ------------------------------------------------------------------------------- |
-| 80, 443 tcp     | everyone (Dokploy already uses them)                                            |
-| 7882 udp        | everyone: sound with browsers                                                   |
-| 7881 tcp        | everyone: same, when UDP is blocked                                             |
-| 5060 udp, tcp   | your carrier only. Twilio's addresses are in `apps/api/src/telephony/twilio.ts` |
-| 10000-10200 udp | everyone: sound with the carrier                                                |
+| Port                  | Open to                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| 80, 443 tcp           | everyone (Dokploy already uses them)                                                          |
+| 7882 udp              | everyone: sound with browsers                                                                 |
+| 7881 tcp              | everyone: same, when UDP is blocked                                                           |
+| 5060 udp, tcp         | your carrier only. Twilio's addresses are in `apps/api/src/telephony/twilio.ts`               |
+| 10000-10200 udp       | everyone: sound with the carrier                                                              |
+| 5070, 10300-10500 udp | only for a carrier that wants a [registration](carriers.md#a-trunk-that-wants-a-registration) |
 
 ## 2. Create the settings
 
@@ -34,6 +35,7 @@ Keep a copy in your password manager. Replacing `APP_SECRET` later means connect
 | ------------------------ | -------------------------------------------------------------------------- |
 | `SMTP_URL`, `EMAIL_FROM` | You send invitation links yourself. There is then no password reset        |
 | `MANAGED_TWILIO_*`       | Each organization connects its own Twilio. Otherwise **your account pays** |
+| `COMPOSE_PROFILES`       | Your carrier does not want a registration. Otherwise `register`            |
 | `OPEN_SIGNUP`            | Keep `false`: people come by invitation                                    |
 
 ## 3. Create the application

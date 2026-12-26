@@ -9,6 +9,7 @@ flowchart LR
   gateway --> api[api, NestJS]
   gateway -->|signalling| livekit
   sip <--> livekit
+  phone <-->|registration| sipgw[sipgw, optional] <--> sip
   egress[LiveKit Egress] --> livekit
   media[media worker] --> livekit
   livekit -->|webhooks| api
@@ -27,6 +28,7 @@ flowchart LR
 | `packages/db`        | Database schema and migrations                                      |                                                        |
 | LiveKit              | Carries the audio                                                   | Calls drop                                             |
 | LiveKit SIP          | Phone network on one side, LiveKit on the other                     | Calls drop                                             |
+| sipgw (Asterisk)     | Registers with the carriers that want it, passes their calls        | Those calls drop. It gets its accounts back            |
 | LiveKit Egress       | Records to MP3                                                      | Calls go on without recording                          |
 | Postgres             | The truth                                                           | Nothing works                                          |
 | Redis                | Timers, queues, presence, LiveKit's own state                       | Same                                                   |

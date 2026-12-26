@@ -30,12 +30,14 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume.
 
 ## Ports
 
-| Port             | For                                  | Open to           |
-| ---------------- | ------------------------------------ | ----------------- |
-| 80, 443 tcp      | Web, API, LiveKit signalling         | everyone          |
-| 7882 udp         | Audio with browsers                  | everyone          |
-| 7881 tcp         | Same, when UDP is blocked            | everyone          |
-| 5060 udp and tcp | SIP signalling (`compose.prod.yaml`) | your carrier only |
-| 10000-10200 udp  | Audio with the carrier               | your carrier      |
+| Port             | For                                                                          | Open to           |
+| ---------------- | ---------------------------------------------------------------------------- | ----------------- |
+| 80, 443 tcp      | Web, API, LiveKit signalling                                                 | everyone          |
+| 7882 udp         | Audio with browsers                                                          | everyone          |
+| 7881 tcp         | Same, when UDP is blocked                                                    | everyone          |
+| 5060 udp and tcp | SIP signalling (`compose.prod.yaml`)                                         | your carrier only |
+| 10000-10200 udp  | Audio with the carrier                                                       | your carrier      |
+| 5070 udp         | SIP with carriers that want a registration, only with the profile `register` | your carrier only |
+| 10300-10500 udp  | Audio with them                                                              | your carrier      |
 
 200 RTP ports are enough for about 100 simultaneous phone calls.
