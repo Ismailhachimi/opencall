@@ -159,6 +159,7 @@ export interface PersonRef {
   id: string;
   name: string;
 }
+export type ReasonKind = 'note' | 'voicemail' | 'summary';
 export interface CallView {
   id: string;
   direction: Direction;
@@ -179,8 +180,13 @@ export interface CallView {
   waitSec: number;
   hasRecording: boolean;
   capture: CallCapture;
-  /** Why this person called, in one line: a note, the words of a voicemail, or the summary. */
+  /** Why this person called, in one line: the most recent of a note, the words of a voicemail and the summary. */
   why: string | null;
+  whyKind: ReasonKind | null;
+  /** When that line was written or said: among several calls, the most recent one wins. */
+  whyAt: string | null;
+  /** Only in a search: the sentence where the words were said, each of them between \u0001 and \u0002. */
+  found?: string;
   tags: TagView[];
   noteCount: number;
 }
@@ -231,6 +237,8 @@ export interface LiveState {
         transfer: LiveTransfer | null;
         /** The person on the phone has been told, or needs not be. False: say the sentence, then confirm. */
         noticeGiven: boolean;
+        /** A recording of this call would be turned into text: the sentence says it. */
+        transcribed: boolean;
         /** Page of the knowledge base chosen for this number. */
         guidePath: string | null;
       })

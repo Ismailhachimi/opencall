@@ -423,7 +423,7 @@ describe.skipIf(!url)('reports', () => {
 
       const view = await callbacks.view(o.ctx, now);
       expect(view.people.map((p) => p.remote)).toEqual([person(7), person(0), person(2), person(6)]);
-      expect(view.people[2]!.tried).toMatchObject([{ by: { name: 'B Person' } }]);
+      expect(view.people[2]!.tried).toMatchObject([{ by: { name: 'B Person' }, talkSec: 20 }]);
       // From Friday 11 at 10:00: 8 hours, then Monday to Wednesday, 9 hours each, then 2 hours.
       expect(view.people[0]!.waitingSec).toBe((8 + 27 + 2) * 3600);
 
@@ -516,6 +516,7 @@ describe.skipIf(!url)('reports', () => {
         workspaceId: o.workspaceId,
         callId: voicemail,
         status: 'done',
+        segments: [{ voice: 'them', startMs: 0, endMs: 1, text: 'Bonjour,\n rappelez-moi pour le devis.' }],
         body: 'Bonjour,\n rappelez-moi pour le devis.',
       });
       const insight = (callId: string, why: string) => ({
@@ -542,13 +543,26 @@ describe.skipIf(!url)('reports', () => {
         workspaceId: o.workspaceId,
         callId: talk,
         status: 'done',
-        body: 'Parlons du devis confidentiel.',
+        segments: [
+          { voice: 'us', startMs: 0, endMs: 1000, text: 'Bonjour, Emma à votre écoute.' },
+          { voice: 'them', startMs: 1000, endMs: 3000, text: 'Parlons du devis confidentiel.' },
+        ],
+        body: 'Bonjour, Emma à votre écoute. Parlons du devis confidentiel.',
       });
-      const inbox = new CallsController(db, null!, views, directory, realtime, null!);
-      const search = async (ctx: typeof agent, text: string, spoken = 'true') =>
-        (await inbox.list(ctx as never, listCallsInput.parse({ view: 'all', search: text, spoken }))).map(
-          (c) => c.id,
-        );
+      const readings: string[] = [];
+      const log = { record: async (_: unknown, __: string, id: string) => void readings.push(id) } as never;
+      const inbox = new CallsController(db, null!, views, directory, realtime, null!, log);
+      const list = (ctx: typeof agent, text: string, spoken = 'true') =>
+        inbox.list(ctx as never, listCallsInput.parse({ view: 'all', search: text, spoken }));
+      const search = async (...asked: Parameters<typeof list>) => (await list(...asked)).map((c) => c.id);
+      // The sentence, and not another one. Whoever reads it is written down, except for a message to the whole team.
+      const quoted = await list(o.ctx, 'confid devis');
+      expect(quoted.map((c) => c.found)).toEqual(['Parlons du \u0001devis\u0002 \u0001confidentiel\u0002.']);
+      expect(readings).toEqual([talk]);
+      expect((await list(agent, 'devis')).map((c) => c.found)).toEqual([
+        'Bonjour, rappelez-moi pour le \u0001devis\u0002.',
+      ]);
+      expect(readings).toEqual([talk]);
       expect((await search(o.ctx, 'devi')).sort()).toEqual([voicemail, talk].sort());
       expect(await search(agent, 'devi')).toEqual([voicemail]);
       expect(await search(agent, 'confidentiel')).toEqual([]);
@@ -579,6 +593,29 @@ describe.skipIf(!url)('reports', () => {
       expect((await callbacks.view(o.ctx as never, now)).people[0]).toMatchObject({
         why: 'Rappeler après 17 h',
         whyKind: 'note',
+      });
+      // The most recent wins, whatever its kind: the note is about the message before.
+      const [again] = await o.add([
+        missedAt('2026-12-16T17:00:00+01:00', person(1), { outcome: 'voicemail' }),
+      ]);
+      const [r2] = await db
+        .insert(schema.recordings)
+        .values({ callId: again!, kind: 'voicemail', status: 'ready', file: 'x' })
+        .returning();
+      await db.insert(schema.transcripts).values({
+        recordingId: r2!.id,
+        workspaceId: o.workspaceId,
+        callId: again!,
+        status: 'done',
+        body: 'C’est au sujet de la facture.',
+      });
+      await db
+        .update(schema.notes)
+        .set({ createdAt: new Date('2026-12-15T17:00:00+01:00') })
+        .where(eq(schema.notes.callId, voicemail));
+      expect((await callbacks.view(o.ctx as never, now)).people[0]).toMatchObject({
+        why: 'C’est au sujet de la facture.',
+        whyKind: 'voicemail',
       });
     });
   });

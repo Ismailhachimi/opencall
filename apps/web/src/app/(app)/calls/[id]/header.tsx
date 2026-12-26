@@ -1,10 +1,10 @@
 'use client';
-import { type CallDetailView, formatPhone } from '@opencall/contracts';
+import type { CallDetailView } from '@opencall/contracts';
 import { ArrowLeft, Check, Phone, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/conversation';
-import { duration, fullDate, outcomeLabel } from '@/lib/format';
+import { duration, fullDate, isWithheld, outcomeLabel, phoneName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe, useMembers } from '@/lib/queries';
 import { fillDialer } from '@/phone/dialer';
@@ -20,7 +20,7 @@ export function Header({ call }: { call: CallDetailView }) {
   const t = useT();
   const { language } = useLanguage();
   const country = useMe().data?.workspace?.country;
-  const number = formatPhone(call.remote, country);
+  const number = phoneName(call.remote, country, t);
   const { company, name = number } = call.contact ?? {};
   const facts = [
     call.contact && number,
@@ -89,7 +89,7 @@ function Actions({ call }: { call: CallDetailView }) {
       </span>
       <Button
         variant="secondary"
-        disabled={onCall || call.doNotCall || !/^\+/.test(call.remote)}
+        disabled={onCall || call.doNotCall || isWithheld(call.remote) || !call.remote.startsWith('+')}
         onClick={() =>
           call.number ? run(() => phone.dial(call.number!.id, call.remote)) : fillDialer(call.remote)
         }

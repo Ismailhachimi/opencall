@@ -6,6 +6,7 @@ import {
   type InsightView,
   type LiveState,
   type PersonRef,
+  type ReasonKind,
   type ReviewView,
   type Role,
 } from '@opencall/contracts';
@@ -33,6 +34,7 @@ const {
   callInsights,
   callReviews,
   topics,
+  privacySettings,
 } = schema;
 const agent = aliasedTable(members, 'agent');
 const agentUser = aliasedTable(user, 'agent_user');
@@ -54,9 +56,13 @@ export const contactName = (c: { firstName: string; lastName: string; company: s
 /** Who is reading. A summary tells what was said: like a recording, it is for those who had the conversation. */
 export type Viewer = { memberId: string; role: Role };
 export interface Reason {
-  kind: 'note' | 'voicemail' | 'summary';
+  kind: ReasonKind;
   text: string;
+  at: Date;
 }
+/** The most recent one. At the same moment, the first of the list. */
+export const latest = (reasons: (Reason | undefined)[]): Reason | undefined =>
+  reasons.reduce((best, r) => (r && (!best || r.at > best.at) ? r : best), undefined);
 
 /** Reads calls, shaped for the browser. */
 @Injectable()
@@ -136,14 +142,17 @@ export class CallViews {
           ? call.capture
           : captureNow({ capture: call.capture, onHold: call.onHold, neverRecord: !!r.neverRecord }),
       why: reasons.get(call.id)?.text ?? null,
+      whyKind: reasons.get(call.id)?.kind ?? null,
+      whyAt: reasons.get(call.id)?.at.toISOString() ?? null,
       noteCount: r.noteCount,
       tags: tagRows.filter((t) => t.callId === call.id).map(({ id, name, color }) => ({ id, name, color })),
     }));
   }
 
   /**
-   * Why these people called: our latest note, else the words of the voicemail, else the line of the summary. That
-   * line is for the whole team when a person wrote it and no model did, like a note.
+   * Why these people called: our latest note, the words of the voicemail or the line of the summary, whichever is the
+   * most recent. The last two are as old as the call, unless somebody corrected the summary since. That line is for the
+   * whole team when a person wrote it and no model did, like a note.
    */
   async reasons(callIds: string[], viewer?: Viewer): Promise<Map<string, Reason>> {
     if (!callIds.length) return new Map();
@@ -152,18 +161,35 @@ export class CallViews {
       : atLeast(viewer.role, 'supervisor')
         ? sql`true`
         : this.heardBy(viewer.memberId);
-    const { rows } = await this.db.execute<{ id: string } & Record<Reason['kind'], string | null>>(sql`
-      select c.id,
-        (select left(n.body, 300) from notes n where n.call_id = c.id order by n.id desc limit 1) as note,
+    const { rows } = await this.db.execute<{
+      id: string;
+      note: string | null;
+      notedAt: string | null;
+      voicemail: string | null;
+      summary: string | null;
+      startedAt: string;
+      correctedAt: string | null;
+    }>(sql`
+      select c.id, c.started_at as "startedAt", n.body as note, n.created_at as "notedAt", i.why as summary,
+        i.corrected_at as "correctedAt",
         (select left(t.body, 300) from transcripts t join recordings r on r.id = t.recording_id
-          where t.call_id = c.id and r.kind = 'voicemail' and t.status = 'done' order by r.id desc limit 1) as voicemail,
-        (select left(i.content->>'why', 300) from call_insights i
-          where i.call_id = c.id and (i.status <> 'done' or ${mayRead})) as summary
-      from calls c where c.id = any(${sql.param(callIds)}::uuid[])`);
+          where t.call_id = c.id and r.kind = 'voicemail' and t.status = 'done' order by r.id desc limit 1) as voicemail
+      from calls c
+      left join lateral (select left(n.body, 300) as body, n.created_at from notes n
+        where n.call_id = c.id order by n.id desc limit 1) n on true
+      left join lateral (select left(i.content->>'why', 300) as why, i.corrected_at from call_insights i
+        where i.call_id = c.id and (i.status <> 'done' or ${mayRead})) i on true
+      where c.id = any(${sql.param(callIds)}::uuid[])`);
     const found = new Map<string, Reason>();
+    const reason = (kind: ReasonKind, text: string | null, at: string | null): Reason | undefined =>
+      text?.trim() && at ? { kind, text: oneLine(text), at: new Date(at) } : undefined;
     for (const row of rows) {
-      const kind = (['note', 'voicemail', 'summary'] as const).find((k) => row[k]?.trim());
-      if (kind) found.set(row.id, { kind, text: oneLine(row[kind]!) });
+      const best = latest([
+        reason('note', row.note, row.notedAt),
+        reason('voicemail', row.voicemail, row.startedAt),
+        reason('summary', row.summary, row.correctedAt ?? row.startedAt),
+      ]);
+      if (best) found.set(row.id, best);
     }
     return found;
   }
@@ -250,13 +276,19 @@ export class CallViews {
 
   private async liveExtras(call: CallView) {
     const [row] = await this.db
-      .select({ noticeAt: calls.noticeAt, guidePath: numbers.guidePath })
+      .select({
+        noticeAt: calls.noticeAt,
+        guidePath: numbers.guidePath,
+        transcribed: sql<boolean>`coalesce(${privacySettings.transcription} and ${numbers.analyseCalls}, false)`,
+      })
       .from(calls)
       .leftJoin(numbers, eq(numbers.id, calls.numberId))
+      .leftJoin(privacySettings, eq(privacySettings.workspaceId, calls.workspaceId))
       .where(eq(calls.id, call.id));
     return {
       noticeGiven: call.capture !== 'eligible' || !!row?.noticeAt,
       guidePath: row?.guidePath ?? null,
+      transcribed: row?.transcribed ?? false,
     };
   }
 

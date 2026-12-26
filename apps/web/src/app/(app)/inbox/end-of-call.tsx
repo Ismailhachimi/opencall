@@ -3,21 +3,24 @@ import type { CallDetailView } from '@opencall/contracts';
 import { useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { Button, Field, Input } from '@/ui/kit';
-import { fileCall, useCallAction } from './actions';
+import { useFile } from './actions';
+import { dropDraft, setDraft, useDraft } from './drafts';
 
 /** One line, while it is fresh. It can be ignored, and it feeds the list when nothing is analysed. */
 export function EndOfCall({ call }: { call: CallDetailView }) {
   const t = useT();
-  const [why, setWhy] = useState('');
+  // Another call can take the place of this sheet while somebody writes.
+  const key = `why ${call.id}`;
+  const why = useDraft(key)?.text ?? '';
   const [day, setDay] = useState<string | null>(null);
-  const file = useCallAction((due: string | null) => fileCall(call.id, why.trim(), due, t));
+  const file = useFile(call);
   const today = new Date().toLocaleDateString('sv');
   return (
     <form
       className="mt-5 border-y border-rule bg-sheet px-4 py-3"
       onSubmit={(e) => {
         e.preventDefault();
-        file.mutate(day);
+        file.mutate({ why: why.trim(), due: day }, { onSuccess: () => dropDraft(key, why) });
       }}
     >
       <Field label={t('Why this call?', 'Pourquoi cet appel ?')}>
@@ -28,7 +31,7 @@ export function EndOfCall({ call }: { call: CallDetailView }) {
               value={why}
               maxLength={200}
               autoComplete="off"
-              onChange={(e) => setWhy(e.target.value)}
+              onChange={(e) => setDraft(key, { text: e.target.value, atMs: null })}
               placeholder={t('In a few words, for the team', 'En quelques mots, pour l’équipe')}
               className="min-w-0 flex-1 basis-56"
             />

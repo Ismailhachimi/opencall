@@ -2,7 +2,7 @@
 import type { CallDetailView, CallView, Evidence } from '@opencall/contracts';
 import Link from 'next/link';
 import { callHref } from '@/lib/call-href';
-import { clock, dayName, daysUntil, when } from '@/lib/format';
+import { clock, dayName, daysUntil, lastReason, reasonText, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCall, useCallbacks } from '@/lib/queries';
 import { Button, SectionTitle } from '@/ui/kit';
@@ -19,10 +19,10 @@ interface Line {
 }
 
 /** What was said last and what we owe. Each line opens the second it comes from; without its sentence, no claim. */
-export function WhereItStands({ call, earlier }: { call: CallDetailView; earlier: CallView[] }) {
+export function WhereItStands({ call, others }: { call: CallDetailView; others: CallView[] }) {
   const t = useT();
   const { data: callbacks } = useCallbacks();
-  const last = earlier.find((c) => c.outcome === 'answered');
+  const last = others.find((c) => c.outcome === 'answered');
   const { data: before } = useCall(last?.id ?? null);
   const lines: Line[] = [];
   for (const one of [call, before]) {
@@ -42,13 +42,16 @@ export function WhereItStands({ call, earlier }: { call: CallDetailView; earlier
     }
   }
   for (const p of callbacks?.promises ?? []) {
-    const from = [call, ...earlier].find((c) => c.id === p.callId);
+    const from = [call, ...others].find((c) => c.id === p.callId);
     if (from && !lines.some((l) => l.text === p.text)) {
       lines.push({ id: p.callId, text: p.text, owed: true, due: p.due, call: from });
     }
   }
-  const known = earlier.find((c) => c.why);
-  if (!lines.length && known?.why) lines.push({ id: known.id, text: known.why, call: known });
+  const known = lastReason([call, ...others]);
+  // The notes and the words of a message are on this sheet already, under their own title.
+  const shown = known?.id === call.id && known.whyKind !== 'summary';
+  if (!lines.length && known && !shown)
+    lines.push({ id: known.id, text: reasonText(known, t)!, call: known });
   if (!lines.length) return null;
   return (
     <section className="mt-6">

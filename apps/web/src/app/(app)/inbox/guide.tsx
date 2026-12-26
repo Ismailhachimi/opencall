@@ -6,7 +6,10 @@ import { useT } from '@/lib/i18n';
 import { useGuide } from '@/lib/queries';
 import { SectionTitle } from '@/ui/kit';
 
-/** The page chosen for this number: what to say, and the points to cover. Ticks help this person and go nowhere. */
+/**
+ * The page chosen for this number: what to say, and the points to cover. A page without any keeps its link. Ticks help
+ * this person and go nowhere.
+ */
 export function Guide({ path, callId }: { path: string; callId: string }) {
   const t = useT();
   const { data: page } = useGuide(path);
@@ -32,10 +35,11 @@ export function Guide({ path, callId }: { path: string; callId: string }) {
           </Link>
         }
       >
-        {t('To cover', 'À couvrir')} <span className="font-normal text-soft">{page.title}</span>
+        {points.length > 0 && t('To cover ', 'À couvrir ')}
+        <span className={points.length > 0 ? 'font-normal text-soft' : ''}>{page.title}</span>
       </SectionTitle>
       {page.say && <p className="mt-2 text-md">{page.say}</p>}
-      <ul className="mt-1.5">
+      <ul className="mt-1.5 empty:hidden">
         {points.map((point) => (
           <li key={point}>
             <label className="flex min-h-7 items-center gap-2.5 max-lg:min-h-11">

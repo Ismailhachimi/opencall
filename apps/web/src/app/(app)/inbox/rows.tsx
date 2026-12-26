@@ -1,12 +1,24 @@
 'use client';
-import { type CallbacksView, type CallView, formatPhone, type LiveState } from '@opencall/contracts';
-import type { ReactNode } from 'react';
-import { clock, dayName, daysUntil, needsAttention, outcomeLabel, waiting, when } from '@/lib/format';
-import { type T, useLanguage, useT } from '@/lib/i18n';
+import type { CallbacksView, CallView, LiveState } from '@opencall/contracts';
+import { type ReactNode, useEffect, useRef } from 'react';
+import {
+  clock,
+  dayName,
+  daysUntil,
+  needsAttention,
+  outcomeLabel,
+  phoneName,
+  reasonText,
+  waiting,
+  when,
+} from '@/lib/format';
+import { localeOf, type T, useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
 import { useMe } from '@/lib/queries';
 import { Tag } from '@/ui/tag';
+import { Found } from '../knowledge/found';
 import { useAssign } from './actions';
+import { useHasDraft } from './drafts';
 
 /** Beyond two hours of opening time, somebody has waited too long. */
 const TOO_LONG = 2 * 3600;
@@ -16,6 +28,7 @@ const TOO_LONG = 2 * 3600;
  * reads down a column.
  */
 function Row({
+  callId,
   name,
   company,
   who,
@@ -29,6 +42,7 @@ function Row({
   action,
   testId,
 }: {
+  callId: string;
   name: string;
   company?: string;
   who?: ReactNode;
@@ -44,16 +58,24 @@ function Row({
   action?: { label: string; name: string; busy: boolean; act: () => void };
   testId: string;
 }) {
+  const t = useT();
+  const draft = useHasDraft(callId);
+  const button = useRef<HTMLButtonElement>(null);
+  // The next call to handle can be selected by the sheet, out of sight.
+  useEffect(() => {
+    if (selected) button.current?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   return (
     <li className="relative border-b border-rule">
       {current && <span aria-hidden className="absolute inset-y-0 left-0 z-10 w-1 bg-signal" />}
       <button
+        ref={button}
         type="button"
         data-row
         data-testid={testId}
         aria-current={selected ? 'true' : undefined}
         onClick={onSelect}
-        className={`grid h-12 w-full grid-cols-[minmax(0,1fr)_auto_72px] items-center gap-x-3 px-4 text-left max-lg:h-14 ${
+        className={`grid h-12 w-full grid-cols-[minmax(0,1fr)_auto_72px] sm:grid-cols-[minmax(0,1fr)_auto_108px] items-center gap-x-3 px-4 text-left max-lg:h-14 ${
           selected ? 'bg-select' : 'hover:bg-well'
         }`}
       >
@@ -66,7 +88,14 @@ function Row({
         </span>
         <span className={`num whitespace-nowrap text-right ${tone}`}>{time}</span>
         <span className="col-span-3 -mt-1 flex min-w-0 items-center gap-2 text-sm text-soft">
-          <span className="num truncate">{reason}</span>
+          <span className="num truncate">
+            {draft && (
+              <span className="font-semibold text-ink">
+                {t('Note not saved. ', 'Note non enregistrée. ')}
+              </span>
+            )}
+            {reason}
+          </span>
           {tags?.slice(0, 2).map((tag) => (
             <Tag key={tag.id} {...tag} />
           ))}
@@ -78,7 +107,7 @@ function Row({
           disabled={action.busy}
           aria-label={action.name}
           onClick={action.act}
-          className="absolute right-[100px] top-0 h-7 font-semibold max-lg:-top-1 max-lg:h-11"
+          className="absolute right-[100px] top-0 h-7 font-semibold max-lg:-top-1 max-lg:h-11 sm:right-[136px]"
         >
           <span className="link">{action.label}</span>
         </button>
@@ -87,13 +116,10 @@ function Row({
   );
 }
 
-const quoted = (words: string, t: T) => t(`“${words}”`, `« ${words} »`);
-
-/** Our note, the words of a voicemail, the summary; without any of them, what happened. */
+/** What was found by the search; else our note, the words of a voicemail or the summary; else what happened. */
 function reasonOf(call: CallView, t: T, mine: boolean): ReactNode {
-  if (call.why) {
-    return call.outcome === 'voicemail' && !call.noteCount ? quoted(call.why, t) : call.why;
-  }
+  if (call.found) return <Found text={t(`“${call.found}”`, `« ${call.found} »`)} />;
+  if (call.why) return reasonText(call, t);
   const result = outcomeLabel(call, t);
   const facts = [
     call.talkSec > 0 && clock(call.talkSec),
@@ -106,7 +132,10 @@ function reasonOf(call: CallView, t: T, mine: boolean): ReactNode {
     <>
       <span className={needsAttention(call) ? 'text-stop' : ''}>{result}</span>
       {facts.length > 0 && `, ${facts.join(', ')}`}
-      {mine && call.outcome === 'answered' && `. ${t('Why this call?', 'Pourquoi cet appel ?')}`}
+      {mine &&
+        call.outcome === 'answered' &&
+        !call.archivedAt &&
+        `. ${t('Why this call?', 'Pourquoi cet appel ?')}`}
     </>
   );
 }
@@ -128,7 +157,8 @@ export function CallRow({
   return (
     <Row
       testId="call-row"
-      name={call.contact?.name ?? formatPhone(call.remote, me?.workspace?.country)}
+      callId={call.id}
+      name={call.contact?.name ?? phoneName(call.remote, me?.workspace?.country, t)}
       company={call.contact?.company}
       who={person && (person.id === you ? t('you', 'vous') : firstName(person.name))}
       time={when(call.startedAt, language)}
@@ -157,7 +187,8 @@ export function CurrentRow({
     <Row
       testId="current-row"
       current
-      name={call.contact?.name ?? formatPhone(call.remote, country)}
+      callId={call.id}
+      name={call.contact?.name ?? phoneName(call.remote, country, t)}
       company={call.contact?.company}
       time={call.answeredAt ? clock(secondsSince(call.answeredAt, now)) : ''}
       reason={
@@ -186,16 +217,23 @@ export function PersonRow({
   const { data: me } = useMe();
   const assign = useAssign();
   const you = me?.member;
-  const name = person.contact?.name ?? formatPhone(person.remote, me?.workspace?.country);
+  const name = person.contact?.name ?? phoneName(person.remote, me?.workspace?.country, t);
   const last = person.tried.at(-1);
   const calls =
     person.attempts > 1 && t(`${person.attempts} calls missed`, `${person.attempts} appels sans réponse`);
   const at = last && when(last.at, language);
+  const by = last?.by && firstName(last.by.name);
+  // Somebody picked up, too shortly to be sure that it was this person: the length says what happened.
+  const talked = last && last.talkSec > 0 && clock(last.talkSec);
   const tried =
     last &&
-    (last.by
-      ? t(`${firstName(last.by.name)} tried, ${at}`, `${firstName(last.by.name)} a essayé, ${at}`)
-      : t(`tried, ${at}`, `rappel tenté, ${at}`));
+    (talked
+      ? by
+        ? t(`${by} had a call of ${talked}, ${at}`, `${by} a eu un appel de ${talked}, ${at}`)
+        : t(`call of ${talked}, ${at}`, `appel de ${talked}, ${at}`)
+      : by
+        ? t(`${by} tried, ${at}`, `${by} a essayé, ${at}`)
+        : t(`tried, ${at}`, `rappel tenté, ${at}`));
   const facts = [
     calls,
     tried,
@@ -204,10 +242,14 @@ export function PersonRow({
       t(`Called, ${when(person.since, language)}`, `A appelé, ${when(person.since, language)}`),
     person.number?.label,
   ].filter(Boolean);
-  const why = person.why && (person.whyKind === 'voicemail' ? quoted(person.why, t) : person.why);
+  const since = new Date(person.since).toLocaleDateString(localeOf(language), {
+    day: 'numeric',
+    month: 'short',
+  });
   return (
     <Row
       testId="callback-row"
+      callId={person.callId}
       name={name}
       company={person.contact?.company}
       who={
@@ -226,7 +268,12 @@ export function PersonRow({
       }
       time={
         <span title={t('Counted in opening hours', 'Compté en heures d’ouverture')}>
-          {waiting(person.waitingSec)}
+          {waiting(person.waitingSec) ?? (
+            <>
+              <span className="max-sm:sr-only">{t('since', 'depuis le')} </span>
+              {since}
+            </>
+          )}
         </span>
       }
       tone={person.waitingSec > TOO_LONG ? 'text-stop' : ''}
@@ -237,7 +284,7 @@ export function PersonRow({
               {t('Asked not to be called. ', 'Ne souhaite pas être appelé. ')}
             </span>
           )}
-          {why ?? facts.join(', ')}
+          {reasonText(person, t) ?? facts.join(', ')}
         </>
       }
       selected={selected}
@@ -263,7 +310,8 @@ export function PromiseRow({
   return (
     <Row
       testId="promise-row"
-      name={promise.who.startsWith('+') ? formatPhone(promise.who, me?.workspace?.country) : promise.who}
+      callId={promise.callId}
+      name={promise.who === promise.remote ? phoneName(promise.who, me?.workspace?.country, t) : promise.who}
       who={agent && (agent.id === me?.member?.id ? t('you', 'vous') : firstName(agent.name))}
       time={due ? dayName(due, language, t) : ''}
       tone={left < 0 ? 'text-stop' : left === 0 ? 'text-wait' : ''}

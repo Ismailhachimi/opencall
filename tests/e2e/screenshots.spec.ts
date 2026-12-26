@@ -142,7 +142,7 @@ test('pictures for the docs', async ({ browser }) => {
     const data = { numberId: sales.id, from: known.remote, scenario: 'talk' };
     await ok(owner.post('/api/simulator/call', { data }));
     await expect(boss.getByTestId('incoming')).toBeVisible({ timeout: 40_000 });
-    await expect(boss.getByRole('heading', { name: 'Earlier calls' })).toBeVisible();
+    await expect(boss.getByRole('heading', { name: 'Other calls' })).toBeVisible();
     await expect(boss.getByTestId('incoming')).toContainText('0:05');
     await shot(boss, 'ringing');
     await seller.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();

@@ -1,39 +1,58 @@
 'use client';
-import { type CallDetailView, type CallView, formatPhone } from '@opencall/contracts';
+import type { CallDetailView, CallView } from '@opencall/contracts';
 import { ArrowLeft, Check, Phone, RotateCcw, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { type Ref, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { clock, duration, fullDate, outcomeLabel, when } from '@/lib/format';
+import {
+  clock,
+  duration,
+  fullDate,
+  isWithheld,
+  outcomeLabel,
+  phoneName,
+  reasonText,
+  when,
+} from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
-import { useCall, useEarlierCalls, useMe, useMembers } from '@/lib/queries';
+import { useCall, useMe, useMembers, useOtherCalls } from '@/lib/queries';
 import { fillDialer } from '@/phone/dialer';
 import { run } from '@/phone/run';
 import { useShortcut } from '@/phone/shortcuts';
 import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
 import { Button, Dialog, Empty, Failure, SectionTitle, Select, Skeleton, Tooltip } from '@/ui/kit';
+import { toast } from '@/ui/toast';
 import { ContactForm } from '../contacts/contact-form';
 import { useCallAction, useMarkDone } from './actions';
 import { EndOfCall } from './end-of-call';
 import { Guide } from './guide';
 import { KnowledgeSearch } from './knowledge-search';
 import { Notes } from './notes';
-import { Player } from './player';
+import { Players } from './player';
 import { Tags } from './tags';
 import { WhereItStands } from './where-it-stands';
 
-/** One person: where things stand first, then what is said now, then the past. */
-export function PersonSheet({ id, onClose }: { id: string; onClose?: () => void }) {
+interface Queue {
+  /** The call to open once this one is done, if there is one. */
+  next: () => string | undefined;
+  onNext: (id: string) => void;
+}
+
+/** One person: where things stand first, then what is said now, then the rest. */
+export function PersonSheet({
+  id,
+  onClose,
+  focus,
+  ...queue
+}: { id: string; onClose?: () => void /** Move the focus here. */; focus: boolean } & Queue) {
   const t = useT();
   const { data: call, isPending, isError, refetch } = useCall(id);
   const heading = useRef<HTMLHeadingElement>(null);
-  const alone = !!onClose;
   const loaded = !!call;
-  // Alone on the screen, it has replaced the list: the focus follows.
   useEffect(() => {
-    if (alone && loaded) heading.current?.focus();
-  }, [alone, loaded]);
+    if (focus && loaded) heading.current?.focus();
+  }, [focus, loaded]);
   return (
     <article className="@container min-h-0 overflow-y-auto">
       <div className="max-w-[1120px] px-6 py-5 max-lg:px-4">
@@ -45,7 +64,7 @@ export function PersonSheet({ id, onClose }: { id: string; onClose?: () => void 
         {isPending ? (
           <Skeleton rows={6} className="py-2" />
         ) : call ? (
-          <Sheet call={call} heading={heading} />
+          <Sheet call={call} heading={heading} {...queue} />
         ) : isError ? (
           <Failure onRetry={refetch} />
         ) : (
@@ -56,23 +75,24 @@ export function PersonSheet({ id, onClose }: { id: string; onClose?: () => void 
   );
 }
 
-function Sheet({ call, heading }: { call: CallDetailView; heading: Ref<HTMLHeadingElement> }) {
+function Sheet({
+  call,
+  heading,
+  ...queue
+}: { call: CallDetailView; heading: Ref<HTMLHeadingElement> } & Queue) {
   const live = usePhone((s) => s.live.current);
   const me = useMe().data?.member?.id;
   const current = live?.id === call.id ? live : null;
-  const earlier = useEarlierCalls(call).data?.filter((c) => c.startedAt < call.startedAt) ?? [];
+  const others = useOtherCalls(call).data ?? [];
   const asks =
     !!call.endedAt && call.outcome === 'answered' && !call.why && !call.archivedAt && call.agent?.id === me;
   return (
     <>
-      <Header call={call} heading={heading} />
+      <Header call={call} heading={heading} {...queue} />
       {asks && <EndOfCall call={call} />}
-      <WhereItStands call={call} earlier={earlier} />
-      {call.recordings
-        .filter((r) => r.status !== 'failed')
-        .map((r) => (
-          <Player key={r.id} call={call} recording={r} />
-        ))}
+      <WhereItStands call={call} others={others} />
+      {/* Not during the call: each hold ends a recording, and the notes would move under the fingers. */}
+      {call.endedAt && <Players call={call} />}
       {/* What is written during the call on the left, what is looked up on the right. */}
       <div className="mt-6 grid gap-x-10 gap-y-6 @3xl:grid-cols-2">
         <div className="grid content-start gap-6">
@@ -84,21 +104,38 @@ function Sheet({ call, heading }: { call: CallDetailView; heading: Ref<HTMLHeadi
           <FollowUp call={call} />
         </div>
       </div>
-      <Earlier calls={earlier} />
+      <Others calls={others} />
     </>
   );
 }
 
-function Header({ call, heading }: { call: CallDetailView; heading: Ref<HTMLHeadingElement> }) {
+function Header({
+  call,
+  heading,
+  next,
+  onNext,
+}: { call: CallDetailView; heading: Ref<HTMLHeadingElement> } & Queue) {
   const t = useT();
   const { language } = useLanguage();
-  const country = useMe().data?.workspace?.country;
+  const { data: me } = useMe();
   const onCall = usePhone((s) => !!s.live.current);
   const done = useMarkDone();
   const [adding, setAdding] = useState(false);
-  const number = formatPhone(call.remote, country);
+  const number = phoneName(call.remote, me?.workspace?.country, t);
+  const withheld = isWithheld(call.remote);
+  const name = call.contact?.name ?? number;
   const over = !!call.endedAt;
-  const toggleDone = () => done.mutate(call);
+  const toggleDone = () => {
+    // Asked now: the list has changed when the answer comes.
+    const following = call.archivedAt ? undefined : next();
+    done.mutate(call, {
+      onSuccess: () => {
+        if (!following) return;
+        toast(t(`${name}: done`, `${name} : traité`));
+        onNext(following);
+      },
+    });
+  };
   useShortcut('E', toggleDone, over && !done.isPending);
   const facts = [
     outcomeLabel(call, t),
@@ -113,13 +150,15 @@ function Header({ call, heading }: { call: CallDetailView; heading: Ref<HTMLHead
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1 basis-72">
         <h2 ref={heading} tabIndex={-1} className="num break-words text-xl outline-none">
-          {call.contact?.name ?? number}
+          {name}
         </h2>
         <p className="num text-soft">
           {call.contact ? (
             [call.contact.company !== call.contact.name && call.contact.company, number]
               .filter(Boolean)
               .join(', ')
+          ) : withheld ? (
+            t('This number cannot be called back.', 'Ce numéro ne peut pas être rappelé.')
           ) : (
             <button
               type="button"
@@ -138,6 +177,11 @@ function Header({ call, heading }: { call: CallDetailView; heading: Ref<HTMLHead
             </Link>
           </p>
         )}
+        {!over && call.agent && call.agent.id !== me?.member?.id && (
+          <p className="mt-1">
+            {t(`On the phone with ${call.agent.name}.`, `En ligne avec ${call.agent.name}.`)}
+          </p>
+        )}
         {call.doNotCall && (
           <p className="mt-1 text-stop">
             {t('This person asked not to be called.', 'Cette personne ne souhaite pas être appelée.')}
@@ -148,7 +192,7 @@ function Header({ call, heading }: { call: CallDetailView; heading: Ref<HTMLHead
         <div className="flex gap-2">
           <Button
             variant="secondary"
-            disabled={onCall || call.doNotCall || !/^\+/.test(call.remote)}
+            disabled={onCall || call.doNotCall || withheld || !call.remote.startsWith('+')}
             onClick={() =>
               call.number ? run(() => phone.dial(call.number!.id, call.remote)) : fillDialer(call.remote)
             }
@@ -204,14 +248,15 @@ function FollowUp({ call }: { call: CallDetailView }) {
   );
 }
 
-function Earlier({ calls }: { calls: CallView[] }) {
+/** With the same person, before and after this one. */
+function Others({ calls }: { calls: CallView[] }) {
   const t = useT();
   const { language } = useLanguage();
   if (!calls.length) return null;
   return (
     <section className="mt-8">
       <SectionTitle level="h3" under>
-        {t('Earlier calls', 'Échanges précédents')}
+        {t('Other calls', 'Autres échanges')}
       </SectionTitle>
       <ul>
         {calls.map((c) => (
@@ -223,7 +268,7 @@ function Earlier({ calls }: { calls: CallView[] }) {
               <time dateTime={c.startedAt} className="text-soft">
                 {when(c.startedAt, language)}
               </time>
-              <span className="truncate">{c.why ?? outcomeLabel(c, t)}</span>
+              <span className="truncate">{reasonText(c, t) ?? outcomeLabel(c, t)}</span>
               <span className="text-soft">{c.talkSec > 0 && clock(c.talkSec)}</span>
             </Link>
           </li>

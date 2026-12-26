@@ -20,22 +20,36 @@ export function duration(seconds: number): string {
 
 /**
  * How long somebody has been waiting: "39 min", "4 h 15", "41 h". Only opening hours count, so there are no days:
- * nobody could tell whether a day is 9 hours or 24.
+ * nobody could tell whether a day is 9 hours or 24. Null beyond 48 hours: a date says more than "291 h".
  */
-export function waiting(seconds: number): string {
+export function waiting(seconds: number): string | null {
   const minutes = Math.max(1, Math.floor(seconds / 60));
+  if (minutes >= 48 * 60) return null;
   if (minutes < 60) return `${minutes}\u00a0min`;
   const hours = Math.floor(minutes / 60);
   return hours < 10 ? `${hours}\u00a0h\u00a0${String(minutes % 60).padStart(2, '0')}` : `${hours}\u00a0h`;
 }
 
-/** The number, as people write it here. Some callers hide theirs. */
+/** Some callers hide their number: they cannot be called back, saved, nor told apart. */
+export const isWithheld = (remote: string) => !/^\+?\d+$/.test(remote) || remote === '+266696687';
+/** The number, as people write it here. */
 export const phoneName = (remote: string, country: string | undefined, t: T) =>
-  remote.startsWith('+') && remote !== '+266696687'
-    ? formatPhone(remote, country)
-    : /^\d+$/.test(remote)
-      ? remote
-      : t('Withheld number', 'Numéro masqué');
+  isWithheld(remote)
+    ? t('Withheld number', 'Numéro masqué')
+    : remote.startsWith('+')
+      ? formatPhone(remote, country)
+      : remote;
+
+/** The reports send one text for a person: their name, or the number when we have none. */
+export const whoName = (who: string, country: string | undefined, t: T) =>
+  who === 'anonymous' || /^\+?\d+$/.test(who) ? phoneName(who, country, t) : who;
+
+/** Why a person called. The words of a voicemail are theirs: they are quoted. */
+export const reasonText = ({ why, whyKind }: Pick<CallView, 'why' | 'whyKind'>, t: T) =>
+  why && whyKind === 'voicemail' ? t(`“${why}”`, `« ${why} »`) : why;
+/** The most recent reason of several calls: the same as in the list of people to call back. */
+export const lastReason = <C extends Pick<CallView, 'why' | 'whyAt'>>(calls: C[]): C | undefined =>
+  calls.reduce<C | undefined>((best, c) => (c.why && c.whyAt! > (best?.whyAt ?? '') ? c : best), undefined);
 
 /** 0.923 -> "92%" in English, "92 %" in French. */
 export const percent = (share: number, language: Language) =>
@@ -90,11 +104,12 @@ export const fullDate = (iso: string, language: Language) =>
 export function outcomeLabel(call: CallView, t: T): string {
   switch (call.outcome) {
     case 'answered':
-      return call.direction === 'inbound' ? t('Answered', 'Répondu') : t('Reached', 'Joint');
+      // Perhaps only a voicemail box: a short call does not say that we spoke with this person.
+      return call.direction === 'inbound' ? t('Answered', 'Répondu') : t('Picked up', 'Décroché');
     case 'missed':
       if (call.missedReason === 'out_of_hours') return t('Missed, closed', 'Manqué, fermé');
       if (call.missedReason === 'no_agent')
-        return t('Missed, nobody available', 'Manqué, personne disponible');
+        return t('Missed, nobody was available', 'Manqué, personne n’était disponible');
       return t('Missed', 'Manqué');
     case 'voicemail':
       return t('Voicemail', 'Message vocal');

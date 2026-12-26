@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PersonRef } from './views.js';
+import type { PersonRef, ReasonKind } from './views.js';
 
 /**
  * A named group of calls. A chart counts it and the list of calls reads it, with the same SQL condition: they
@@ -68,12 +68,15 @@ export interface MissedPerson {
   /** Waiting time counted in opening hours only. */
   waitingSec: number;
   number: { id: string; label: string } | null;
-  /** Who tried to call back, and when, without success. */
-  tried: { by: PersonRef | null; at: string }[];
+  /**
+   * Who called back since, and when. `talkSec` is above 0 when somebody picked up, too shortly to be sure that it was
+   * this person: it may have been a voicemail box.
+   */
+  tried: { by: PersonRef | null; at: string; talkSec: number }[];
   assignee: PersonRef | null;
-  /** The words of a voicemail, a note or the summary: why this person called. */
+  /** Why this person called: the most recent of a note, the words of a voicemail and the summary. */
   why: string | null;
-  whyKind: 'note' | 'voicemail' | 'summary' | null;
+  whyKind: ReasonKind | null;
   doNotCall: boolean;
 }
 export interface WeeklyReport {

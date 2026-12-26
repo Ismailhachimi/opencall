@@ -1,33 +1,34 @@
 'use client';
 import type { CallDetailView } from '@opencall/contracts';
-import { useRef, useState } from 'react';
 import { post } from '@/lib/api';
 import { clock, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, SectionTitle, Textarea } from '@/ui/kit';
 import { useCallAction } from './actions';
+import { dropDraft, setDraft, useDraft } from './drafts';
 
 /** Notes carry the time of the call: that of the first letter, because the sentence that matters was just before. */
 export function Notes({ call }: { call: CallDetailView }) {
   const t = useT();
   const { language } = useLanguage();
   const me = useMe().data?.user.name;
-  const [body, setBody] = useState('');
-  const startedAt = useRef<number | null>(null);
+  const draft = useDraft(call.id);
+  const body = draft?.text ?? '';
   const live = !!call.answeredAt && !call.endedAt;
   const add = useCallAction((note: { body: string; atMs: number | null }) =>
     post(`/calls/${call.id}/notes`, note),
   );
   const write = (text: string) => {
-    if (!body && text) startedAt.current = live ? Date.now() - Date.parse(call.answeredAt!) : null;
-    setBody(text);
+    const now = live ? Math.max(0, Date.now() - Date.parse(call.answeredAt!)) : null;
+    setDraft(call.id, { text, atMs: body && draft ? draft.atMs : now });
   };
   const save = () => {
     if (!body.trim() || add.isPending) return;
-    add.mutate(
-      { body, atMs: startedAt.current && Math.max(0, startedAt.current) },
-      { onSuccess: () => setBody('') },
+    // The sheet may be gone when the answer comes. A failure has already been said.
+    add.mutateAsync({ body, atMs: draft?.atMs ?? null }).then(
+      () => dropDraft(call.id, body),
+      () => undefined,
     );
   };
   return (

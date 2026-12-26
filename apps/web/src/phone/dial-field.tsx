@@ -28,10 +28,11 @@ export function DialField({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(-1);
   const search = useDeferredValue(to.trim());
-  const { data: contacts = [] } = useContacts(open ? search : '');
-  // A whole number needs no suggestion.
+  const { data: contacts = [], isPlaceholderData } = useContacts(open ? search : '');
+  // A whole number needs no suggestion. The answer to other words is not one either: Enter would pick a stranger.
+  const answered = !isPlaceholderData && search === to.trim();
   const found =
-    open && search.length > 1 && !toE164(to, country)
+    open && answered && search.length > 1 && !toE164(to, country)
       ? contacts.flatMap((c) => c.phones.slice(0, 2).map((phone) => ({ c, phone }))).slice(0, 6)
       : [];
   const pick = (phone: string) => {

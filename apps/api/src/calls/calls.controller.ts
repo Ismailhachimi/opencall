@@ -45,6 +45,12 @@ import { CallViews } from './views.js';
 
 const { calls, callEvents, callTags, notes, recordings, tags, contacts } = schema;
 
+/** The words of a search, each one with all its endings, as Postgres wants them. */
+const wordsOf = (search: string) =>
+  search
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu)
+    ?.map((w) => `${w}:*`);
 /** Our choice: a contract can be disputed for five years in France. */
 const MAX_HOLD_YEARS = 5;
 
@@ -61,7 +67,7 @@ export class CallsController {
   ) {}
 
   @Get()
-  list(
+  async list(
     @Ctx() ctx: Context,
     @Query(valid(listCallsInput)) q: z.infer<typeof listCallsInput>,
   ): Promise<CallView[]> {
@@ -73,7 +79,7 @@ export class CallsController {
       voicemail: eq(calls.outcome, 'voicemail'),
       archived: isNotNull(calls.archivedAt),
     };
-    return this.views.find(
+    const list = await this.views.find(
       and(
         eq(calls.workspaceId, ctx.workspaceId),
         eq(calls.status, 'ended'),
@@ -87,6 +93,10 @@ export class CallsController {
       q.limit,
       ctx,
     );
+    const asked = q.spoken && wordsOf(q.search ?? '');
+    if (!asked || !list.length) return list;
+    const sentences = await this.sentences(ctx, asked, list);
+    return list.map((c) => ({ ...c, found: sentences.get(c.id) }));
   }
 
   private matches(ctx: Context, search: string, spoken: boolean) {
@@ -112,13 +122,35 @@ export class CallsController {
 
   /** All these words, or their beginnings, were said. People search only what they may read. */
   private said(ctx: Context, search: string): SQL | undefined {
-    const words = search.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+    const words = wordsOf(search);
     if (!words) return undefined;
-    return sql`${calls.id} in (
-      select t.call_id from transcripts t join recordings r on r.id = t.recording_id join calls c on c.id = t.call_id
+    return sql`${calls.id} in (${this.heardWith(ctx, words, sql`t.call_id`)})`;
+  }
+  private heardWith(ctx: Context, words: string[], columns: SQL): SQL {
+    return sql`
+      select ${columns} from transcripts t join recordings r on r.id = t.recording_id join calls c on c.id = t.call_id
       where t.workspace_id = ${ctx.workspaceId}
-        and to_tsvector('simple', t.body) @@ to_tsquery('simple', ${words.map((w) => `${w}:*`).join(' & ')})
-        and (r.kind = 'voicemail' or ${atLeast(ctx.role, 'supervisor') ? sql`true` : this.views.heardBy(ctx.memberId)}))`;
+        and to_tsvector('simple', t.body) @@ to_tsquery('simple', ${words.join(' & ')})
+        and (r.kind = 'voicemail' or ${atLeast(ctx.role, 'supervisor') ? sql`true` : this.views.heardBy(ctx.memberId)})`;
+  }
+
+  /** For each call where the words were said, the sentence that holds the most of them. */
+  private async sentences(ctx: Context, words: string[], list: CallView[]): Promise<Map<string, string>> {
+    const ids = list.map((c) => c.id);
+    const some = sql`to_tsquery('simple', ${words.join(' | ')})`;
+    const { rows } = await this.db.execute<{ id: string; kind: string; found: string }>(sql`
+      select distinct on (s.id) s.id, s.kind, ts_headline('simple', p.text, ${some},
+        ${`StartSel=\u0001, StopSel=\u0002, MinWords=8, MaxWords=16`}) as found
+      from (${this.heardWith(ctx, words, sql`t.call_id as id, r.id as part, r.kind, t.segments`)}
+        and t.call_id = any(${sql.param(ids)}::uuid[])) s,
+      lateral (select x.value->>'text' as text, x.ordinality as at from jsonb_array_elements(s.segments)
+        with ordinality x) p
+      where to_tsvector('simple', p.text) @@ ${some}
+      order by s.id, ts_rank(to_tsvector('simple', p.text), ${some}) desc, s.part, p.at`);
+    // It quotes the conversation.
+    const quoted = rows.filter((r) => r.kind === 'call');
+    await Promise.all(quoted.map((r) => this.accessLog.record(ctx, 'transcript', r.id)));
+    return new Map(rows.map((r) => [r.id, r.found.replace(/\s+/g, ' ').trim()]));
   }
 
   /** The caller's own softphone state. Browsers get it by WebSocket; this is for API clients and tests. */

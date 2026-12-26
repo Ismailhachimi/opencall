@@ -1,9 +1,13 @@
 'use client';
-import type { LiveState } from '@opencall/contracts';
+import type { CallView, LiveState } from '@opencall/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
+import { api } from '@/lib/api';
+import { phoneName } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useMe } from '@/lib/queries';
+import { toast } from '@/ui/toast';
 import { knock, startRinging, stopRinging, unlockSound } from './ringer';
 import { receiveLive, setOffline, usePhone } from './store';
 
@@ -14,6 +18,8 @@ export function PhoneConnection() {
   const ringing = usePhone((s) => s.live.ringing);
   const onCall = usePhone((s) => !!s.live.current);
   const first = ringing[0];
+  const { data: me } = useMe();
+  useHandedOver(me?.member?.id);
 
   useEffect(() => {
     const socket = io({ path: '/api/socket', transports: ['websocket'] });
@@ -52,7 +58,7 @@ export function PhoneConnection() {
   }, [count, onCall]);
 
   const id = first?.id;
-  const who = first ? (first.contact?.name ?? first.remote) : '';
+  const who = first ? (first.contact?.name ?? phoneName(first.remote, me?.workspace?.country, t)) : '';
   const line = first?.number?.label ?? '';
   useEffect(() => {
     if (!id) return;
@@ -69,4 +75,25 @@ export function PhoneConnection() {
     };
   }, [id, who, line, t]);
   return null;
+}
+
+/** The call leaves our screen once a colleague has it. Without a word, it would look like a call that was lost. */
+function useHandedOver(me: string | undefined) {
+  const t = useT();
+  const id = usePhone((s) => s.live.current?.id);
+  const offered = usePhone(({ live: { current } }) =>
+    current?.transfer?.status === 'accepted' && current.transfer.from.id === me ? current.id : undefined,
+  );
+  const last = useRef<string>(undefined);
+  useEffect(() => {
+    const left = last.current;
+    last.current = offered;
+    if (!left || left === id) return;
+    api<CallView>(`/calls/${left}`)
+      .then(({ agent, endedAt }) => {
+        if (!agent || agent.id === me || endedAt) return;
+        toast(t(`${agent.name} has the call`, `${agent.name} a pris l’appel`));
+      })
+      .catch(() => undefined);
+  }, [id, offered, me, t]);
 }

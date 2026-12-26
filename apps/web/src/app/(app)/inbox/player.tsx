@@ -1,14 +1,57 @@
 'use client';
 import type { CallDetailView, RecordingView } from '@opencall/contracts';
 import { Download, Pause, Play } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
+import { useTranscripts } from '@/lib/conversation';
 import { clock } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Voice } from '@/ui/charts';
 import { SectionTitle } from '@/ui/kit';
 
+/** Each hold and each transfer starts another recording: they are the parts of one conversation. */
+export function Players({ call }: { call: CallDetailView }) {
+  const t = useT();
+  const shown = call.recordings.filter((r) => r.status !== 'failed');
+  const parts = shown.filter((r) => r.kind === 'call');
+  const title = (r: RecordingView) =>
+    r.kind === 'voicemail'
+      ? t('Voicemail', 'Message vocal')
+      : parts.length > 1
+        ? t(`Recording, part ${parts.indexOf(r) + 1}`, `Enregistrement, partie ${parts.indexOf(r) + 1}`)
+        : t('Recording', 'Enregistrement');
+  return shown.map((r) => (
+    <Player key={r.id} call={call} recording={r} title={title(r)}>
+      {r.kind === 'voicemail' && <Message call={call} recordingId={r.id} />}
+    </Player>
+  ));
+}
+
+/** Read faster than it is heard. */
+function Message({ call, recordingId }: { call: CallDetailView; recordingId: string }) {
+  const t = useT();
+  const transcript = useTranscripts(call).data?.find((x) => x.recordingId === recordingId);
+  const words = transcript?.segments.map((s) => s.text).join(' ');
+  if (words) return <p className="mt-2 max-w-prose">{t(`“${words}”`, `« ${words} »`)}</p>;
+  if (transcript?.status !== 'pending' && transcript?.status !== 'running') return null;
+  return (
+    <p className="mt-2 text-soft">
+      {t('Its words are being written down…', 'Ses mots sont en cours de transcription…')}
+    </p>
+  );
+}
+
 /** Enough to hear a message without leaving the list. The page of the call has the whole player. */
-export function Player({ call, recording }: { call: CallDetailView; recording: RecordingView }) {
+function Player({
+  call,
+  recording,
+  title,
+  children,
+}: {
+  call: CallDetailView;
+  recording: RecordingView;
+  title: string;
+  children: ReactNode;
+}) {
   const t = useT();
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -33,7 +76,7 @@ export function Player({ call, recording }: { call: CallDetailView; recording: R
           )
         }
       >
-        {recording.kind === 'voicemail' ? t('Voicemail', 'Message vocal') : t('Recording', 'Enregistrement')}
+        {title}
       </SectionTitle>
       {recording.status !== 'ready' ? (
         <p className="mt-2 text-soft">{t('Being prepared…', 'En préparation…')}</p>
@@ -71,6 +114,7 @@ export function Player({ call, recording }: { call: CallDetailView; recording: R
           </span>
         </div>
       )}
+      {children}
     </section>
   );
 }

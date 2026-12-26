@@ -1,9 +1,10 @@
 'use client';
-import type { TransferMode } from '@opencall/contracts';
+import type { MemberView, TransferMode } from '@opencall/contracts';
 import { useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { useMe, useMembers, usePresenceNames } from '@/lib/queries';
 import { Button, moveInGroup, PresenceDot, SearchField } from '@/ui/kit';
+import { toast } from '@/ui/toast';
 import { run } from './run';
 import { transfer, usePhone } from './store';
 
@@ -20,10 +21,11 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
     .filter((m) => m.id !== me?.member?.id)
     .sort((a, b) => Number(free(b.presence)) - Number(free(a.presence)) || a.name.localeCompare(b.name));
   const shown = others.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const go = (id: string, mode: TransferMode) =>
+  const go = ({ id, name }: MemberView, mode: TransferMode) =>
     run(async () => {
       await transfer(id, mode);
       onDone();
+      if (mode === 'blind') toast(t(`The call rings for ${name}`, `L’appel sonne chez ${name}`));
     });
   if (!isPending && !others.length) {
     return (
@@ -43,7 +45,7 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
           label={t('Colleague', 'Collègue')}
           onKeyDown={(e) => {
             const first = shown.find((m) => free(m.presence));
-            if (e.key === 'Enter' && search && first) go(first.id, 'warm');
+            if (e.key === 'Enter' && search && first) go(first, 'warm');
           }}
         />
       </div>
@@ -54,8 +56,11 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
             className="flex min-h-11 items-center gap-2 border-b border-rule px-3 last:border-0 max-lg:min-h-14"
           >
             <PresenceDot presence={m.presence} />
-            <span className={`truncate ${free(m.presence) ? 'font-semibold' : 'text-soft'}`}>{m.name}</span>
-            <span className="ml-auto whitespace-nowrap text-sm text-soft">{presence[m.presence]}</span>
+            {/* On a small screen the state goes under the name, which keeps its whole width. */}
+            <span className="flex min-w-0 flex-1 max-lg:flex-col lg:items-center lg:gap-2">
+              <span className={`truncate ${free(m.presence) ? 'font-semibold' : 'text-soft'}`}>{m.name}</span>
+              <span className="whitespace-nowrap text-sm text-soft lg:ml-auto">{presence[m.presence]}</span>
+            </span>
             {free(m.presence) && (
               <>
                 <Button
@@ -63,7 +68,7 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
                   data-stop
                   disabled={busy}
                   aria-label={t(`Talk first, ${m.name}`, `Parler d’abord, ${m.name}`)}
-                  onClick={() => go(m.id, 'warm')}
+                  onClick={() => go(m, 'warm')}
                 >
                   {t('Talk first', 'Parler d’abord')}
                 </Button>
@@ -73,7 +78,7 @@ export function TransferPanel({ onDone }: { onDone: () => void }) {
                   data-stop
                   disabled={busy}
                   aria-label={t(`Send now, ${m.name}`, `Envoyer, ${m.name}`)}
-                  onClick={() => go(m.id, 'blind')}
+                  onClick={() => go(m, 'blind')}
                 >
                   {t('Send now', 'Envoyer')}
                 </Button>

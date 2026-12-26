@@ -1,9 +1,9 @@
 'use client';
-import { formatPhone, type MissedPerson, type WeeklyReport } from '@opencall/contracts';
+import type { MissedPerson, WeeklyReport } from '@opencall/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { callHref } from '@/lib/call-href';
-import { clock, dayName, duration, percent } from '@/lib/format';
+import { clock, dayName, duration, percent, phoneName, reasonText, whoName } from '@/lib/format';
 import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
 import { mondayLabel, weekdayName } from '@/lib/week';
@@ -140,10 +140,9 @@ function Waiting({ person }: { person: MissedPerson }) {
   const t = useT();
   const { language } = useLanguage();
   const { data: me } = useMe();
-  const phone = formatPhone(person.remote, me?.workspace?.country);
+  const phone = phoneName(person.remote, me?.workspace?.country, t);
   const name = person.contact?.name ?? phone;
-  const why =
-    person.why && (person.whyKind === 'voicemail' ? t(`“${person.why}”`, `« ${person.why} »`) : person.why);
+  const why = reasonText(person, t);
   const calls =
     person.attempts === 1
       ? t('1 call', '1 appel')
@@ -563,9 +562,7 @@ export function NextSteps({ data, open, cut }: Props & { cut: boolean }) {
             {late.slice(0, LATE_SHOWN).map((p) => (
               <li key={p.callId} className="flex min-h-9 items-center gap-4 border-b border-rule py-1">
                 <Link href={`/calls/${p.callId}`} className="num min-w-0 flex-1 truncate hover:underline">
-                  <span className="font-semibold">
-                    {p.who.startsWith('+') ? formatPhone(p.who, country) : p.who}
-                  </span>{' '}
+                  <span className="font-semibold">{whoName(p.who, country, t)}</span>{' '}
                   <span className="text-soft">{p.text}</span>
                 </Link>
                 <span className="num whitespace-nowrap text-stop">{dayName(p.due, language, t)}</span>
@@ -716,7 +713,7 @@ export function ToHear({ data }: Props) {
                 className="focus-inset grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-1 hover:bg-sheet"
               >
                 <span className="num truncate font-semibold">
-                  {c.who.startsWith('+') ? formatPhone(c.who, me?.workspace?.country) : c.who}
+                  {whoName(c.who, me?.workspace?.country, t)}
                 </span>
                 <span className="num text-right">{duration(c.talkSec)}</span>
                 <span className="truncate text-sm text-soft first-letter:uppercase">
