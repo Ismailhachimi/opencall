@@ -9,16 +9,24 @@ import { useCan, useMe } from '@/lib/queries';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
 import { openOrganization } from '@/ui/organizations';
 import { toast } from '@/ui/toast';
+import { Page, Refusal, Section } from '../parts';
 
 export default function OrganizationPage() {
+  const t = useT();
   const { data: me } = useMe();
   const owner = useCan('owner');
   if (!me?.workspace) return <Loading />;
   return (
-    <div className="grid max-w-xl gap-12">
+    <Page
+      title={t('Organization', 'Organisation')}
+      intro={t(
+        'What applies to every number and everybody.',
+        'Ce qui vaut pour tous les numéros et tout le monde.',
+      )}
+    >
       <Details key={me.workspace.id} workspace={me.workspace} />
       {owner && <Remove name={me.workspace.name} />}
-    </div>
+    </Page>
   );
 }
 
@@ -30,6 +38,7 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
     name: workspace.name,
     country: workspace.country,
     timezone: workspace.timezone,
+    conversationSec: workspace.conversationSec,
   });
   const names = new Intl.DisplayNames([language], { type: 'region' });
   const zones = Intl.supportedValuesOf('timeZone');
@@ -37,62 +46,105 @@ function Details({ workspace }: { workspace: WorkspaceView }) {
     mutationFn: () => api('/workspace', { method: 'PATCH', body: form }),
     onSuccess: async () => {
       await queries.invalidateQueries({ queryKey: ['settings'] });
-      toast(t('Saved', 'Enregistré'));
+      toast(t('Saved', 'C’est enregistré'));
     },
+    meta: { shown: true },
   });
+  const same = Object.entries(form).every(([key, value]) => workspace[key as keyof typeof form] === value);
   return (
     <form
-      className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
-      <Field label={t('Name', 'Nom')}>
-        {(id) => (
-          <Input
-            id={id}
-            required
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
+      <Section
+        title={t('Name and place', 'Nom et lieu')}
+        intro={t(
+          'The country tells how to read a number, the time zone when a day starts.',
+          'Le pays dit comment lire un numéro, le fuseau quand un jour commence.',
         )}
-      </Field>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label={t('Country', 'Pays')}>
+      >
+        <Field label={t('Name', 'Nom')}>
           {(id) => (
-            <Select
+            <Input
               id={id}
-              value={form.country}
-              onChange={(e) => setForm({ ...form, country: e.target.value })}
-            >
-              {[...new Set([form.country, ...COUNTRIES])].map((c) => (
-                <option key={c} value={c}>
-                  {names.of(c)}
-                </option>
-              ))}
-            </Select>
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
           )}
         </Field>
-        <Field label={t('Time zone', 'Fuseau horaire')}>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label={t('Country', 'Pays')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={form.country}
+                onChange={(e) => setForm({ ...form, country: e.target.value })}
+              >
+                {[...new Set([form.country, ...COUNTRIES])].map((c) => (
+                  <option key={c} value={c}>
+                    {names.of(c)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={t('Time zone', 'Fuseau horaire')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={form.timezone}
+                onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+              >
+                {[...new Set([form.timezone, ...zones])].map((z) => (
+                  <option key={z} value={z}>
+                    {z.replaceAll('_', ' ')}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+      </Section>
+      <Section
+        title={t('Conversations', 'Conversations')}
+        intro={t(
+          'Changes the report at once, for past calls too.',
+          'Change le rapport tout de suite, aussi pour les appels passés.',
+        )}
+      >
+        <Field
+          label={t('A conversation lasts at least', 'Une conversation dure au moins')}
+          hint={t(
+            'A shorter outgoing call is often an answering machine: the report counts it apart, and no advice is written on it.',
+            'Un appel sortant plus court est souvent un répondeur : le rapport le compte à part, et aucun conseil n’est écrit dessus.',
+          )}
+        >
           {(id) => (
-            <Select
-              id={id}
-              value={form.timezone}
-              onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-            >
-              {[...new Set([form.timezone, ...zones])].map((z) => (
-                <option key={z} value={z}>
-                  {z.replaceAll('_', ' ')}
-                </option>
-              ))}
-            </Select>
+            <span className="flex items-center gap-2">
+              <Input
+                id={id}
+                type="number"
+                required
+                min={5}
+                max={600}
+                className="num w-24!"
+                value={form.conversationSec || ''}
+                onChange={(e) => setForm({ ...form, conversationSec: Number(e.target.value) })}
+              />
+              {t('seconds', 'secondes')}
+            </span>
           )}
         </Field>
-      </div>
-      <Button type="submit" className="justify-self-start" busy={save.isPending}>
-        {t('Save changes', 'Enregistrer')}
-      </Button>
+        <Refusal error={save.error} />
+        <div>
+          <Button type="submit" disabled={same} busy={save.isPending}>
+            {t('Save changes', 'Enregistrer les réglages')}
+          </Button>
+        </div>
+      </Section>
     </form>
   );
 }
@@ -103,38 +155,34 @@ function Remove({ name }: { name: string }) {
   const remove = useMutation({
     mutationFn: () => api('/workspace', { method: 'DELETE', body: { name: typed } }),
     onSuccess: () => openOrganization(),
+    meta: { shown: true },
   });
   return (
     <form
-      className="grid gap-4 border-t border-ink pt-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         remove.mutate();
       }}
     >
-      <div>
-        <h2 className="text-md">{t('Delete this organization', 'Supprimer cette organisation')}</h2>
-        <p className="mt-1 text-soft">
-          {t(
-            'Its people, contacts, calls and recordings are erased. This cannot be undone. Remove its phone numbers first.',
-            'Ses membres, contacts, appels et enregistrements sont effacés. C’est définitif. Retirez d’abord ses numéros.',
-          )}
-        </p>
-      </div>
-      <Field label={t(`Type ${name} to confirm`, `Écrivez ${name} pour confirmer`)}>
-        {(id) => (
-          <Input id={id} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+      <Section
+        title={t('Delete this organization', 'Supprimer cette organisation')}
+        intro={t(
+          'Its people, contacts, calls and recordings are erased. This cannot be undone. Remove its phone numbers first.',
+          'Ses membres, contacts, appels et enregistrements sont effacés. C’est définitif. Retirez d’abord ses numéros.',
         )}
-      </Field>
-      <Button
-        type="submit"
-        variant="danger"
-        className="justify-self-start"
-        disabled={typed.trim() !== name}
-        busy={remove.isPending}
       >
-        {t('Delete for good', 'Supprimer définitivement')}
-      </Button>
+        <Field label={t(`Type ${name} to confirm`, `Écrivez ${name} pour confirmer`)}>
+          {(id) => (
+            <Input id={id} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          )}
+        </Field>
+        <Refusal error={remove.error} />
+        <div>
+          <Button type="submit" variant="danger" disabled={typed.trim() !== name} busy={remove.isPending}>
+            {t('Delete for good', 'Supprimer définitivement')}
+          </Button>
+        </div>
+      </Section>
     </form>
   );
 }

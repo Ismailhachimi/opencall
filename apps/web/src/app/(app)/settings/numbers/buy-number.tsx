@@ -1,21 +1,20 @@
 'use client';
 import { formatPhone, NUMBER_TYPES, type NumberOffersView, type NumberType } from '@opencall/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
+import { useSay } from '@/lib/errors';
 import { useLanguage, useMoney, useT } from '@/lib/i18n';
 import { useMe, usePlan } from '@/lib/queries';
 import { Button, Field, Input, Select } from '@/ui/kit';
 import { toast } from '@/ui/toast';
-
-const Notice = ({ children }: { children: ReactNode }) => (
-  <div className="grid justify-items-start gap-2 bg-wait-tint px-3 py-2">{children}</div>
-);
+import { Notice, Refusal } from '../parts';
 
 /** Chooses and buys a number. Without `connectionId`, it comes with the plan of this server. */
 export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onDone: (id: string) => void }) {
   const t = useT();
+  const say = useSay();
   const money = useMoney();
   const { language } = useLanguage();
   const { data: me } = useMe();
@@ -55,6 +54,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
     onSuccess: ({ id }) => onDone(id),
     // The number may be gone or its price may have changed.
     onError: () => void search.refetch(),
+    meta: { shown: true },
   });
   const resend = useMutation({
     mutationFn: () =>
@@ -168,7 +168,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
             {search.isFetching
               ? t('Searching…', 'Recherche…')
               : search.error
-                ? search.error.message
+                ? say(search.error)
                 : t(
                     'No number like this one. Try other digits.',
                     'Aucun numéro de ce genre. Essayez d’autres chiffres.',
@@ -217,6 +217,7 @@ export function BuyNumber({ connectionId, onDone }: { connectionId?: string; onD
           />
         )}
       </Field>
+      <Refusal error={buy.error} />
       <Button type="submit" disabled={!chosen || (!managed && !price)} busy={buy.isPending}>
         {managed
           ? t('Take this number', 'Prendre ce numéro')

@@ -1,0 +1,37 @@
+# Settings
+
+`apps/web/src/app/(app)/settings/`. The API decides who may do what. `sections.ts` only hides what would be refused.
+
+| Page                  | Who opens it      | Holds                                                                     |
+| --------------------- | ----------------- | ------------------------------------------------------------------------- |
+| Numbers               | admin             | Who answers, hours, menu, messages, recording, carriers                   |
+| Team                  | admin             | People, roles, invitations, teams                                         |
+| Recording and privacy | admin, supervisor | What is recorded, made of it and kept. Requests from people. Who listened |
+| Call analysis         | admin, supervisor | Provider, limits, what leaves the server, reasons for calling             |
+| Integrations          | admin             | Webhooks, API keys                                                        |
+| Organization          | admin             | Name, country, time zone, length of a conversation. Deletion: owner       |
+
+A supervisor sees only the requests from people and the reasons for calling.
+
+## Rules
+
+- A page starts with where things stand, in one sentence.
+- A choice says its consequence in one short sentence, without legal words.
+- What cannot be taken back is asked twice, with `Confirm`. Never `window.confirm`.
+- A refusal is said next to the button: `meta: { shown: true }` on the mutation, then `<Refusal error />`. Without it, a message appears at the bottom.
+- The API answers in English. The French is in `lib/errors.ts`: add yours there when you add an error.
+- The editor of a number is saved whole, by one button. Messages are saved at once, because reading a text takes time.
+- The first notice is the exception: saving the number saves the one on the screen, so callers hear what was read.
+
+## Words that must stay true
+
+These texts say what the code does. Change both together.
+
+| Text                              | File                       | Must match                                         |
+| --------------------------------- | -------------------------- | -------------------------------------------------- |
+| Text for the staff                | `privacy/staff-text.ts`    | [privacy.md](../architecture/privacy.md)           |
+| Page for customers `/notice/<id>` | `app/notice/[id]/page.tsx` | `GET /api/notices/:id`                             |
+| What leaves this server           | `analysis/leaves.tsx`      | [analysis.md](../architecture/analysis.md)         |
+| Notices played to callers         | `contracts/src/notice.ts`  | The API builds them again when the settings change |
+
+Tests: `tests/e2e/settings.spec.ts`, and one in `analysis.spec.ts` for the key.

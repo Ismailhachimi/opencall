@@ -11,7 +11,10 @@ import {
 import { APP_GUARD } from '@nestjs/core';
 import type { Db } from '@opencall/db';
 import { sql } from 'drizzle-orm';
+import { AiController } from './ai/ai.controller.js';
 import { Ai } from './ai/ai.js';
+import { Budget } from './ai/budget.js';
+import { AiSettings } from './ai/settings.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
 import { CallsController } from './calls/calls.controller.js';
@@ -27,7 +30,14 @@ import { CONFIG } from './common/config.js';
 import { DB, InfraModule } from './common/infra.module.js';
 import { Mailer } from './common/mailer.js';
 import { ContactsController } from './contacts/contacts.controller.js';
+import { CoachingController } from './conversation/coaching/coaching.controller.js';
+import { Coaching } from './conversation/coaching/coaching.js';
+import { InsightsController } from './conversation/insights/insights.controller.js';
+import { Insights } from './conversation/insights/insights.js';
 import { Pipeline } from './conversation/pipeline.js';
+import { Recovery } from './conversation/recovery.js';
+import { ReviewsController } from './conversation/reviews/reviews.controller.js';
+import { SpokenCalls } from './conversation/spoken.js';
 import { Speech } from './conversation/transcripts/speech.js';
 import { TranscriptsController } from './conversation/transcripts/transcripts.controller.js';
 import { Transcripts } from './conversation/transcripts/transcripts.js';
@@ -39,6 +49,14 @@ import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
 import { Pages } from './knowledge/pages.js';
 import { AccessLog } from './privacy/access-log.js';
+import { Eraser } from './privacy/eraser.js';
+import { Erasure } from './privacy/erasure.js';
+import { ErasureJournal } from './privacy/erasure-journal.js';
+import { Notices } from './privacy/notices.js';
+import { PrivacyController } from './privacy/privacy.controller.js';
+import { Retention } from './privacy/retention.js';
+import { PhoneRules } from './privacy/rules.js';
+import { PrivacySettings } from './privacy/settings.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Callbacks } from './reports/callbacks.js';
@@ -125,6 +143,11 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     ReportsController,
     CallbacksController,
     IntegrationsController,
+    AiController,
+    InsightsController,
+    CoachingController,
+    ReviewsController,
+    PrivacyController,
     KnowledgeController,
   ],
   providers: [
@@ -151,15 +174,28 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
+    Budget,
+    AiSettings,
     Speech,
     Transcripts,
     AccessLog,
     Ai,
     Knowledge,
+    SpokenCalls,
+    Insights,
+    Coaching,
+    Recovery,
     Pages,
     Gaps,
     Imports,
     CallEngine,
+    PrivacySettings,
+    PhoneRules,
+    Notices,
+    Eraser,
+    ErasureJournal,
+    Erasure,
+    Retention,
     Housekeeping,
   ],
 })

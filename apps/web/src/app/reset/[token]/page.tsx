@@ -1,23 +1,27 @@
 'use client';
 import { useMutation } from '@tanstack/react-query';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { AuthPage } from '@/ui/auth-page';
 import { Button, Field, Input } from '@/ui/kit';
+import { Refusal } from '@/ui/refusal';
 import { toast } from '@/ui/toast';
 
 export default function Reset() {
   const t = useT();
+  const router = useRouter();
   const { token } = useParams<{ token: string }>();
   const [newPassword, setNewPassword] = useState('');
   const save = useMutation({
     mutationFn: () => post('/auth/reset-password', { token, newPassword }),
+    // Without a full load, so that the message is still there on the next page.
     onSuccess: () => {
       toast(t('Password changed. Sign in with it.', 'Mot de passe changé. Connectez-vous avec.'));
-      window.location.assign('/login');
+      router.push('/login');
     },
+    meta: { shown: true },
   });
   return (
     <AuthPage
@@ -48,6 +52,7 @@ export default function Reset() {
             />
           )}
         </Field>
+        <Refusal error={save.error} />
         <Button type="submit" busy={save.isPending}>
           {t('Save', 'Enregistrer')}
         </Button>

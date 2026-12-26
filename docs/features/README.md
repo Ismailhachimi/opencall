@@ -12,7 +12,9 @@
 | Voicemail                                                   | yes            | yes            |
 | Hold, mute                                                  | yes            | yes            |
 | Transfer, with or without talking first                     | to a colleague | yes            |
-| Call recording                                              | yes            | yes            |
+| Call recording: told first, by hand, a share or all calls   | yes            | yes            |
+| Pause, refuse, never record a person or a number            | yes            | yes            |
+| Old data deleted, a person erased by phone number           | yes            | yes            |
 | Silent listening for supervisors                            | yes            | yes            |
 | Inbox with notes, tags, person in charge, done              | yes            | partly         |
 | Contacts recognised when they call                          | yes            | yes            |
@@ -33,7 +35,7 @@
 | Mobile and desktop apps                        | The page works on a phone screen but does not ring when closed |
 | HubSpot, Salesforce and other ready-made links | Webhooks and API only                                          |
 | Transfer to an outside number                  | Next step in the engine: an outbound leg in the same room      |
-| Coaching (whisper), pause the recording        |                                                                |
+| Coaching (whisper)                             |                                                                |
 | Text messages, WhatsApp                        |                                                                |
 | Paying for a subscription                      | The limits of a plan exist, the payment does not               |
 | Sending company documents for French numbers   | Done in the Twilio console                                     |

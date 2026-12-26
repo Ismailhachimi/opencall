@@ -43,6 +43,7 @@ export class Realtime {
       const ctx = socket.data.ctx as Context;
       const room = `member:${ctx.memberId}`;
       await socket.join([room, `workspace:${ctx.workspaceId}`]);
+      if (!ctx.viaKey) await socket.join(`private:${ctx.memberId}`);
       await this.presence.touch(ctx.memberId);
       const beat = setInterval(() => void this.presence.touch(ctx.memberId), 15_000);
       await this.notify(ctx, true);
@@ -67,6 +68,11 @@ export class Realtime {
 
   changed(workspaceId: string, ...topics: Topic[]) {
     this.io?.to(`workspace:${workspaceId}`).emit('changed', topics);
+  }
+
+  /** News for one person: their colleagues must not even learn that there is any. */
+  changedFor(memberId: string, topic: 'coaching') {
+    this.io?.to(`private:${memberId}`).emit('changed', [topic]);
   }
 
   /** Somebody lost access: their open pages stop receiving calls at once. */

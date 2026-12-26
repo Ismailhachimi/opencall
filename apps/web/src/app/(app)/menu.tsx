@@ -32,7 +32,6 @@ interface Entry {
 function useEntries() {
   const t = useT();
   const supervisor = useCan('supervisor');
-  const admin = useCan('admin');
   const active = useActiveCalls().data?.length;
   const entry = {
     calls: { href: '/inbox', label: t('Calls', 'Appels'), icon: PhoneCall, also: ['/calls'] },
@@ -43,7 +42,7 @@ function useEntries() {
     knowledge: { href: '/knowledge', label: t('Knowledge', 'Savoir'), icon: Folder },
     settings: { href: '/settings', label: t('Settings', 'Réglages'), icon: SlidersHorizontal },
   } satisfies Record<string, Entry>;
-  return { entry, supervisor, admin };
+  return { entry, supervisor };
 }
 const isCurrent = (path: string, { href, also = [] }: Entry) =>
   [href, ...also].some((start) => path === start || path.startsWith(`${start}/`));
@@ -76,7 +75,7 @@ function MenuLink({ entry, current }: { entry: Entry; current: boolean }) {
 export function Menu() {
   const t = useT();
   const path = usePathname();
-  const { entry, supervisor, admin } = useEntries();
+  const { entry, supervisor } = useEntries();
   const { data: me } = useMe();
   const [open, setOpen] = useState(false);
   const top: Entry[] = [
@@ -100,7 +99,7 @@ export function Menu() {
         ))}
       </ul>
       <div className="mt-auto">
-        {admin && <MenuLink entry={entry.settings} current={isCurrent(path, entry.settings)} />}
+        {supervisor && <MenuLink entry={entry.settings} current={isCurrent(path, entry.settings)} />}
         <AvailabilityToggle className="h-[58px] w-full flex-col justify-center gap-1 text-xs hover:bg-well" />
         <OrganizationSwitcher className="h-9 w-full justify-center px-1 text-xs text-soft hover:bg-well" />
         <Tooltip label={t(`${me?.user.name}, account and phone`, `${me?.user.name}, compte et téléphone`)}>
@@ -131,13 +130,13 @@ const initials = (name: string) =>
 export function PocketMenu() {
   const t = useT();
   const path = usePathname();
-  const { entry, supervisor, admin } = useEntries();
+  const { entry, supervisor } = useEntries();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const more: Entry[] = [
     entry.progress,
     ...(supervisor ? [entry.report] : []),
-    ...(admin ? [entry.settings] : []),
+    ...(supervisor ? [entry.settings] : []),
   ];
   const inMore = more.some((item) => isCurrent(path, item));
   return (

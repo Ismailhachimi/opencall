@@ -57,4 +57,10 @@ Then `make up`, sign in, play a recording and a greeting, and make a test call.
 ## Backups and the law
 
 - A backup still holds recordings deleted since. Delete backups after a short time, 30 days for instance.
-- After restoring, delete again what was deleted since the backup, starting with the customers who asked to be erased. Keep the list of these requests outside the server.
+- The customers erased since the backup must be erased again. OpenCall does it at its first start, from `erasures.jsonl` in the `storage` volume. Restoring that volume brings back an old list. So copy this small file elsewhere every day, it holds no phone number, and put it back before `make up`:
+
+```bash
+docker compose cp api:/storage/erasures.jsonl backup/
+```
+
+- What expired since the backup is deleted at the first start.

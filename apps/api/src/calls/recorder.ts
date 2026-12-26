@@ -13,13 +13,14 @@ import {
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { MEDIA_IDENTITY } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { type EgressInfo, EgressStatus, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
 import { DB } from '../common/infra.module.js';
 import { LiveKit } from '../common/livekit.js';
 import { listen, toPeaks } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
 import { Pipeline } from '../conversation/pipeline.js';
+import { Eraser } from '../privacy/eraser.js';
 
 const { calls, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
@@ -29,12 +30,15 @@ export const MIN_VOICEMAIL_MS = 1500;
 @Injectable()
 export class Recorder {
   private readonly log = new Logger(Recorder.name);
+  /** They stay `recording` in the database until LiveKit has closed the file. */
+  private readonly stopped = new Set<string>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly livekit: LiveKit,
     private readonly storage: Storage,
     private readonly pipeline: Pipeline,
+    private readonly eraser: Eraser,
   ) {}
 
   async start(call: { id: string; workspaceId: string; room: string }, kind: 'call' | 'voicemail') {
@@ -54,6 +58,62 @@ export class Recorder {
       this.log.error(`Recording of call ${call.id} did not start: ${error}`);
       await this.db.update(recordings).set({ status: 'failed' }).where(eq(recordings.id, row!.id));
     }
+  }
+
+  /** Files of the conversation still being written, except those we already asked to end. */
+  private async open(callId: string) {
+    const rows = await this.db
+      .select()
+      .from(recordings)
+      .where(
+        and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), eq(recordings.status, 'recording')),
+      );
+    return rows.filter((r) => r.egressId && !this.stopped.has(r.egressId));
+  }
+
+  async isRecording(callId: string): Promise<boolean> {
+    return (await this.open(callId)).length > 0;
+  }
+
+  /** Ends the current file of the conversation. The recorder cannot pause: going on means calling `start` again. */
+  async stop(callId: string) {
+    for (const { egressId } of await this.open(callId)) {
+      try {
+        await this.livekit.egress.stopEgress(egressId!);
+      } catch (error) {
+        // Already over: the room closed, or somebody else stopped it.
+        if (!['failed_precondition', 'not_found'].includes((error as { code?: string }).code ?? ''))
+          throw error;
+      }
+      this.stopped.add(egressId!);
+      setTimeout(() => this.stopped.delete(egressId!), 10 * 60_000).unref();
+    }
+  }
+
+  /**
+   * Somebody refused: ends the recording and deletes the conversation. A file being written cannot be deleted yet,
+   * so this is called again when it is finished. Voicemails stay: the person chose to leave them.
+   */
+  async discard(callId: string) {
+    await this.stop(callId);
+    const done = await this.db
+      .select()
+      .from(recordings)
+      .where(
+        and(eq(recordings.callId, callId), eq(recordings.kind, 'call'), ne(recordings.status, 'recording')),
+      );
+    if ((await this.eraser.recordings(done)) < done.length)
+      throw new Error('A recording could not be deleted');
+  }
+
+  /** Stopped before it began, for instance paused at once. That is what was asked, not a failure to show. */
+  async forgetEmpty(callId: string) {
+    const failed = await this.db
+      .select({ id: recordings.id, egressId: recordings.egressId })
+      .from(recordings)
+      .where(and(eq(recordings.callId, callId), eq(recordings.status, 'failed')));
+    const empty = failed.filter((r) => r.egressId && this.stopped.has(r.egressId)).map((r) => r.id);
+    if (empty.length) await this.db.delete(recordings).where(inArray(recordings.id, empty));
   }
 
   /**

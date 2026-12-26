@@ -16,7 +16,11 @@ export function Providers({ children }: { children: ReactNode }) {
           },
         },
         queryCache: new QueryCache(),
-        mutationCache: new MutationCache({ onError: (error) => toast(error.message, 'error') }),
+        mutationCache: new MutationCache({
+          // `shown`: the page says it next to the button.
+          onError: (error, _input, _result, mutation) =>
+            mutation.meta?.shown || toast(error.message, 'error'),
+        }),
       }),
   );
   return (

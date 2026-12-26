@@ -29,3 +29,12 @@ it('recordings stay on the disk until a bucket is named, and then S3 must be com
   expect(loadConfig({ ...base, ...s3, S3_BUCKET: 'b' }).s3).toMatchObject({ endpoint: 'http://garage:3900' });
   expect(() => loadConfig({ ...base, S3_BUCKET: 'b' })).toThrow(/S3_ENDPOINT/);
 });
+it('refuses a language model that could not work, or whose price is unknown', () => {
+  expect(() => loadConfig({ ...base, AI_PROVIDER: 'anthropic' })).toThrow(/AI_PROVIDER=anthropic/);
+  const openai = { ...base, AI_PROVIDER: 'openai', AI_API_KEY: 'k', AI_INSIGHT_MODEL: 'm' };
+  expect(() => loadConfig(openai)).toThrow(/price of m/);
+  expect(loadConfig({ ...openai, AI_PRICES: 'm=0.5/1.5' }).AI_PRICES).toEqual({
+    m: { input: 0.5, output: 1.5 },
+  });
+  expect(loadConfig({ ...base, AI_PROVIDER: '' }).AI_PROVIDER).toBeUndefined();
+});

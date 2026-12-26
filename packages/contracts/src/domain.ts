@@ -33,8 +33,16 @@ export type RingStrategy = 'all' | 'longest_idle';
 export type TransferMode = 'warm' | 'blind';
 export type RingKind = 'queue' | 'transfer' | 'transfer_return';
 
-export const WEBHOOK_EVENTS = ['call.started', 'call.answered', 'call.ended', 'voicemail.received'] as const;
+export const WEBHOOK_EVENTS = [
+  'call.started',
+  'call.answered',
+  'call.ended',
+  'voicemail.received',
+  /** Somebody asked to be forgotten: tools that received their calls must do the same. */
+  'contact.erased',
+] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
-export const PROMPT_KINDS = ['welcome', 'hold', 'voicemail', 'closed', 'menu'] as const;
+/** `notice`: tells that the call may be recorded. Played whole, before anybody rings. */
+export const PROMPT_KINDS = ['welcome', 'notice', 'hold', 'voicemail', 'closed', 'menu'] as const;
 export type PromptKind = (typeof PROMPT_KINDS)[number];

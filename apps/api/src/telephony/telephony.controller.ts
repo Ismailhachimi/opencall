@@ -38,6 +38,7 @@ import type { z } from 'zod';
 import { AdminOnly, type Context, Ctx, OwnerOnly } from '../auth/context.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { valid } from '../common/zod.pipe.js';
+import { Notices } from '../privacy/notices.js';
 import { Allowance } from './allowance.js';
 import { NumberShop } from './number-shop.js';
 import { Telephony } from './telephony.service.js';
@@ -51,6 +52,7 @@ export class TelephonyController {
     private readonly telephony: Telephony,
     private readonly shop: NumberShop,
     private readonly allowance: Allowance,
+    private readonly notices: Notices,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -111,12 +113,13 @@ export class TelephonyController {
 
   @Patch('numbers/:id')
   @AdminOnly()
-  update(
+  async update(
     @Ctx() ctx: Context,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(valid(updateNumberInput)) input: UpdateNumberInput,
   ) {
-    return this.telephony.updateNumber(ctx.workspaceId, id, input);
+    const more = await this.notices.beforeUpdate(ctx, id, input);
+    await this.telephony.updateNumber(ctx.workspaceId, id, { ...input, ...more });
   }
 
   @Delete('numbers/:id')
@@ -143,13 +146,15 @@ export class TelephonyController {
   /** Typed text, read by the built-in voice. */
   @Put('numbers/:id/prompts/:kind/text')
   @AdminOnly()
-  promptText(
+  async promptText(
     @Ctx() ctx: Context,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('kind', Kind) kind: PromptKind,
     @Body(valid(promptTextInput)) input: z.infer<typeof promptTextInput>,
   ) {
-    return this.telephony.setPromptText(ctx.workspaceId, id, kind, input.text, input.voice);
+    if (kind === 'notice') await this.notices.assertText(ctx.workspaceId, id, input.text);
+    await this.telephony.setPromptText(ctx.workspaceId, id, kind, input.text, input.voice);
+    if (kind === 'welcome') await this.notices.refresh(ctx.workspaceId, { numberId: id });
   }
 
   /** An audio file, sent as the raw request body. */
@@ -169,16 +174,19 @@ export class TelephonyController {
     });
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new BadRequestException('Empty file');
     await this.telephony.setPrompt(ctx.workspaceId, id, kind, req.body);
+    if (kind === 'welcome') await this.notices.refresh(ctx.workspaceId, { numberId: id });
   }
 
   @Delete('numbers/:id/prompts/:kind')
   @AdminOnly()
-  removePrompt(
+  async removePrompt(
     @Ctx() ctx: Context,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('kind', Kind) kind: PromptKind,
   ) {
-    return this.telephony.removePrompt(ctx.workspaceId, id, kind);
+    if (kind === 'notice') await this.notices.assertRemovable(ctx.workspaceId, id);
+    await this.telephony.removePrompt(ctx.workspaceId, id, kind);
+    if (kind === 'welcome') await this.notices.refresh(ctx.workspaceId, { numberId: id });
   }
 
   /** Makes the carrier simulator call one of our numbers. */

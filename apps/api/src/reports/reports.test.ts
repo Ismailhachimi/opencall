@@ -14,6 +14,9 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CallsController } from '../calls/calls.controller.js';
 import { CallViews } from '../calls/views.js';
+import type { Config } from '../common/config.js';
+import { PhoneRules } from '../privacy/rules.js';
+import { PrivacySettings } from '../privacy/settings.js';
 import type { Realtime } from '../realtime/realtime.js';
 import type { Directory } from '../workspace/directory.js';
 import { Callbacks } from './callbacks.js';
@@ -34,8 +37,9 @@ describe.skipIf(!url)('reports', () => {
   const { db, pool } = createDb(url ?? 'postgres://nowhere');
   const directory = { assertMembers: async () => {} } as unknown as Directory;
   const realtime = { changed: () => {} } as unknown as Realtime;
-  const views = new CallViews(db);
-  const callbacks = new Callbacks(db, views, directory, realtime);
+  const rules = new PhoneRules(db, { APP_SECRET: 'x'.repeat(40) } as Config);
+  const views = new CallViews(db, new PrivacySettings(db), rules);
+  const callbacks = new Callbacks(db, views, directory, realtime, rules);
   const weekly = new Weekly(db, callbacks);
   const lists = new Lists(db, views);
 
@@ -423,6 +427,11 @@ describe.skipIf(!url)('reports', () => {
       // From Friday 11 at 10:00: 8 hours, then Monday to Wednesday, 9 hours each, then 2 hours.
       expect(view.people[0]!.waitingSec).toBe((8 + 27 + 2) * 3600);
 
+      // Erased since, and calling again: we no longer know the number, and still respect what it asked.
+      await rules.set(o.workspaceId, person(6), { doNotCall: true }, null);
+      await db.transaction((tx) => rules.forget(tx, o.workspaceId, [person(6)]));
+      const flagged = (await callbacks.view(o.ctx, now)).people.filter((p) => p.doNotCall);
+      expect(flagged.map((p) => p.remote)).toEqual([person(6)]);
       await callbacks.update(o.ctx, { remote: person(0), assigneeId: emma });
       const taken = await weekly.report(o.ctx, {}, now);
       expect(taken.people.find((p) => p.id === emma)?.owed).toBe(1);

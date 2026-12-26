@@ -2,12 +2,12 @@
 
 ## Who can do what
 
-| Role       | Can                                                                                |
-| ---------- | ---------------------------------------------------------------------------------- |
-| Agent      | Calls, inbox, contacts, voicemails, recordings of their own conversations          |
-| Supervisor | Also every recording, the weekly report, silent listening                          |
-| Admin      | Also numbers (buying included), people, teams, integrations, organization settings |
-| Owner      | Also carriers, other owners, deleting the organization                             |
+| Role       | Can                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent      | Calls, inbox, contacts, voicemails, recordings of their own conversations                                                                 |
+| Supervisor | Also every recording, the weekly report, silent listening, withdrawing "do not call"                                                      |
+| Admin      | Also numbers (buying included), people, teams, integrations, organization settings, privacy: who listened, export and erasure of a person |
+| Owner      | Also carriers, other owners, recording every call, deleting the organization                                                              |
 
 - One person can belong to several organizations. The current one is a cookie, only a preference: membership is checked on every request.
 - Nobody changes their own role. An admin cannot touch an owner. One owner always remains.
@@ -16,11 +16,12 @@
 - A guard (`apps/api/src/auth/context.ts`) protects every route by default. Public routes say so with `@Public()`.
 - A removed member loses access at once: their open pages stop ringing and every request is refused.
 - An API key acts as the admin who created it. Only its hash is stored.
+- Private advice on a call is for the person who took it, whatever the role of the others, and never for an API key. See [analysis](analysis.md).
 - A password reset closes every open session of that person.
 
 ## Secrets
 
-- Carrier credentials are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
+- Carrier credentials and the key of the language model are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
 - `.env` holds the server secrets, readable by its owner only. **Losing `APP_SECRET` means connecting carriers again.**
 
 - The registration gateway gets the passwords of its carriers from the API, over the Docker network, and keeps them in memory only: not in a file, an image, a log or a variable. Whoever knows `SIPGW_PASSWORD` and is on that network can read them, so its ports 8088 and 5038 are never published.
@@ -47,4 +48,4 @@ Whoever can place calls can cost you money.
 
 ## Recording and the law
 
-Most countries require telling callers they are recorded, and a limit on how long you keep it. OpenCall warns admins when recording is on without a welcome message. It does **not** delete old recordings by itself yet.
+Recording is off by default, never starts before the other person has been told, and expires. See [privacy.md](privacy.md).

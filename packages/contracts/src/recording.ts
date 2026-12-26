@@ -13,19 +13,26 @@ export type CallCapture = (typeof CALL_CAPTURES)[number];
 
 export type AccessAction = 'play' | 'download' | 'transcript' | 'listen_live' | 'export';
 
-const days = (max: number) => z.number().int().min(1).max(max);
-/** The upper limits are in docs/decisions/0009. */
+/** How long each thing is kept: what we propose, and the most allowed. Why: docs/decisions/0009. */
+export const KEEP_DAYS = {
+  recordingDays: { usual: 30, max: 180 },
+  insightDays: { usual: 180, max: 365 },
+  coachingDays: { usual: 90, max: 180 },
+  voicemailDays: { usual: 90, max: 365 },
+  callDays: { usual: 365, max: 1095 },
+} as const;
+const days = (key: keyof typeof KEEP_DAYS) => z.number().int().min(1).max(KEEP_DAYS[key].max);
 export const privacyInput = z
   .object({
     transcription: z.boolean(),
     summaries: z.boolean(),
     sentiment: z.boolean(),
     coaching: z.boolean(),
-    recordingDays: days(180),
-    insightDays: days(365),
-    coachingDays: days(180),
-    voicemailDays: days(365),
-    callDays: days(1095),
+    recordingDays: days('recordingDays'),
+    insightDays: days('insightDays'),
+    coachingDays: days('coachingDays'),
+    voicemailDays: days('voicemailDays'),
+    callDays: days('callDays'),
     noticeUrl: z.union([z.url(), z.literal('')]).nullable(),
     privacyContact: z.string().trim().max(200).nullable(),
     /** The person says that the staff has been told in writing. Needed before anything is transcribed. */
@@ -57,10 +64,16 @@ export interface AccessLogView {
   remote: string | null;
   at: string;
 }
+export const accessLogInput = z.object({
+  before: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
 export const erasureInput = z.object({ e164: z.string().max(40) });
 /** What will be deleted, or was. */
 export interface ErasureView {
   e164: string;
+  /** Every number concerned: the one asked for, and the others of the same contact. */
+  numbers: string[];
   contacts: number;
   calls: number;
   recordings: number;
@@ -79,3 +92,56 @@ export const phoneRuleInput = z.object({
   doNotCall: z.boolean().optional(),
   neverRecord: z.boolean().optional(),
 });
+export interface PhoneRuleView {
+  e164: string;
+  doNotCall: boolean;
+  neverRecord: boolean;
+  /** Who set it. Null: the person on the phone, or somebody who left. */
+  by: string | null;
+  at: string;
+}
+
+/** The ready-made sentences for one number, following the settings. */
+export interface NoticeTextsView {
+  /** Played to callers. */
+  incoming: { fr: string; en: string };
+  /** To say on the phone, then press "Told, record". */
+  spoken: { fr: string; en: string };
+  voicemail: { fr: string; en: string };
+}
+/** For the public page about calls. Anybody may read it. */
+export interface PublicNoticeView {
+  company: string;
+  /** Some calls are recorded. */
+  recording: boolean;
+  /** All of them, on one number at least. */
+  systematic: boolean;
+  transcription: boolean;
+  summaries: boolean;
+  sentiment: boolean;
+  recordingDays: number;
+  insightDays: number;
+  voicemailDays: number;
+  callDays: number;
+  contact: string | null;
+}
+/** What is held on a phone number, to answer a person who asks. Private advice and names of colleagues are left out. */
+export interface PersonExportView {
+  numbers: string[];
+  at: string;
+  contacts: { name: string; company: string; email: string; notes: string; phones: string[] }[];
+  calls: {
+    id: string;
+    direction: 'inbound' | 'outbound';
+    remote: string;
+    startedAt: string;
+    endedAt: string | null;
+    outcome: string | null;
+    notes: string[];
+    /** Paths on this server, to download the sound. */
+    recordings: string[];
+    transcripts: { voice: string; startMs: number; text: string }[][];
+    summary: string | null;
+    sentiment: string | null;
+  }[];
+}

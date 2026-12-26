@@ -6,14 +6,15 @@ import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useCan, useMe, useMembers, useRoleNames, useTeams } from '@/lib/queries';
-import { Button, Check, Dialog, Field, IconButton, Input, PresenceDot, Select } from '@/ui/kit';
+import { Button, Dialog, Failure, Field, IconButton, Input, PresenceDot, Select, Skeleton } from '@/ui/kit';
 import { Secret } from '@/ui/secret';
+import { Confirm, ListHead, Page, Picker, Refusal } from '../parts';
 
 export default function TeamPage() {
   const t = useT();
   const queries = useQueryClient();
   const { data: me } = useMe();
-  const { data: members = [] } = useMembers();
+  const { data: members, isError, refetch } = useMembers();
   const { data: teams = [] } = useTeams();
   const { data: invitations = [] } = useQuery({
     queryKey: ['members', 'invitations'],
@@ -21,130 +22,178 @@ export default function TeamPage() {
   });
   const [inviting, setInviting] = useState(false);
   const [team, setTeam] = useState<TeamView | 'new' | null>(null);
+  const [leaving, setLeaving] = useState<{
+    path: string;
+    title: string;
+    action: string;
+    text: string;
+  } | null>(null);
   const change = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: unknown }) =>
       api(path, { method, body }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['members'] }),
+    onSuccess: async () => {
+      setLeaving(null);
+      await queries.invalidateQueries({ queryKey: ['members'] });
+    },
+    meta: { shown: true },
   });
+  const ask = (question: NonNullable<typeof leaving>) => {
+    change.reset();
+    setLeaving(question);
+  };
   const roles = useRoleNames();
   const owner = useCan('owner');
+  if (isError || !members) {
+    return (
+      <Page title={t('Team', 'Équipe')}>
+        {isError ? <Failure onRetry={() => void refetch()} /> : <Skeleton rows={6} className="py-2" />}
+      </Page>
+    );
+  }
+  const people = members.length;
+  const waiting = invitations.length;
   return (
-    <div className="grid grid-cols-1 gap-12">
-      <section>
-        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
-          <h2 className="text-md">{t('People', 'Personnes')}</h2>
-          <Button onClick={() => setInviting(true)}>
-            <Plus size={16} /> {t('Invite', 'Inviter')}
-          </Button>
-        </div>
-        <ul>
-          {members.map((m) => {
-            const fixed = (m.role === 'owner' && !owner) || m.id === me?.member?.id;
-            return (
-              <li key={m.id} className="flex min-h-14 items-center gap-3 border-b border-rule">
-                <PresenceDot presence={m.presence} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{m.name}</span>
-                  <span className="block truncate text-sm text-soft">{m.email}</span>
-                </span>
-                {fixed ? (
-                  <span className="text-soft">{roles[m.role]}</span>
-                ) : (
-                  <>
-                    <Select
-                      className="w-40!"
-                      aria-label={t(`Role of ${m.name}`, `Rôle de ${m.name}`)}
-                      value={m.role}
-                      onChange={(e) =>
-                        change.mutate({
-                          path: `/members/${m.id}`,
-                          method: 'PATCH',
-                          body: { role: e.target.value },
-                        })
-                      }
-                    >
-                      <RoleOptions />
-                    </Select>
-                    <IconButton
-                      label={t(`Remove ${m.name}`, `Retirer ${m.name}`)}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            t(
-                              `Remove ${m.name} from the organization?`,
-                              `Retirer ${m.name} de l’organisation ?`,
-                            ),
-                          )
-                        ) {
-                          change.mutate({ path: `/members/${m.id}`, method: 'DELETE' });
-                        }
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </IconButton>
-                  </>
-                )}
-              </li>
-            );
-          })}
-          {invitations.map((i) => (
-            <li key={i.id} className="flex min-h-14 items-center gap-3 border-b border-rule text-soft">
-              <span className="min-w-0 flex-1 truncate">{i.email}</span>
-              {roles[i.role]} · {t('invited', 'invitation envoyée')}
-              <IconButton
-                label={t(`Cancel the invitation of ${i.email}`, `Annuler l’invitation de ${i.email}`)}
-                onClick={() => change.mutate({ path: `/invitations/${i.id}`, method: 'DELETE' })}
-              >
-                <Trash2 size={16} />
-              </IconButton>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <div className="flex min-h-10 items-center justify-between gap-3 border-b border-ink pb-2">
-          <h2 className="text-md">{t('Teams', 'Équipes')}</h2>
-          <Button variant="secondary" onClick={() => setTeam('new')}>
-            <Plus size={16} /> {t('New team', 'Nouvelle équipe')}
-          </Button>
-        </div>
-        {teams.length ? (
+    <Page
+      title={t('Team', 'Équipe')}
+      intro={
+        t(
+          people === 1 ? '1 person' : `${people} people`,
+          people === 1 ? '1 personne' : `${people} personnes`,
+        ) +
+        (waiting
+          ? t(
+              waiting === 1 ? ', 1 invitation waiting.' : `, ${waiting} invitations waiting.`,
+              waiting === 1 ? ', 1 invitation en attente.' : `, ${waiting} invitations en attente.`,
+            )
+          : '.')
+      }
+    >
+      <div className="grid grid-cols-1 gap-12">
+        <section>
+          <ListHead title={t('People', 'Personnes')}>
+            <Button onClick={() => setInviting(true)}>
+              <Plus size={16} /> {t('Invite', 'Inviter')}
+            </Button>
+          </ListHead>
+          {!leaving && change.error && (
+            <div className="py-2">
+              <Refusal error={change.error} />
+            </div>
+          )}
           <ul>
-            {teams.map((x) => (
-              <li key={x.id} className="flex min-h-14 items-center gap-1 border-b border-rule">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{x.name}</span>
-                  <span className="block truncate text-sm text-soft">
-                    {members
-                      .filter((m) => x.memberIds.includes(m.id))
-                      .map((m) => m.name)
-                      .join(', ') || t('Nobody yet', 'Personne pour l’instant')}
+            {members.map((m) => {
+              const fixed = (m.role === 'owner' && !owner) || m.id === me?.member?.id;
+              return (
+                <li key={m.id} className="flex min-h-14 items-center gap-3 border-b border-rule">
+                  <PresenceDot presence={m.presence} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{m.name}</span>
+                    <span className="block truncate text-sm text-soft">{m.email}</span>
                   </span>
-                </span>
-                <IconButton label={t(`Edit ${x.name}`, `Modifier ${x.name}`)} onClick={() => setTeam(x)}>
-                  <Pencil size={16} />
-                </IconButton>
+                  {fixed ? (
+                    <span className="text-soft">{roles[m.role]}</span>
+                  ) : (
+                    <>
+                      <Select
+                        className="w-40!"
+                        aria-label={t(`Role of ${m.name}`, `Rôle de ${m.name}`)}
+                        value={m.role}
+                        onChange={(e) =>
+                          change.mutate({
+                            path: `/members/${m.id}`,
+                            method: 'PATCH',
+                            body: { role: e.target.value },
+                          })
+                        }
+                      >
+                        <RoleOptions />
+                      </Select>
+                      <IconButton
+                        label={t(`Remove ${m.name}`, `Retirer ${m.name}`)}
+                        onClick={() =>
+                          ask({
+                            path: `/members/${m.id}`,
+                            title: t(`Remove ${m.name}?`, `Retirer ${m.name} ?`),
+                            action: t('Remove', 'Retirer'),
+                            text: t(
+                              'This person can no longer sign in here. Past calls are kept.',
+                              'Cette personne ne pourra plus entrer ici. Ses appels passés sont gardés.',
+                            ),
+                          })
+                        }
+                      >
+                        <Trash2 size={16} />
+                      </IconButton>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+            {invitations.map((i) => (
+              <li key={i.id} className="flex min-h-14 items-center gap-3 border-b border-rule text-soft">
+                <span className="min-w-0 flex-1 truncate">{i.email}</span>
+                {roles[i.role]} · {t('invited', 'invitation envoyée')}
                 <IconButton
-                  label={t(`Delete ${x.name}`, `Supprimer ${x.name}`)}
-                  onClick={() => {
-                    if (confirm(t(`Delete the team ${x.name}?`, `Supprimer l’équipe ${x.name} ?`)))
-                      change.mutate({ path: `/teams/${x.id}`, method: 'DELETE' });
-                  }}
+                  label={t(`Cancel the invitation of ${i.email}`, `Annuler l’invitation de ${i.email}`)}
+                  onClick={() => change.mutate({ path: `/invitations/${i.id}`, method: 'DELETE' })}
                 >
                   <Trash2 size={16} />
                 </IconButton>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="py-4 text-soft">
-            {t(
-              'Teams let you ring several people at once, or offer a choice in a phone menu.',
-              'Une équipe sert à faire sonner plusieurs personnes, ou à proposer un choix dans un menu.',
-            )}
-          </p>
-        )}
-      </section>
+        </section>
+        <section>
+          <ListHead title={t('Teams', 'Équipes')}>
+            <Button variant="secondary" onClick={() => setTeam('new')}>
+              <Plus size={16} /> {t('New team', 'Nouvelle équipe')}
+            </Button>
+          </ListHead>
+          {teams.length ? (
+            <ul>
+              {teams.map((x) => (
+                <li key={x.id} className="flex min-h-14 items-center gap-1 border-b border-rule">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{x.name}</span>
+                    <span className="block truncate text-sm text-soft">
+                      {members
+                        .filter((m) => x.memberIds.includes(m.id))
+                        .map((m) => m.name)
+                        .join(', ') || t('Nobody yet', 'Personne pour l’instant')}
+                    </span>
+                  </span>
+                  <IconButton label={t(`Edit ${x.name}`, `Modifier ${x.name}`)} onClick={() => setTeam(x)}>
+                    <Pencil size={16} />
+                  </IconButton>
+                  <IconButton
+                    label={t(`Delete ${x.name}`, `Supprimer ${x.name}`)}
+                    onClick={() =>
+                      ask({
+                        path: `/teams/${x.id}`,
+                        title: t(`Delete the team ${x.name}?`, `Supprimer l’équipe ${x.name} ?`),
+                        action: t('Delete', 'Supprimer'),
+                        text: t(
+                          'Numbers and menus that ring it will ring one team less. The people stay.',
+                          'Les numéros et les menus qui la font sonner perdent cette équipe. Les personnes restent.',
+                        ),
+                      })
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-4 text-soft">
+              {t(
+                'Teams let you ring several people at once, or offer a choice in a phone menu.',
+                'Une équipe sert à faire sonner plusieurs personnes, ou à proposer un choix dans un menu.',
+              )}
+            </p>
+          )}
+        </section>
+      </div>
       <Dialog
         open={inviting}
         onClose={() => setInviting(false)}
@@ -152,6 +201,17 @@ export default function TeamPage() {
       >
         <Invite />
       </Dialog>
+      <Confirm
+        open={!!leaving}
+        onClose={() => setLeaving(null)}
+        title={leaving?.title ?? ''}
+        action={leaving?.action ?? ''}
+        busy={change.isPending}
+        onConfirm={() => leaving && change.mutate({ path: leaving.path, method: 'DELETE' })}
+      >
+        <p>{leaving?.text}</p>
+        <Refusal error={change.error} />
+      </Confirm>
       <Dialog
         open={!!team}
         onClose={() => setTeam(null)}
@@ -159,7 +219,7 @@ export default function TeamPage() {
       >
         <TeamForm team={team === 'new' || !team ? undefined : team} onDone={() => setTeam(null)} />
       </Dialog>
-    </div>
+    </Page>
   );
 }
 
@@ -185,18 +245,19 @@ function Invite() {
       'Tout, y compris les opérateurs, les autres propriétaires et la suppression de l’organisation.',
     ),
     admin: t(
-      'Also numbers, people and integrations.',
-      'Gère aussi les numéros, l’équipe et les intégrations.',
+      'Also numbers, people, recording and integrations.',
+      'Gère aussi les numéros, l’équipe, l’enregistrement et les intégrations.',
     ),
     supervisor: t(
-      'Also the weekly report, listening in and every recording.',
-      'Accède aussi au rapport de la semaine, à l’écoute en direct et à tous les enregistrements.',
+      'Also the weekly report, listening in, every recording and the reasons for calling.',
+      'Accède aussi au rapport de la semaine, à l’écoute en direct, à tous les enregistrements et aux motifs d’appel.',
     ),
-    agent: t('Calls, inbox and contacts.', 'Appels, boîte de réception et contacts.'),
+    agent: t('Calls and contacts.', 'Appels et contacts.'),
   };
   const invite = useMutation({
     mutationFn: () => post<{ url: string; emailed: boolean }>('/invitations', { email, role }),
     onSuccess: () => queries.invalidateQueries({ queryKey: ['members', 'invitations'] }),
+    meta: { shown: true },
   });
   if (invite.data) {
     return (
@@ -236,6 +297,7 @@ function Invite() {
           </Select>
         )}
       </Field>
+      <Refusal error={invite.error} />
       <Button type="submit" busy={invite.isPending}>
         {t('Invite', 'Inviter')}
       </Button>
@@ -258,6 +320,7 @@ function TeamForm({ team, onDone }: { team?: TeamView; onDone: () => void }) {
       await queries.invalidateQueries({ queryKey: ['members'] });
       onDone();
     },
+    meta: { shown: true },
   });
   return (
     <form
@@ -270,18 +333,8 @@ function TeamForm({ team, onDone }: { team?: TeamView; onDone: () => void }) {
       <Field label={t('Name', 'Nom')}>
         {(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}
       </Field>
-      <fieldset>
-        <legend className="mb-1 font-semibold">{t('Members', 'Membres')}</legend>
-        {members.map((m) => (
-          <Check
-            key={m.id}
-            checked={memberIds.includes(m.id)}
-            onChange={(on) => setMemberIds(on ? [...memberIds, m.id] : memberIds.filter((x) => x !== m.id))}
-          >
-            {m.name}
-          </Check>
-        ))}
-      </fieldset>
+      <Picker label={t('Members', 'Membres')} items={members} value={memberIds} onChange={setMemberIds} />
+      <Refusal error={save.error} />
       <Button type="submit" busy={save.isPending}>
         {t('Save team', 'Enregistrer l’équipe')}
       </Button>

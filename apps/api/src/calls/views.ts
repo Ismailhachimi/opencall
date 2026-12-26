@@ -3,13 +3,19 @@ import {
   atLeast,
   type CallDetailView,
   type CallView,
+  type InsightView,
   type LiveState,
   type PersonRef,
+  type ReviewView,
   type Role,
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { aliasedTable, and, asc, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
+import { expiresAt } from '../privacy/expiry.js';
+import { PhoneRules } from '../privacy/rules.js';
+import { PrivacySettings } from '../privacy/settings.js';
+import { captureNow } from './capture.js';
 
 const {
   calls,
@@ -24,6 +30,9 @@ const {
   notes,
   recordings,
   callEvents,
+  callInsights,
+  callReviews,
+  topics,
 } = schema;
 const agent = aliasedTable(members, 'agent');
 const agentUser = aliasedTable(user, 'agent_user');
@@ -52,7 +61,11 @@ export interface Reason {
 /** Reads calls, shaped for the browser. */
 @Injectable()
 export class CallViews {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly privacy: PrivacySettings,
+    private readonly rules: PhoneRules,
+  ) {}
 
   /** Without a `viewer`, nothing that comes from a conversation is shown. */
   async find(where: SQL | undefined, limit = 100, viewer?: Viewer): Promise<CallView[]> {
@@ -67,9 +80,10 @@ export class CallViews {
           company: contacts.company,
         },
         agent: { id: agent.id, name: agentUser.name },
+        neverRecord: agent.neverRecord,
         assignee: { id: assignee.id, name: assigneeUser.name },
         noteCount: sql<number>`(select count(*)::int from ${notes} where ${notes.callId} = ${calls.id})`,
-        hasRecording: sql<boolean>`exists (select 1 from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.status} = 'ready')`,
+        hasRecording: sql<boolean>`exists (select 1 from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.status} = 'ready' and (${recordings.kind} = 'voicemail' or ${calls.capture} <> 'refused'))`,
       })
       .from(calls)
       .leftJoin(numbers, eq(numbers.id, calls.numberId))
@@ -117,14 +131,20 @@ export class CallViews {
       talkSec: seconds(call.answeredAt, call.endedAt),
       waitSec: seconds(call.startedAt, call.answeredAt ?? call.endedAt),
       hasRecording: r.hasRecording,
-      capture: call.capture,
+      capture:
+        call.status === 'ended'
+          ? call.capture
+          : captureNow({ capture: call.capture, onHold: call.onHold, neverRecord: !!r.neverRecord }),
       why: reasons.get(call.id)?.text ?? null,
       noteCount: r.noteCount,
       tags: tagRows.filter((t) => t.callId === call.id).map(({ id, name, color }) => ({ id, name, color })),
     }));
   }
 
-  /** Why these people called: our latest note, else the words of the voicemail, else the line of the summary. */
+  /**
+   * Why these people called: our latest note, else the words of the voicemail, else the line of the summary. That
+   * line is for the whole team when a person wrote it and no model did, like a note.
+   */
   async reasons(callIds: string[], viewer?: Viewer): Promise<Map<string, Reason>> {
     if (!callIds.length) return new Map();
     const mayRead = !viewer
@@ -138,7 +158,7 @@ export class CallViews {
         (select left(t.body, 300) from transcripts t join recordings r on r.id = t.recording_id
           where t.call_id = c.id and r.kind = 'voicemail' and t.status = 'done' order by r.id desc limit 1) as voicemail,
         (select left(i.content->>'why', 300) from call_insights i
-          where i.call_id = c.id and i.status = 'done' and ${mayRead}) as summary
+          where i.call_id = c.id and (i.status <> 'done' or ${mayRead})) as summary
       from calls c where c.id = any(${sql.param(callIds)}::uuid[])`);
     const found = new Map<string, Reason>();
     for (const row of rows) {
@@ -155,10 +175,24 @@ export class CallViews {
         or t.to_id = ${memberId}::uuid and t.status in ('accepted', 'completed'))))`;
   }
 
+  /** Whether this person may listen to the conversation, and read what was said. */
+  async mayHear(viewer: Viewer & { workspaceId: string }, callId: string): Promise<boolean> {
+    const { rows } = await this.db.execute(sql`
+      select 1 from calls c where c.id = ${callId}::uuid and c.workspace_id = ${viewer.workspaceId}::uuid
+        and ${atLeast(viewer.role, 'supervisor') ? sql`true` : this.heardBy(viewer.memberId)}`);
+    return rows.length > 0;
+  }
+
   async detail(workspaceId: string, id: string, viewer?: Viewer): Promise<CallDetailView | null> {
     const [call] = await this.find(and(eq(calls.id, id), eq(calls.workspaceId, workspaceId)), 1, viewer);
     if (!call) return null;
-    const [recordingRows, noteRows, eventRows] = await Promise.all([
+    const [[kept], days, rule, recordingRows, noteRows, eventRows, insight, reviews] = await Promise.all([
+      this.db
+        .select({ startedAt: calls.startedAt, holdUntil: calls.holdUntil, holdReason: calls.holdReason })
+        .from(calls)
+        .where(eq(calls.id, id)),
+      this.privacy.settings(workspaceId),
+      this.rules.of(workspaceId, call.remote),
       this.db.select().from(recordings).where(eq(recordings.callId, id)).orderBy(asc(recordings.id)),
       this.db
         .select({ note: notes, author: user.name })
@@ -174,18 +208,23 @@ export class CallViews {
         .leftJoin(user, eq(user.id, members.userId))
         .where(eq(callEvents.callId, id))
         .orderBy(asc(callEvents.id)),
+      this.insight(workspaceId, id),
+      this.reviews(and(eq(callReviews.callId, id), eq(callReviews.workspaceId, workspaceId))),
     ]);
     return {
       ...call,
-      recordings: recordingRows.map(({ id, kind, status, durationMs, separated, peaks }) => ({
-        id,
-        kind,
-        status,
-        durationMs,
-        separated,
-        peaks,
-        expiresAt: null,
-      })),
+      recordings: recordingRows
+        // Refused a second ago: the file is being closed, then deleted.
+        .filter((r) => r.kind === 'voicemail' || call.capture !== 'refused')
+        .map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          status: r.status,
+          durationMs: r.durationMs,
+          separated: r.separated,
+          peaks: r.peaks,
+          expiresAt: expiresAt(r, kept!, days).toISOString(),
+        })),
       notes: noteRows.map(({ note, author }) => ({
         id: note.id,
         author: author ?? '',
@@ -200,12 +239,89 @@ export class CallViews {
         data: event.data,
         createdAt: event.createdAt.toISOString(),
       })),
-      insight: null,
-      reviews: [],
-      holdUntil: null,
-      holdReason: null,
-      doNotCall: false,
+      insight,
+      reviews,
+      holdUntil: kept!.holdUntil?.toISOString() ?? null,
+      holdReason: kept!.holdReason,
+      doNotCall: rule.doNotCall,
     };
+  }
+
+  private async liveExtras(call: CallView) {
+    const [row] = await this.db
+      .select({ noticeAt: calls.noticeAt, guidePath: numbers.guidePath })
+      .from(calls)
+      .leftJoin(numbers, eq(numbers.id, calls.numberId))
+      .where(eq(calls.id, call.id));
+    return {
+      noticeGiven: call.capture !== 'eligible' || !!row?.noticeAt,
+      guidePath: row?.guidePath ?? null,
+    };
+  }
+
+  /** What the call was about. The private advice is never read here: see conversation/coaching. */
+  async insight(workspaceId: string, callId: string): Promise<InsightView | null> {
+    const [row] = await this.db
+      .select({
+        insight: callInsights,
+        topic: { id: topics.id, name: topics.name },
+        correctedBy: user.name,
+      })
+      .from(callInsights)
+      .leftJoin(topics, eq(topics.id, callInsights.topicId))
+      .leftJoin(members, eq(members.id, callInsights.correctedBy))
+      .leftJoin(user, eq(user.id, members.userId))
+      .where(and(eq(callInsights.callId, callId), eq(callInsights.workspaceId, workspaceId)));
+    if (!row) return null;
+    const { status, reason, content, nextStep, nextStepDue, nextStepDoneAt, model } = row.insight;
+    return {
+      status,
+      reason,
+      content,
+      topic: row.topic,
+      nextStep: nextStep
+        ? {
+            text: nextStep,
+            // A day, kept as noon UTC of that day.
+            due: nextStepDue?.toISOString().slice(0, 10) ?? null,
+            doneAt: nextStepDoneAt?.toISOString() ?? null,
+          }
+        : null,
+      correctedBy: row.correctedBy,
+      generatedBy: model,
+    };
+  }
+
+  /** Written by people about people, newest last. */
+  async reviews(where: SQL | undefined, limit = 50): Promise<ReviewView[]> {
+    const reviewer = aliasedTable(members, 'reviewer');
+    const reviewerUser = aliasedTable(user, 'reviewer_user');
+    const member = aliasedTable(members, 'reviewed');
+    const memberUser = aliasedTable(user, 'reviewed_user');
+    const rows = await this.db
+      .select({
+        review: callReviews,
+        reviewer: { id: reviewer.id, name: reviewerUser.name },
+        member: { id: member.id, name: memberUser.name },
+      })
+      .from(callReviews)
+      .leftJoin(reviewer, eq(reviewer.id, callReviews.reviewerId))
+      .leftJoin(reviewerUser, eq(reviewerUser.id, reviewer.userId))
+      .leftJoin(member, eq(member.id, callReviews.memberId))
+      .leftJoin(memberUser, eq(memberUser.id, member.userId))
+      .where(where)
+      .orderBy(desc(callReviews.id))
+      .limit(limit);
+    return rows.reverse().map(({ review, ...r }) => ({
+      id: review.id,
+      callId: review.callId,
+      reviewer: ref(r.reviewer),
+      member: ref(r.member),
+      good: review.good,
+      improve: review.improve,
+      readAt: review.readAt?.toISOString() ?? null,
+      createdAt: review.createdAt.toISOString(),
+    }));
   }
 
   /** The whole softphone state of one member. */
@@ -258,9 +374,6 @@ export class CallViews {
       ),
       1,
     );
-    const [guide] = mine?.number
-      ? await this.db.select({ path: numbers.guidePath }).from(numbers).where(eq(numbers.id, mine.number.id))
-      : [];
     const ringing = await this.find(
       ringRows.length
         ? inArray(
@@ -276,9 +389,7 @@ export class CallViews {
       return { id, mode, from: t.from, to: t.to, status: status as 'pending' | 'accepted' };
     };
     return {
-      current: mine
-        ? { ...mine, transfer: describe(mine.id), noticeGiven: true, guidePath: guide?.path ?? null }
-        : null,
+      current: mine ? { ...mine, transfer: describe(mine.id), ...(await this.liveExtras(mine)) } : null,
       ringing: ringing.map((call) => {
         const { ring } = ringRows.find((r) => r.ring.callId === call.id)!;
         return {

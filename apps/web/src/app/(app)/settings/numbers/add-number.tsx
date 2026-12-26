@@ -6,6 +6,7 @@ import { api, post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe, usePlan } from '@/lib/queries';
 import { Button, Field, Input, Loading, Select } from '@/ui/kit';
+import { Refusal } from '../parts';
 import { BuyNumber } from './buy-number';
 
 const PLAN = 'plan';
@@ -120,6 +121,7 @@ function ExistingNumber({
   const add = useMutation({
     mutationFn: () => post<{ id: string }>('/numbers', { connectionId: connection.id, e164, label }),
     onSuccess: ({ id }) => onDone(id),
+    meta: { shown: true },
   });
   return (
     <form
@@ -175,6 +177,7 @@ function ExistingNumber({
           />
         )}
       </Field>
+      <Refusal error={add.error} />
       <Button type="submit" busy={add.isPending}>
         {t('Add number', 'Ajouter le numéro')}
       </Button>

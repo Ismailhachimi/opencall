@@ -13,6 +13,7 @@ import { contactName, type Viewer } from '../calls/views.js';
 import { DB } from '../common/infra.module.js';
 import { Callbacks } from './callbacks.js';
 import {
+  dueDay,
   enough,
   holders,
   localDay,
@@ -168,7 +169,7 @@ export class Weekly {
         { callId: string; remote: string; text: string; due: string } & Record<string, string | null>
       >(sql`
         select x.id as "callId", c.remote, p.first_name as "firstName", p.last_name as "lastName", p.company,
-          x.next_step as text, ${localDay(scope, sql`x.next_step_due`)}::text as due
+          x.next_step as text, ${dueDay}::text as due
         from ${source('promises', scope, week)} join calls c on c.id = x.id left join contacts p on p.id = c.contact_id
         where ${SETS['promises.late'].where(scope, {})} order by x.next_step_due, x.started_at limit 20`),
       this.rows<{ calls: number }>(

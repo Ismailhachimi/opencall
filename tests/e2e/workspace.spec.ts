@@ -25,7 +25,7 @@ test('from sign-up to the first call, using only the screens', async ({ page }) 
   await expect(page.getByTestId('prompt-voicemail').locator('textarea')).toHaveValue(/Nina & Co/);
   await page.getByTestId('prompt-welcome').locator('textarea').fill('Welcome to Nina and company.');
   await page.getByTestId('prompt-welcome').getByRole('button', { name: 'Read this text' }).click();
-  await expect(page.getByTestId('prompt-welcome').locator('audio')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Listen: Welcome' })).toBeEnabled();
   await page.getByRole('button', { name: 'All numbers' }).click();
   await page.getByRole('button', { name: 'Test call' }).click();
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();

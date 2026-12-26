@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { Button, Field, Input } from './kit';
+import { Refusal } from './refusal';
 
 const never = () => () => {};
 /** False until React runs in the browser. */
@@ -35,6 +36,7 @@ export function Credentials({
       await post(`/auth/sign-${mode}/email`, fields);
       await onDone();
     },
+    meta: { shown: true },
   });
   return (
     <form
@@ -78,6 +80,7 @@ export function Credentials({
           />
         )}
       </Field>
+      <Refusal error={submit.error} />
       <Button type="submit" busy={submit.isPending} disabled={!ready}>
         {mode === 'up' ? t('Create my account', 'Créer mon compte') : t('Sign in', 'Se connecter')}
       </Button>

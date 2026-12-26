@@ -1,0 +1,36 @@
+# 0009. Recording is told, chosen, and temporary
+
+**Status:** accepted, 2026-12-26. Not legal advice: have your own lawyer read the notices before you rely on them.
+
+## Context
+
+Until now a number recorded every call or none. Phones rang while the welcome message played, so a fast answer cut it and the caller was recorded without knowing. Outgoing calls were recorded with no notice at all. Nothing was ever deleted. The [CNIL](https://www.cnil.fr/fr/lecoute-et-lenregistrement-des-appels-sur-le-lieu-de-travail) asks for the opposite on each point, and [sanctioned](https://cnil.fr/fr/onze-nouvelles-sanctions-procedure-simplifiee) recording every call to train a team.
+
+## Decision
+
+1. **Told first.** On a call that may be recorded, nobody rings before the end of the notice. The star key refuses. On an outgoing call our side says it, then presses "Told, record".
+2. **Off by default**, then four modes: off, by hand, a random share (10 % proposed), all. "All" needs an owner and a written reason. We chose 10 %: no text gives a figure.
+3. **A refusal deletes** what was recorded and is remembered for that phone number.
+4. **Everything has an age.** "Forever" is not offered.
+
+| Kept                                                        | Default  | Longest    |
+| ----------------------------------------------------------- | -------- | ---------- |
+| Recordings of conversations, and their transcripts          | 30 days  | 180 days   |
+| Summaries, sentiment, reviews, quotes in the knowledge base | 180 days | 365 days   |
+| Private advice                                              | 90 days  | 180 days   |
+| Voicemails                                                  | 90 days  | 365 days   |
+| Calls                                                       | 365 days | 1,095 days |
+| Who listened                                                | 365 days | fixed      |
+
+The 180 days for recordings and 365 for analyses come from the CNIL. The others are our choice.
+
+## Why ring after the notice
+
+The other way is to ring at once and connect only when the notice ends. The person who answered would then sit in front of a silent call for up to ten seconds. The cost of our choice: a caller waits about 10 more seconds, but only when the call was drawn to be recorded.
+
+## Consequences
+
+- A number set to record before this version has no notice and no reason: it stops recording until an owner writes one. Nobody is recorded unaware in the meantime.
+- The recorder cannot pause a file. A pause ends one and resuming starts another, so a call can have several recordings, and the first 0.7 to 0.9 seconds after each start are missing.
+- Holds and the talk between colleagues before a transfer are no longer recorded.
+- **Wrong choice** for a business that must prove every word by law: the start of each part is missing.

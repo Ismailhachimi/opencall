@@ -1,4 +1,6 @@
+import { AI_PROVIDERS } from '@opencall/contracts';
 import { z } from 'zod';
+import { missingForProvider } from '../ai/prices.js';
 import type { S3Options } from './s3.js';
 
 const flagOn = z
@@ -15,6 +17,23 @@ const list = (fallback: string) =>
     .string()
     .default(fallback)
     .transform((v) => v.split(/[\s,]+/).filter(Boolean));
+
+/** `model=input/output`, in dollars per million tokens, separated by commas. */
+const prices = z
+  .string()
+  .default('')
+  .transform((text, ctx) => {
+    const out: Record<string, { input: number; output: number }> = {};
+    for (const item of text.split(/[\s,]+/).filter(Boolean)) {
+      const [, model, input, output] = item.match(/^(.+)=([\d.]+)\/([\d.]+)$/) ?? [];
+      if (!model || !Number.isFinite(Number(input)) || !Number.isFinite(Number(output))) {
+        ctx.addIssue({ code: 'custom', message: `write it like model=0.15/0.60, not ${item}` });
+        return z.NEVER;
+      }
+      out[model] = { input: Number(input), output: Number(output) };
+    }
+    return out;
+  });
 
 const env = z.object({
   APP_URL: z.url(),
@@ -76,6 +95,20 @@ const env = z.object({
   /** Also for the web pages imported into the knowledge base. */
   WEBHOOKS_ALLOW_PRIVATE: flag,
   /**
+   * The language model that reads transcripts, for every organization of this server that did not choose its own.
+   * Whoever runs the server then pays. See docs/runbooks/analysis.md
+   */
+  AI_PROVIDER: z.enum(AI_PROVIDERS).optional(),
+  AI_API_KEY: z.string().optional(),
+  /** May be a private address, such as the one of Ollama: whoever writes it runs this server. */
+  AI_BASE_URL: z.url().optional(),
+  AI_INSIGHT_MODEL: z.string().optional(),
+  AI_COACHING_MODEL: z.string().optional(),
+  /** Needed for a model that we do not know. */
+  AI_PRICES: prices,
+  /** Per organization. */
+  AI_MONTHLY_LIMIT_USD: z.coerce.number().min(0).default(20),
+  /**
    * Knowledge base given to the language model, in tokens. Beyond it, only the closest pages are given. A model
    * running on this server's own processor needs far less, about 4000.
    */
@@ -107,6 +140,17 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   if (managedAccount && c.OPEN_SIGNUP && !c.SMTP_URL) {
     // Anybody could then create accounts without end and spend your money.
     throw new Error('OPEN_SIGNUP with a managed Twilio account needs SMTP_URL, to check email addresses');
+  }
+  if (c.AI_PROVIDER) {
+    const problem = missingForProvider({
+      provider: c.AI_PROVIDER,
+      key: c.AI_API_KEY,
+      baseUrl: c.AI_BASE_URL,
+      insightModel: c.AI_INSIGHT_MODEL,
+      coachingModel: c.AI_COACHING_MODEL,
+      prices: c.AI_PRICES,
+    });
+    if (problem) throw new Error(`AI_PROVIDER=${c.AI_PROVIDER}: ${problem}`);
   }
   return {
     ...c,

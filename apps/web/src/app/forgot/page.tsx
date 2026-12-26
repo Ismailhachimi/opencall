@@ -6,11 +6,15 @@ import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { AuthPage } from '@/ui/auth-page';
 import { Button, Field, Input } from '@/ui/kit';
+import { Refusal } from '@/ui/refusal';
 
 export default function Forgot() {
   const t = useT();
   const [email, setEmail] = useState('');
-  const ask = useMutation({ mutationFn: () => post('/auth/request-password-reset', { email }) });
+  const ask = useMutation({
+    mutationFn: () => post('/auth/request-password-reset', { email }),
+    meta: { shown: true },
+  });
   if (ask.isSuccess) {
     return (
       <AuthPage title={t('Check your inbox', 'Regardez vos e-mails')}>
@@ -45,6 +49,7 @@ export default function Forgot() {
             />
           )}
         </Field>
+        <Refusal error={ask.error} />
         <Button type="submit" busy={ask.isPending}>
           {t('Send me a link', 'Envoyez-moi un lien')}
         </Button>
