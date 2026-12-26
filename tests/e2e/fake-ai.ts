@@ -17,7 +17,40 @@ interface Request {
   kind: 'record' | 'sentiment' | 'coaching' | 'answer' | 'test';
 }
 /** Written in the key, so that tests running side by side each get their own provider. */
-export type Fault = 'ok' | 'liar' | 'obedient' | 'busy-once' | 'bad-key' | 'no-money' | 'refuses' | 'garbage';
+export type Fault =
+  | 'ok'
+  | 'liar'
+  | 'obedient'
+  | 'busy-once'
+  | 'bad-key'
+  /** Good when it was typed, refused since. */
+  | 'revoked'
+  | 'no-money'
+  | 'refuses'
+  | 'garbage';
+export const faultOf = (key: string) => key.split('.')[1] as Fault;
+
+/** What was asked, whatever the service: the shape of the answer tells the question. */
+export function understand(
+  asked: Pick<Request, 'model' | 'key' | 'system' | 'user'> & { fields: string[]; transcript: string },
+): Request {
+  const { fields, transcript, ...request } = asked;
+  const pages = asked.system.matchAll(/<page number="(\d+)"[^>]*>\n([\s\S]*?)\n<\/page>/g);
+  return {
+    ...request,
+    pages: [...pages].map(([, number, text]) => ({ number: Number(number), text: text! })),
+    lines: transcript ? transcript.split('\n').map((l) => JSON.parse(l)) : [],
+    kind: fields.includes('why')
+      ? 'record'
+      : fields.includes('advice')
+        ? 'coaching'
+        : fields.includes('value')
+          ? 'sentiment'
+          : fields.includes('sources')
+            ? 'answer'
+            : 'test',
+  };
+}
 
 /**
  * Stands for the Messages API of Anthropic, as its documentation describes it. It writes a plausible analysis with
@@ -40,34 +73,27 @@ export class FakeAi {
       };
       const error = (status: number, type: string, message: string, details?: object) =>
         reply(status, { type: 'error', error: { type, message, details } });
+      const key = String(req.headers.authorization).replace('Bearer ', '');
+      const fault = faultOf(key);
+      const listing = req.url?.startsWith('/v1/models');
+      if (fault === 'bad-key' || (fault === 'revoked' && !listing)) {
+        return error(401, 'authentication_error', 'invalid x-api-key');
+      }
+      if (listing) return reply(200, { data: [], has_more: false, first_id: null, last_id: null });
       if (req.url !== '/v1/messages') return error(404, 'not_found_error', String(req.url));
 
       const body = JSON.parse(raw);
       const last = body.messages.at(-1).content;
       const tool = Array.isArray(last) && last.find((b: { type: string }) => b.type === 'tool_result');
-      const fields = Object.keys(body.output_config.format.schema.properties);
-      const system = body.system.map((b: { text: string }) => b.text).join('\n');
-      const pages = system.matchAll(/<page number="(\d+)"[^>]*>\n([\s\S]*?)\n<\/page>/g);
-      const request: Request = {
+      const request = understand({
         model: body.model,
-        key: String(req.headers.authorization).replace('Bearer ', ''),
-        system,
-        pages: [...pages].map(([, number, text]) => ({ number: Number(number), text: text! })),
+        key,
+        fields: Object.keys(body.output_config.format.schema.properties),
+        system: body.system.map((b: { text: string }) => b.text).join('\n'),
         user: Array.isArray(last) ? last.at(-1).text : last,
-        lines: tool ? tool.content.split('\n').map((l: string) => JSON.parse(l)) : [],
-        kind: fields.includes('why')
-          ? 'record'
-          : fields.includes('advice')
-            ? 'coaching'
-            : fields.includes('value')
-              ? 'sentiment'
-              : fields.includes('sources')
-                ? 'answer'
-                : 'test',
-      };
+        transcript: tool ? tool.content : '',
+      });
       this.requests.push(request);
-      const fault = request.key.split('.')[1] as Fault;
-      if (fault === 'bad-key') return error(401, 'authentication_error', 'invalid x-api-key');
       if (fault === 'no-money') {
         return error(429, 'rate_limit_error', 'Limit', { error_code: 'enforced_spend_limit_reached' });
       }
@@ -103,7 +129,7 @@ export class FakeAi {
 }
 
 const INVENTED = 'nous vous offrons la livraison à vie';
-function write({ kind, lines, system, pages, user }: Request, fault: Fault) {
+export function write({ kind, lines, system, pages, user }: Request, fault: Fault) {
   if (kind === 'test') return { ok: true };
   /** The page about the only two subjects that the tests talk about. */
   const page = pages.find((p) =>

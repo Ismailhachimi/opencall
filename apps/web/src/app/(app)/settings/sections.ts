@@ -32,8 +32,17 @@ export function useSections() {
     {
       href: '/settings/analysis',
       label: t('Call analysis', 'Analyse des appels'),
-      about: t('Summaries, reasons for calling, cost', 'Résumés, motifs d’appel, dépense'),
+      about: t('Summaries, reasons for calling', 'Résumés, motifs d’appel'),
       needs: 'supervisor',
+    },
+    {
+      href: '/settings/models',
+      label: t('Models and keys', 'Modèles et clés'),
+      about: t(
+        'Who transcribes, sums up and speaks, and the cost',
+        'Qui transcrit, résume et parle, et la dépense',
+      ),
+      needs: 'admin',
     },
     {
       href: '/settings/tags',

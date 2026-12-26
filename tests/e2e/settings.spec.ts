@@ -327,11 +327,6 @@ test('a British organization gets its reasons and its summaries in English', asy
     'aria-pressed',
     'true',
   );
-  // Never a dimmed button without its reason.
-  await page.getByRole('button', { name: 'Save the provider' }).click();
-  await expect(page.getByText('Choose one of the providers above first.')).toBeVisible();
-  await page.getByRole('button', { name: 'Test', exact: true }).click();
-  await expect(page.getByText('Choose a provider and save it first.')).toBeVisible();
   await page.getByRole('button', { name: 'Start from our list' }).click();
   await expect(page.getByText('Price and quote')).toBeVisible();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
