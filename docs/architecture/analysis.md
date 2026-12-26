@@ -51,6 +51,10 @@ A question that no page answers is added to the missing answers of the [knowledg
 | `by_hand`                                                | Written by a person, no model involved                           |
 | `not_chosen`, `week_full`, `voices_mixed`, `transferred` | Advice only: why this call has none                              |
 
+The three days count from `trying_since`, not from the call: waiting for a repaired key or for a transcript is not a try, and a transcript started again starts them again. `created_at` never moves, because the weekly number of advice and the age for deletion read it.
+
+`call_insights.sentiment` is `unclear` when the customer did not say, and null when nobody looked: switched off, voices mixed, or no answer.
+
 `pausedReason`: `key`, `model`, `credit`, `retention` (the model needs 30 days of data retention) or `address`.
 
 ## Words of a caller are not instructions
