@@ -6,7 +6,7 @@ import { type Context, Identity } from '../auth/context.js';
 import { Presence } from './presence.js';
 
 /** What changed, so that browsers refetch only that. */
-export type Topic = 'calls' | 'members' | 'numbers' | 'contacts' | 'settings';
+export type Topic = 'calls' | 'members' | 'numbers' | 'contacts' | 'settings' | 'knowledge';
 
 /**
  * The WebSocket. Browsers receive two things: `live`, their complete softphone state, and `changed`, a list of
