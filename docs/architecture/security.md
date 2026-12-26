@@ -16,11 +16,12 @@
 - A guard (`apps/api/src/auth/context.ts`) protects every route by default. Public routes say so with `@Public()`.
 - A removed member loses access at once: their open pages stop ringing and every request is refused.
 - An API key acts as the admin who created it. Only its hash is stored.
+- Private advice on a call is for the person who took it, whatever the role of the others, and never for an API key. See [analysis](analysis.md).
 - A password reset closes every open session of that person.
 
 ## Secrets
 
-- Carrier credentials are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
+- Carrier credentials and the key of the language model are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
 - `.env` holds the server secrets, readable by its owner only. **Losing `APP_SECRET` means connecting carriers again.**
 
 ## Edges

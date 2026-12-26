@@ -2,21 +2,23 @@
 
 One page, one subject, short enough to read whole. If a page grows past about 150 lines, split it.
 
-| I want to...                               | Read                                                       |
-| ------------------------------------------ | ---------------------------------------------------------- |
-| Understand the system in five minutes      | [architecture/overview.md](architecture/overview.md)       |
-| Follow a call from ring to hang-up         | [architecture/call-engine.md](architecture/call-engine.md) |
-| Understand audio, networking and ports     | [architecture/media.md](architecture/media.md)             |
-| Know where data lives                      | [architecture/data-model.md](architecture/data-model.md)   |
-| Know how access and secrets work           | [architecture/security.md](architecture/security.md)       |
-| Know why X was chosen                      | [decisions/](decisions/)                                   |
-| See what the product does, against Aircall | [features/README.md](features/README.md)                   |
-| Design a screen                            | [features/design-system.md](features/design-system.md)     |
-| Run, test or debug locally                 | [runbooks/development.md](runbooks/development.md)         |
-| Put it in production                       | [runbooks/deployment.md](runbooks/deployment.md)           |
-| Put it on a VPS with Dokploy               | [runbooks/dokploy.md](runbooks/dokploy.md)                 |
-| Connect Twilio or another carrier          | [runbooks/carriers.md](runbooks/carriers.md)               |
-| Know what is done and what is next         | [progress/STATUS.md](progress/STATUS.md)                   |
+| I want to...                                         | Read                                                       |
+| ---------------------------------------------------- | ---------------------------------------------------------- |
+| Understand the system in five minutes                | [architecture/overview.md](architecture/overview.md)       |
+| Follow a call from ring to hang-up                   | [architecture/call-engine.md](architecture/call-engine.md) |
+| Understand audio, networking and ports               | [architecture/media.md](architecture/media.md)             |
+| Know what is computed after a call, and who reads it | [architecture/analysis.md](architecture/analysis.md)       |
+| Know where data lives                                | [architecture/data-model.md](architecture/data-model.md)   |
+| Know how access and secrets work                     | [architecture/security.md](architecture/security.md)       |
+| Know why X was chosen                                | [decisions/](decisions/)                                   |
+| See what the product does, against Aircall           | [features/README.md](features/README.md)                   |
+| Design a screen                                      | [features/design-system.md](features/design-system.md)     |
+| Run, test or debug locally                           | [runbooks/development.md](runbooks/development.md)         |
+| Put it in production                                 | [runbooks/deployment.md](runbooks/deployment.md)           |
+| Put it on a VPS with Dokploy                         | [runbooks/dokploy.md](runbooks/dokploy.md)                 |
+| Connect Twilio or another carrier                    | [runbooks/carriers.md](runbooks/carriers.md)               |
+| Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
+| Know what is done and what is next                   | [progress/STATUS.md](progress/STATUS.md)                   |
 
 ## Where new documentation goes
 
