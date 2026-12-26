@@ -14,7 +14,7 @@ import { Button, Dialog, Empty, IconButton, Input, Loading, Select, Textarea } f
 import { Tag } from '@/ui/tag';
 import { ContactForm } from '../contacts/contact-form';
 
-const TAG_COLORS = ['#c22f1c', '#c77700', '#0a7540', '#1762c4', '#7a3fb0', '#65645c'];
+const TAG_COLORS = ['#b3261a', '#a86400', '#0b7440', '#1f5fa8', '#7a3fb0', '#5a645f'];
 
 export function CallDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT();
@@ -43,11 +43,11 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
         onClick={onClose}
         className="mb-4 flex items-center gap-2 font-semibold xl:hidden"
       >
-        <ArrowLeft size={17} /> {t('Calls', 'Appels')}
+        <ArrowLeft size={16} /> {t('Calls', 'Appels')}
       </button>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="break-words text-3xl">{call.contact?.name ?? number}</h2>
+          <h2 className="break-words text-xl">{call.contact?.name ?? number}</h2>
           <p className="mt-1 text-soft">
             {call.contact && <span className="num">{number}</span>}
             {call.contact?.company && ` · ${call.contact.company}`}
@@ -55,9 +55,9 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
               <button
                 type="button"
                 onClick={() => setAddingContact(true)}
-                className="inline-flex items-center gap-1.5 font-semibold text-ink underline underline-offset-4"
+                className="inline-flex items-center gap-1.5 font-semibold text-ink link"
               >
-                <UserPlus size={15} /> {t('Save as contact', 'Enregistrer le contact')}
+                <UserPlus size={16} /> {t('Save as contact', 'Enregistrer le contact')}
               </button>
             )}
           </p>
@@ -70,10 +70,10 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
               call.number ? run(() => phone.dial(call.number!.id, call.remote)) : fillDialer(call.remote)
             }
           >
-            <Phone size={17} /> {t('Call back', 'Rappeler')}
+            <Phone size={16} /> {t('Call back', 'Rappeler')}
           </Button>
           <Button busy={update.isPending} onClick={() => update.mutate({ archived: !call.archivedAt })}>
-            {call.archivedAt ? <RotateCcw size={17} /> : <Check size={17} />}
+            {call.archivedAt ? <RotateCcw size={16} /> : <Check size={16} />}
             {call.archivedAt ? t('Reopen', 'Rouvrir') : t('Mark done', 'Marquer traité')}
           </Button>
         </div>
@@ -96,8 +96,7 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
         ].map(([label, value]) => (
           <div key={label} className="flex items-baseline gap-2">
             <dt className="text-soft">{label}</dt>
-            <span aria-hidden className="leader" />
-            <dd className="num text-right font-medium">{value}</dd>
+            <dd className="num text-right ">{value}</dd>
           </div>
         ))}
       </dl>
@@ -106,11 +105,9 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
         .filter((r) => r.status !== 'failed')
         .map((r) => (
           <section key={r.id} className="mt-6">
-            <h3 className="mb-2 font-bold">
+            <h3 className="mb-2 font-semibold">
               {r.kind === 'voicemail' ? t('Voicemail', 'Message vocal') : t('Recording', 'Enregistrement')}
-              {r.durationMs > 0 && (
-                <span className="num ml-2 font-medium text-soft">{clock(r.durationMs / 1000)}</span>
-              )}
+              {r.durationMs > 0 && <span className="num ml-2 text-soft">{clock(r.durationMs / 1000)}</span>}
             </h3>
             {r.status === 'ready' ? (
               <div className="flex items-center gap-2">
@@ -126,7 +123,7 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
                   aria-label={t('Download', 'Télécharger')}
                   className="grid size-10 shrink-0 place-items-center rounded-md hover:bg-rule/60"
                 >
-                  <Download size={18} />
+                  <Download size={16} />
                 </a>
               </div>
             ) : (
@@ -137,7 +134,7 @@ export function CallDetail({ id, onClose }: { id: string; onClose: () => void })
 
       <section className="mt-7 grid gap-6 sm:grid-cols-2">
         <div>
-          <h3 className="mb-2 font-bold">{t('In charge', 'Responsable')}</h3>
+          <h3 className="mb-2 font-semibold">{t('In charge', 'Responsable')}</h3>
           <Select
             aria-label={t('Person in charge', 'Responsable')}
             value={call.assignee?.id ?? ''}
@@ -187,7 +184,7 @@ function Tags({ call, onChange }: { call: CallDetailView; onChange: (ids: string
   });
   return (
     <div>
-      <h3 className="mb-2 font-bold">{t('Tags', 'Étiquettes')}</h3>
+      <h3 className="mb-2 font-semibold">{t('Tags', 'Étiquettes')}</h3>
       <div className="flex min-h-10 flex-wrap items-center gap-1.5">
         {call.tags.map((tag) => (
           <Tag key={tag.id} {...tag} />
@@ -197,16 +194,16 @@ function Tags({ call, onChange }: { call: CallDetailView; onChange: (ids: string
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          <Plus size={17} />
+          <Plus size={16} />
         </IconButton>
       </div>
       {open && (
-        <div className="mt-2 grid gap-2 rounded-md border border-rule bg-paper p-3">
+        <div className="mt-2 grid gap-2 rounded-md border border-field bg-paper p-3">
           {tags.map((tag) => (
             <label key={tag.id} className="flex items-center gap-2">
               <input
                 type="checkbox"
-                className="size-4 accent-ink"
+                className="size-4"
                 checked={selected.includes(tag.id)}
                 onChange={() => toggle(tag.id)}
               />
@@ -249,10 +246,10 @@ function Notes({ call, onAdded }: { call: CallDetailView; onAdded: () => void })
   });
   return (
     <section className="mt-7">
-      <h3 className="mb-2 font-bold">{t('Notes', 'Notes')}</h3>
+      <h3 className="mb-2 font-semibold">{t('Notes', 'Notes')}</h3>
       <ul className="grid gap-2">
         {call.notes.map((note) => (
-          <li key={note.id} className="rounded-md border border-rule bg-paper px-4 py-3">
+          <li key={note.id} className="border-b border-rule py-2">
             <p className="whitespace-pre-wrap break-words">{note.body}</p>
             <p className="mt-1 text-sm text-soft">
               {note.author}, {fullDate(note.createdAt, language)}
@@ -321,7 +318,7 @@ function History({ call }: { call: CallDetailView }) {
   const { language } = useLanguage();
   return (
     <section className="mt-7">
-      <h3 className="mb-2 font-bold">{t('What happened', 'Déroulé')}</h3>
+      <h3 className="mb-2 font-semibold">{t('What happened', 'Déroulé')}</h3>
       <ol className="grid gap-1">
         {call.events.map((event) => (
           <li key={event.id} className="flex items-baseline gap-3">
@@ -346,16 +343,15 @@ function Previous({ call }: { call: CallDetailView }) {
   if (!others.length) return null;
   return (
     <section className="mt-7">
-      <h3 className="mb-2 font-bold">
+      <h3 className="mb-2 font-semibold">
         {t('Other calls with this person', 'Autres appels avec cette personne')}
       </h3>
       <ul className="grid gap-1">
         {others.map((c) => (
           <li key={c.id} className="flex items-baseline gap-2">
-            <a href={`/inbox?call=${c.id}`} className="underline underline-offset-4">
+            <a href={`/inbox?call=${c.id}`} className="link">
               {outcomeLabel(c, t)}
             </a>
-            <span aria-hidden className="leader" />
             <span className="num text-soft">{fullDate(c.startedAt, language)}</span>
           </li>
         ))}

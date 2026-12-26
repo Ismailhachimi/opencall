@@ -49,13 +49,13 @@ function Inbox() {
       >
         <header className="grid gap-3 border-b border-rule px-5 pb-0 pt-5">
           <div className="flex items-center justify-between">
-            <h1 className="text-2xl">{t('Calls', 'Appels')}</h1>
-            <label className="flex items-center gap-2 text-sm font-medium">
+            <h1 className="text-xl">{t('Calls', 'Appels')}</h1>
+            <label className="flex items-center gap-2 text-sm ">
               <input
                 type="checkbox"
                 checked={mine}
                 onChange={(e) => setMine(e.target.checked)}
-                className="size-4 accent-ink"
+                className="size-4"
               />
               {t('Mine only', 'Les miens')}
             </label>
@@ -68,7 +68,7 @@ function Inbox() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('Name or number', 'Nom ou numéro')}
               aria-label={t('Search calls', 'Rechercher un appel')}
-              className="h-9 w-full rounded-md bg-sheet pl-9 pr-3 placeholder:text-soft"
+              className="h-9 w-full rounded-md border border-field bg-paper pl-9 pr-3 placeholder:text-soft"
             />
           </div>
           <div role="tablist" className="-mx-1 flex gap-1 overflow-x-auto">
@@ -79,8 +79,8 @@ function Inbox() {
                 role="tab"
                 aria-selected={view === key}
                 onClick={() => setView(key)}
-                className={`whitespace-nowrap border-b-[3px] px-1.5 pb-2 pt-1 text-sm font-semibold ${
-                  view === key ? 'border-cover text-ink' : 'border-transparent text-soft hover:text-ink'
+                className={`whitespace-nowrap border-b-2 px-1.5 pb-2 pt-1 text-sm font-semibold ${
+                  view === key ? 'border-ink text-ink' : 'border-transparent text-soft hover:text-ink'
                 }`}
               >
                 {label}
@@ -103,11 +103,7 @@ function Inbox() {
               ))}
               {calls.length === limit && limit < 100 && (
                 <li className="p-4 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setLimit(100)}
-                    className="font-semibold underline underline-offset-4"
-                  >
+                  <button type="button" onClick={() => setLimit(100)} className="link">
                     {t('Show more', 'Voir plus')}
                   </button>
                 </li>
@@ -142,10 +138,10 @@ function Inbox() {
 }
 
 function CallIcon({ call }: { call: CallView }) {
-  if (call.outcome === 'voicemail') return <Voicemail size={18} className="text-stop" />;
-  if (needsAttention(call)) return <PhoneMissed size={18} className="text-stop" />;
-  if (call.direction === 'outbound') return <ArrowUpRight size={18} className="text-soft" />;
-  return <ArrowDownLeft size={18} className="text-live" />;
+  if (call.outcome === 'voicemail') return <Voicemail size={16} className="text-stop" />;
+  if (needsAttention(call)) return <PhoneMissed size={16} className="text-stop" />;
+  if (call.direction === 'outbound') return <ArrowUpRight size={16} className="text-soft" />;
+  return <ArrowDownLeft size={16} className="text-live" />;
 }
 
 function Row({ call, active, onSelect }: { call: CallView; active: boolean; onSelect: () => void }) {
@@ -160,7 +156,7 @@ function Row({ call, active, onSelect }: { call: CallView; active: boolean; onSe
         aria-current={active}
         data-testid="call-row"
         className={`grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] gap-x-3 border-b border-rule px-5 py-3 text-left ${
-          active ? 'bg-cover/25 shadow-[inset_4px_0_var(--cover)]' : 'hover:bg-sheet'
+          active ? 'bg-select' : 'hover:bg-sheet'
         }`}
       >
         <span className="pt-0.5">

@@ -90,7 +90,7 @@ export function ContactForm({
           onClick={() => set({ phones: [...form.phones, ''] })}
           className="flex w-fit items-center gap-1.5 text-sm font-semibold"
         >
-          <Plus size={15} /> {t('Another number', 'Un autre numéro')}
+          <Plus size={16} /> {t('Another number', 'Un autre numéro')}
         </button>
       </fieldset>
       <Field label={t('Email', 'E-mail')}>

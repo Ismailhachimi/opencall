@@ -16,13 +16,13 @@ export function Toaster() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex flex-col items-center gap-2 px-4 max-lg:bottom-20"
     >
       {list.map((t) => (
         <p
           key={t.id}
-          className={`max-w-md rounded-md px-4 py-2.5 font-medium shadow-lg ${
-            t.tone === 'error' ? 'bg-end text-white' : 'bg-set text-on-set'
+          className={`max-w-md rounded-md border px-4 py-2 font-semibold ${
+            t.tone === 'error' ? 'border-stop bg-stop-tint text-stop' : 'border-ink bg-ink text-paper'
           }`}
         >
           {t.text}

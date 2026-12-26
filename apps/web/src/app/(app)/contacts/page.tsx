@@ -1,13 +1,24 @@
 'use client';
 import { type ContactView, formatPhone } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Phone, Plus, Search, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useContacts, useMe } from '@/lib/queries';
 import { fillDialer } from '@/phone/handset';
-import { Button, Dialog, Empty, IconButton, Loading, PageHeader } from '@/ui/kit';
+import {
+  Button,
+  Dialog,
+  Empty,
+  Failure,
+  IconButton,
+  Loading,
+  PageHeader,
+  SearchField,
+  SectionTitle,
+  Tooltip,
+} from '@/ui/kit';
 import { ContactForm } from './contact-form';
 
 const listName = (c: ContactView) => [c.lastName, c.firstName].filter(Boolean).join(' ') || c.company;
@@ -16,13 +27,13 @@ const initial = (c: ContactView) => {
   return /[A-Z]/.test(letter) ? letter : '#';
 };
 
-/** A real directory: letters, surnames first, dots up to the number. */
+/** By letter, surnames first. */
 export default function ContactsPage() {
   const t = useT();
   const queries = useQueryClient();
   const country = useMe().data?.workspace?.country;
   const [search, setSearch] = useState('');
-  const { data: contacts, isPending } = useContacts(useDeferredValue(search));
+  const { data: contacts, isPending, isError, refetch } = useContacts(useDeferredValue(search));
   const [editing, setEditing] = useState<ContactView | 'new' | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => api(`/contacts/${id}`, { method: 'DELETE' }),
@@ -33,28 +44,24 @@ export default function ContactsPage() {
   return (
     <>
       <PageHeader title={t('Contacts', 'Contacts')}>
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-3 text-soft" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Name, company, number', 'Nom, entreprise, numéro')}
-            aria-label={t('Search contacts', 'Rechercher un contact')}
-            className="h-10 w-64 rounded-md bg-sheet pl-9 pr-3 placeholder:text-soft"
-          />
-        </div>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          label={t('Search contacts', 'Rechercher un contact')}
+          placeholder={t('Name, company, number', 'Nom, entreprise, numéro')}
+          className="w-64!"
+        />
         <Button onClick={() => setEditing('new')}>
-          <Plus size={17} /> {t('New contact', 'Nouveau contact')}
+          <Plus size={16} /> {t('New contact', 'Nouveau contact')}
         </Button>
       </PageHeader>
       {isPending ? (
         <Loading />
+      ) : isError ? (
+        <Failure onRetry={refetch} />
       ) : !contacts?.length ? (
         <Empty
-          title={
-            search ? t('No match', 'Aucun résultat') : t('Your directory is empty', 'Votre annuaire est vide')
-          }
+          title={search ? t('No match', 'Aucun résultat') : t('No contact yet', 'Pas encore de contact')}
         >
           {!search &&
             t(
@@ -63,41 +70,26 @@ export default function ContactsPage() {
             )}
         </Empty>
       ) : (
-        <div className="mx-auto max-w-4xl px-6 py-4">
+        <div className="max-w-5xl px-6 pb-10 max-lg:px-4">
           {[...letters].map(([letter, people]) => (
-            <section
-              key={letter}
-              className="grid grid-cols-[3.5rem_minmax(0,1fr)] border-b border-rule py-3 last:border-0"
-            >
-              <h2 className="text-3xl leading-10">{letter}</h2>
+            <section key={letter} className="pt-5">
+              <SectionTitle under>{letter}</SectionTitle>
               <ul>
                 {people.map((c) => (
                   <li
                     key={c.id}
-                    className="group flex min-h-10 items-center gap-2 rounded-md px-2 hover:bg-paper"
+                    className="flex min-h-10 items-center gap-4 border-b border-rule hover:bg-well max-lg:min-h-12"
                   >
-                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                    <span className="grid min-w-0 flex-1 items-baseline gap-x-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                       <span className="truncate font-semibold">{listName(c)}</span>
-                      {c.company && listName(c) !== c.company && (
-                        <span className="truncate text-sm text-soft">{c.company}</span>
-                      )}
-                      <span aria-hidden className="leader" />
-                      <button
-                        type="button"
-                        onClick={() => fillDialer(c.phones[0]!)}
-                        title={t('Put on the phone', 'Composer')}
-                        className="num whitespace-nowrap font-medium underline-offset-4 hover:underline"
-                      >
+                      <span className="truncate text-soft">{c.company !== listName(c) && c.company}</span>
+                    </span>
+                    <Tooltip label={t('Put this number on the phone', 'Composer ce numéro')}>
+                      <button type="button" onClick={() => fillDialer(c.phones[0]!)} className="num link">
                         {formatPhone(c.phones[0] ?? '', country)}
                       </button>
-                    </span>
-                    <span className="flex opacity-0 focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
-                      <IconButton
-                        label={t(`Call ${listName(c)}`, `Appeler ${listName(c)}`)}
-                        onClick={() => fillDialer(c.phones[0]!)}
-                      >
-                        <Phone size={16} />
-                      </IconButton>
+                    </Tooltip>
+                    <span className="flex text-soft">
                       <IconButton
                         label={t(`Edit ${listName(c)}`, `Modifier ${listName(c)}`)}
                         onClick={() => setEditing(c)}

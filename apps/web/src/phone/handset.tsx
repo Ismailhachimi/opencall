@@ -49,7 +49,7 @@ export function Handset({ onClose }: { onClose?: () => void }) {
   return (
     <aside
       aria-label={t('Phone', 'Téléphone')}
-      className="handset flex h-full w-full flex-col overflow-y-auto bg-set text-on-set"
+      className="handset flex h-full w-full flex-col overflow-y-auto bg-bar text-on-bar"
     >
       {onClose && (
         <button
@@ -62,7 +62,7 @@ export function Handset({ onClose }: { onClose?: () => void }) {
         </button>
       )}
       {!online && (
-        <p className="bg-set-3 px-5 py-2 text-sm">
+        <p className="bg-bar-line px-5 py-2 text-sm">
           {t('Connecting to the server…', 'Connexion au serveur…')}
         </p>
       )}
@@ -80,7 +80,7 @@ function MicProblem() {
   const t = useT();
   if (!error) return null;
   return (
-    <p role="alert" className="bg-end px-5 py-3 text-sm font-medium text-white">
+    <p role="alert" className="bg-end px-5 py-3 text-sm text-white">
       {error === 'denied'
         ? t(
             'Your browser blocks the microphone. Allow it from the icon next to the address, then try again.',
@@ -103,7 +103,7 @@ const Round = ({ tone, className = '', ...props }: ComponentProps<'button'> & { 
   <button
     type="button"
     {...props}
-    className={`flex h-13 flex-1 items-center justify-center gap-2.5 rounded-md text-lg font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-40 ${tone === 'go' ? 'bg-[#0b7f45]' : 'bg-end'} ${className}`}
+    className={`flex h-13 flex-1 items-center justify-center gap-2.5 rounded-md text-lg font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40 ${tone === 'go' ? 'bg-go' : 'bg-end'} ${className}`}
   />
 );
 
@@ -112,16 +112,16 @@ function Incoming({ call, blocked }: { call: LiveState['ringing'][number]; block
   const country = useMe().data?.workspace?.country;
   const busy = usePhone((s) => s.busy);
   return (
-    <section aria-live="assertive" data-testid="incoming" className="bg-cover px-5 pb-5 pt-6 text-on-cover">
+    <section aria-live="assertive" data-testid="incoming" className="bg-signal px-5 pb-5 pt-6 text-on-signal">
       <p className="flex items-center gap-2 font-semibold">
-        <PhoneIncoming size={17} className="animate-ring" />
+        <PhoneIncoming size={16} />
         {call.ring.kind === 'transfer'
           ? t(`${call.ring.from} transfers a call`, `${call.ring.from} vous transfère un appel`)
           : call.ring.kind === 'transfer_return'
             ? t('Transfer not answered', 'Transfert sans réponse')
             : (call.number?.label ?? t('Incoming call', 'Appel entrant'))}
       </p>
-      <p className="wide mt-3 break-words text-3xl font-bold leading-tight">
+      <p className="mt-3 break-words text-xl font-semibold leading-tight">
         {call.contact?.name ?? formatPhone(call.remote, country)}
       </p>
       {call.contact && (
@@ -137,13 +137,13 @@ function Incoming({ call, blocked }: { call: LiveState['ringing'][number]; block
           title={blocked ? t('Finish your current call first', 'Terminez d’abord votre appel') : undefined}
           onClick={() => run(() => phone.answer(call.id))}
         >
-          <Phone size={19} />
+          <Phone size={20} />
           {t('Answer', 'Répondre')}
         </Round>
         <button
           type="button"
           onClick={() => run(() => phone.decline(call.id))}
-          className="h-13 rounded-md border-2 border-on-cover px-4 font-bold hover:bg-cover-deep"
+          className="h-13 rounded-md border-2 border-on-signal px-4 font-semibold hover:bg-signal-line"
         >
           {t('Decline', 'Refuser')}
         </button>
@@ -173,7 +173,7 @@ const Tool = ({
     type="button"
     aria-pressed={on}
     {...props}
-    className={`grid justify-items-center gap-1.5 rounded-md px-1 py-3 text-sm font-medium transition-colors disabled:opacity-40 ${on ? 'bg-cover text-on-cover' : 'bg-set-2 hover:bg-set-3'}`}
+    className={`grid justify-items-center gap-1.5 rounded-md px-1 py-3 text-sm  transition-colors disabled:opacity-40 ${on ? 'bg-signal text-on-signal' : 'bg-bar-key hover:bg-bar-line'}`}
   >
     {icon}
     {children}
@@ -206,22 +206,22 @@ function Current({ call }: { call: NonNullable<LiveState['current']> }) {
 
   return (
     <section data-testid="current-call" className="flex flex-1 flex-col px-5 pb-5 pt-6">
-      <p className="flex items-center justify-between font-semibold text-on-set-soft">
+      <p className="flex items-center justify-between font-semibold text-on-bar-soft">
         <span
           data-testid="call-status"
-          className={talking && here && !call.onHold ? 'text-[#5fd99b]' : 'text-cover'}
+          className={talking && here && !call.onHold ? 'text-bar-live' : 'text-signal'}
         >
           {status}
         </span>
         <span>{call.number?.label}</span>
       </p>
-      <p className="wide mt-3 break-words text-3xl font-bold leading-tight">
+      <p className="mt-3 break-words text-xl font-semibold leading-tight">
         {call.contact?.name ?? formatPhone(call.remote, country)}
       </p>
       {call.contact && (
-        <p className="num mt-1 text-lg text-on-set-soft">{formatPhone(call.remote, country)}</p>
+        <p className="num mt-1 text-lg text-on-bar-soft">{formatPhone(call.remote, country)}</p>
       )}
-      <p className="num mt-4 text-5xl font-semibold" data-testid="call-timer">
+      <p className="num mt-4 text-2xl font-semibold" data-testid="call-timer">
         {call.answeredAt ? clock((now - Date.parse(call.answeredAt)) / 1000) : '–:––'}
       </p>
 
@@ -234,7 +234,7 @@ function Current({ call }: { call: NonNullable<LiveState['current']> }) {
       ) : (
         <>
           {transfer && (
-            <div className="mt-6 grid gap-3 rounded-md bg-set-2 p-4">
+            <div className="mt-6 grid gap-3 rounded-md bg-bar-key p-4">
               <p className="font-semibold">
                 {consulted
                   ? t(
@@ -245,7 +245,7 @@ function Current({ call }: { call: NonNullable<LiveState['current']> }) {
                     ? t(`Ringing ${transfer.to.name}…`, `${transfer.to.name} : ça sonne…`)
                     : t(`You are talking to ${transfer.to.name}`, `Vous parlez à ${transfer.to.name}`)}
               </p>
-              <p className="text-sm text-on-set-soft">
+              <p className="text-sm text-on-bar-soft">
                 {t(
                   'The caller hears music and cannot hear you.',
                   'L’appelant écoute la musique et ne vous entend pas.',
@@ -257,7 +257,7 @@ function Current({ call }: { call: NonNullable<LiveState['current']> }) {
                     type="button"
                     disabled={busy}
                     onClick={() => run(() => phone.finishTransfer('complete'))}
-                    className="h-10 flex-1 rounded-md bg-cover font-bold text-on-cover hover:bg-cover-deep"
+                    className="h-10 flex-1 rounded-md bg-signal font-semibold text-on-signal hover:bg-signal-line"
                   >
                     {consulted ? t('Take the call', 'Prendre l’appel') : t('Hand over', 'Passer l’appel')}
                   </button>
@@ -266,7 +266,7 @@ function Current({ call }: { call: NonNullable<LiveState['current']> }) {
                   type="button"
                   disabled={busy}
                   onClick={() => run(() => phone.finishTransfer('cancel'))}
-                  className="h-10 flex-1 rounded-md border border-on-set-soft font-bold hover:bg-set-3"
+                  className="h-10 flex-1 rounded-md border border-on-bar-soft font-semibold hover:bg-bar-line"
                 >
                   {t('Cancel', 'Annuler')}
                 </button>
@@ -334,7 +334,7 @@ function TransferList({ onDone }: { onDone: () => void }) {
   };
   if (!others.length) {
     return (
-      <p className="mt-4 text-on-set-soft">
+      <p className="mt-4 text-on-bar-soft">
         {t('Nobody else in your organization yet.', 'Personne d’autre dans votre organisation.')}
       </p>
     );
@@ -344,10 +344,10 @@ function TransferList({ onDone }: { onDone: () => void }) {
       {others.map((m) => {
         const free = m.presence === 'available' || m.presence === 'away';
         return (
-          <li key={m.id} className="rounded-md bg-set-2 p-3">
+          <li key={m.id} className="rounded-md bg-bar-key p-3">
             <p className="flex items-baseline justify-between gap-2">
               <span className="truncate font-semibold">{m.name}</span>
-              <span className="text-sm text-on-set-soft">
+              <span className="text-sm text-on-bar-soft">
                 {
                   {
                     available: t('Available', 'Disponible'),
@@ -363,14 +363,14 @@ function TransferList({ onDone }: { onDone: () => void }) {
                 <button
                   type="button"
                   onClick={() => run(() => go(m.id, 'warm'))}
-                  className="h-9 flex-1 rounded-md bg-cover text-on-cover hover:bg-cover-deep"
+                  className="h-9 flex-1 rounded-md bg-signal text-on-signal hover:bg-signal-line"
                 >
                   {t('Talk first', 'Parler d’abord')}
                 </button>
                 <button
                   type="button"
                   onClick={() => run(() => go(m.id, 'blind'))}
-                  className="h-9 flex-1 rounded-md border border-on-set-soft hover:bg-set-3"
+                  className="h-9 flex-1 rounded-md border border-on-bar-soft hover:bg-bar-line"
                 >
                   {t('Send now', 'Envoyer')}
                 </button>
@@ -394,12 +394,10 @@ function Keypad({ onKey }: { onKey: (key: string) => void }) {
             keyTone(key);
             onKey(key);
           }}
-          className="grid h-14 place-content-center rounded-md bg-set-2 text-center hover:bg-set-3 active:bg-cover active:text-on-cover"
+          className="grid h-14 place-content-center rounded-md bg-bar-key text-center hover:bg-bar-line active:bg-signal active:text-on-signal"
         >
           <span className="block text-2xl font-semibold leading-none">{key}</span>
-          {LETTERS[key] && (
-            <span className="mt-1 block text-[11px] leading-none opacity-70">{LETTERS[key]}</span>
-          )}
+          {LETTERS[key] && <span className="mt-1 block text-xs leading-none opacity-70">{LETTERS[key]}</span>}
         </button>
       ))}
     </div>
@@ -430,8 +428,8 @@ function Dialer() {
   if (numbers && !numbers.length) {
     return (
       <div className="px-5 pt-10">
-        <p className="wide text-xl font-bold">{t('No number yet', 'Pas encore de numéro')}</p>
-        <p className="mt-2 text-on-set-soft">
+        <p className="text-xl font-semibold">{t('No number yet', 'Pas encore de numéro')}</p>
+        <p className="mt-2 text-on-bar-soft">
           {t(
             'Once a number is connected, you place and receive calls from here.',
             'Dès qu’un numéro est connecté, vous appelez et répondez d’ici.',
@@ -448,14 +446,14 @@ function Dialer() {
         if (to && number) run(() => phone.dial(number.id, to));
       }}
     >
-      <label className="text-sm text-on-set-soft" htmlFor="from">
+      <label className="text-sm text-on-bar-soft" htmlFor="from">
         {t('Call from', 'Appeler depuis')}
       </label>
       <select
         id="from"
         value={number?.id ?? ''}
         onChange={(e) => setFrom(e.target.value)}
-        className="-ml-1 mt-0.5 h-9 max-w-full rounded-md bg-set pr-6 font-semibold"
+        className="-ml-1 mt-0.5 h-9 max-w-full rounded-md bg-bar pr-6 font-semibold"
       >
         {numbers?.map((n) => (
           <option key={n.id} value={n.id}>
@@ -463,7 +461,7 @@ function Dialer() {
           </option>
         ))}
       </select>
-      <div className="mt-6 flex items-center border-b-2 border-set-3 focus-within:border-cover">
+      <div className="mt-6 flex items-center border-b-2 border-bar-line focus-within:border-ink">
         <input
           value={to}
           onChange={(e) => setTo(e.target.value)}
@@ -471,14 +469,14 @@ function Dialer() {
           autoComplete="off"
           aria-label={t('Number to call', 'Numéro à appeler')}
           placeholder={t('Number', 'Numéro')}
-          className="num h-14 w-full min-w-0 bg-transparent text-3xl font-semibold outline-none placeholder:text-on-set-soft/60"
+          className="num h-14 w-full min-w-0 bg-transparent text-xl font-semibold outline-none placeholder:text-on-bar-soft/60"
         />
         {to && (
           <button
             type="button"
             onClick={() => setTo(to.slice(0, -1))}
             aria-label={t('Delete last digit', 'Effacer le dernier chiffre')}
-            className="grid size-10 place-items-center text-on-set-soft hover:text-on-set"
+            className="grid size-10 place-items-center text-on-bar-soft hover:text-on-bar"
           >
             <Delete size={20} />
           </button>
