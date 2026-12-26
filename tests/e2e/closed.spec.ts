@@ -1,7 +1,7 @@
 import { createPublicKey, verify } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { MemberView } from '@opencall/contracts';
-import { expect, ok, test } from './helpers';
+import { expect, ORIGIN, ok, test } from './helpers';
 
 // The light browser of the other tests refuses every notification.
 test.use({ channel: 'chromium' });
@@ -115,4 +115,25 @@ test('the notification says who calls, and goes when nobody rings any more', asy
   await push();
   await expect.poll(notes).toEqual(['Lenoir is calling: Support']);
   await expect.poll(notes, { timeout: 30_000 }).toEqual([]);
+});
+
+test('a page that closes while it connects leaves nobody online', async ({ world }) => {
+  const cookie = (await world.owner.api.storageState()).cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+  // As fast as a page can leave: some of these close between two steps of the server.
+  for (let ms = 0; ms < 30; ms++) {
+    const socket = new WebSocket(`${ORIGIN.replace('http', 'ws')}/api/socket/?EIO=4&transport=websocket`, {
+      headers: { cookie, origin: ORIGIN },
+    } as never);
+    socket.onmessage = ({ data }) => {
+      if (String(data).startsWith('0')) socket.send('40');
+      if (String(data).startsWith('40')) setTimeout(() => socket.close(), ms / 5);
+    };
+    await new Promise((closed) => {
+      socket.onclose = closed;
+    });
+  }
+  // A page that is open says so every 15 seconds: one that was forgotten would too.
+  await new Promise((r) => setTimeout(r, 17_000));
+  const [me] = await ok(world.owner.api.get('/api/members'));
+  expect(me.presence).toBe('offline');
 });

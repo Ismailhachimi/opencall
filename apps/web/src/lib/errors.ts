@@ -45,7 +45,61 @@ const FRENCH: Record<string, string> = {
     'Vous êtes le seul propriétaire. Donnez d’abord ce rôle à quelqu’un d’autre.',
   'This tag already exists': 'Cette étiquette existe déjà.',
 
+  // Calls
+  'This person is offline': 'Cette personne est hors ligne.',
+  'This person is on a call': 'Cette personne est au téléphone.',
+  'Pick someone else': 'Choisissez quelqu’un d’autre.',
+  'A transfer is already in progress': 'Un transfert est déjà en cours.',
+  'Finish the transfer first': 'Terminez d’abord le transfert.',
+  'No transfer in progress': 'Aucun transfert en cours.',
+  'This call cannot be transferred yet': 'Cet appel ne peut pas encore être transféré.',
+  'This call is no longer ringing for you':
+    'Cet appel ne sonne plus chez vous : quelqu’un l’a pris, ou la personne a raccroché.',
+  'This call is not in progress': 'Cet appel n’est pas en cours.',
+  'This is not your call': 'Ce n’est pas votre appel.',
+  'You are not on this call': 'Vous n’êtes pas dans cet appel.',
+  'Nobody picked up yet': 'Personne n’a encore décroché.',
+  'Nobody to put on hold': 'Il n’y a personne à mettre en attente.',
+  'This number asked not to be called any more': 'Cette personne a demandé à ne plus être appelée.',
+  'This number cannot place calls yet': 'Ce numéro ne peut pas encore passer d’appels.',
+  'Your organization has used all its outgoing minutes for this month':
+    'Votre organisation a utilisé toutes ses minutes d’appels sortants du mois.',
+  'This call is not being recorded': 'Cet appel n’est pas enregistré.',
+  'This call is not to be recorded': 'Cet appel ne doit pas être enregistré.',
+  'Your calls are never recorded': 'Vos appels ne sont jamais enregistrés.',
+  'This call is kept for a dispute': 'Cet appel est conservé pour un litige.',
+  'Write why this call must be kept': 'Écrivez pourquoi cet appel doit être conservé.',
+  'The call is over: ask an admin to delete its recording':
+    'L’appel est terminé : demandez à un admin de supprimer son enregistrement.',
+  'The recorder did not answer. Try again': 'L’enregistreur n’a pas répondu. Réessayez.',
+  'The storage of recordings does not answer, try again later':
+    'Le stockage des enregistrements ne répond pas. Réessayez plus tard.',
+  'Only the people on this call and supervisors can listen to it':
+    'Seuls les participants de cet appel et les superviseurs peuvent l’écouter.',
+  'Only the people on this call and supervisors can correct this':
+    'Seuls les participants de cet appel et les superviseurs peuvent le corriger.',
+  'Nobody took this call': 'Personne n’a pris cet appel.',
+  'This is your own call': 'C’est votre propre appel.',
+  'Write something first': 'Écrivez d’abord quelque chose.',
+  'This person is not waiting': 'Cette personne n’attend plus.',
+  'Unknown call': 'Cet appel n’existe plus.',
+  'Unknown number': 'Ce numéro n’existe plus.',
+  'Unknown member': 'Cette personne n’est plus dans l’organisation.',
+  'Unknown team': 'Cette équipe n’existe plus.',
+  'Unknown topic': 'Ce motif n’existe plus.',
+  'Unknown connection': 'Cet opérateur n’est plus connecté.',
+  'This is private: open it in your browser': 'C’est privé : ouvrez-le dans votre navigateur.',
+  'Join or create an organization first': 'Rejoignez ou créez d’abord une organisation.',
+
   // Numbers and carriers
+  'Your plan does not include calls to this number': 'Votre offre ne comprend pas les appels vers ce numéro.',
+  'Twilio cannot be reached': 'Twilio ne répond pas. Réessayez dans un instant.',
+  'Numbers can only be bought from a Twilio account':
+    'Les numéros ne s’achètent que depuis un compte Twilio.',
+  'Get this number from the list of offers': 'Choisissez ce numéro dans la liste des offres.',
+  'This number was not bought here: give it back at your carrier':
+    'Ce numéro n’a pas été acheté ici : rendez-le chez votre opérateur.',
+  'The simulator is not enabled on this server': 'Les faux appels ne sont pas activés sur ce serveur.',
   'This is not a valid phone number': 'Ce numéro de téléphone n’est pas valide.',
   'Remove its numbers first': 'Retirez d’abord ses numéros.',
   'A call is in progress on this number': 'Un appel est en cours sur ce numéro.',
@@ -115,6 +169,16 @@ const PATTERNS: [RegExp, string][] = [
     'Il faut le prix de $1, pour respecter la limite du mois.',
   ],
   [/^(\d+) topics at most$/, '$1 motifs au plus.'],
+  [
+    /^Your plan includes (\d+) number\(s\)\. Connect your own carrier to add more$/,
+    'Votre offre comprend $1 numéro(s). Connectez votre propre opérateur pour en ajouter.',
+  ],
+  [/^Choose a date within (\d+) years$/, 'Choisissez une date dans les $1 ans.'],
+  [
+    /^This country asks for identity documents\. Twilio must approve them before the purchase \((.+)\)$/,
+    'Ce pays demande des pièces d’identité. Twilio doit les accepter avant l’achat ($1).',
+  ],
+  [/^(.+) already belongs to another contact$/, '$1 est déjà sur la fiche d’un autre contact.'],
   [/^This invitation is for (.+)$/, 'Cette invitation est pour $1.'],
   [/^(.+) is not a valid phone number$/, '$1 n’est pas un numéro valide.'],
 ];

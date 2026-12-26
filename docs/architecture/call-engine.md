@@ -35,6 +35,7 @@ So two agents who press Answer together are served one after the other. The firs
 2. Opening hours first. Then, if this call may be recorded, the welcome message and the [notice](privacy.md), to the end: nobody rings before. Then the menu if there is one, then the queue.
 3. The queue rings everyone, or the person idle for longest (15 seconds each, then the next).
    Can be rung: whoever is "Available" and has OpenCall open, or has a [device that rings while it is closed](security.md#edges).
+   Somebody who reloads the page stays online for 4 seconds (`realtime.ts`): the call waits for the page.
 4. Everyone busy: the caller waits with music. When someone becomes free, `offerWaitingCalls` rings them.
    The pause after a call (`workspaces.pause_sec`, `members.paused_until`) counts as busy for the queue, not for a colleague who transfers. It starts only after a real conversation. The person can end it, otherwise a timer does.
 5. Nobody can be rung, or time is up: voicemail if enabled, otherwise the call ends as missed.

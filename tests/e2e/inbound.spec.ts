@@ -1,4 +1,4 @@
-import { expect, heardByAgent, heardByPhone, test, toneShare } from './helpers';
+import { expect, heardByAgent, heardByPhone, ok, test, toneShare } from './helpers';
 
 test('a customer calls, an agent answers, both hear each other', async ({ world }) => {
   await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
@@ -31,4 +31,22 @@ test('when the customer hangs up, nothing of the call stays in the page', async 
   world.hangUpPhone();
   await expect(page.getByRole('button', { name: 'New call' })).toBeVisible({ timeout: 20_000 });
   await expect(sounds).toHaveCount(0);
+});
+
+test('a call that arrives while the page reloads still rings', async ({ world }) => {
+  await world.addNumber();
+  const page = await world.sit(world.owner);
+  await page.goto('about:blank');
+  await world.ring();
+  await expect.poll(async () => (await world.active())[0]?.status).toBe('ringing');
+  const [me] = await ok(world.owner.api.get('/api/members'));
+  expect(me.presence, 'nobody sees them leave').toBe('available');
+  await page.goBack();
+  await expect(page.getByTestId('incoming')).toBeVisible();
+  // Gone for good, they are seen so a moment later.
+  world.hangUpPhone();
+  await page.close();
+  await expect
+    .poll(async () => (await ok(world.owner.api.get('/api/members')))[0].presence, { timeout: 10_000 })
+    .toBe('offline');
 });

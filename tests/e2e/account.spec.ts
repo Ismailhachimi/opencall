@@ -206,13 +206,13 @@ test('before any number: no button that could not call, and a customer in one cl
 test('the first steps are for those who set up, and can be hidden', async ({ world }) => {
   await world.addNumber();
   const bob = await world.sit(await world.hire('Bob Agent'));
-  await expect(bob.getByText('Nothing here')).toBeVisible();
+  await expect(bob.getByText('Nothing to do')).toBeVisible();
   await expect(bob.getByText('First steps')).toHaveCount(0);
   const page = await world.sit(world.owner);
   await page.getByRole('button', { name: 'Hide the first steps' }).click();
   await expect(page.getByText('First steps')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('Nothing here')).toBeVisible();
+  await expect(page.getByText('Nothing to do')).toBeVisible();
   await expect(page.getByText('First steps')).toHaveCount(0);
 });
 

@@ -115,7 +115,15 @@ export function CallList({
     );
   } else if (!people.length && !promises.length && !rest?.length) {
     body = (
-      <Empty title={asked ? t('No match', 'Aucun résultat') : t('Nothing here', 'Rien ici')}>
+      <Empty
+        title={
+          asked
+            ? t('No match', 'Aucun résultat')
+            : groups
+              ? t('Nothing to do', 'Rien à traiter')
+              : t('Nothing here', 'Rien ici')
+        }
+      >
         {groups &&
           t(
             'Every call that ends lands here until someone marks it done.',

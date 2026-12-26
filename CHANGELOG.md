@@ -23,6 +23,9 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Transcripts made on your own server, optional, both voices apart
 - With a language model of your choice, optional: summary, promises, reason of the call, mood of the customer, each with the words that prove it. The spending is counted and limited
 - A pause after each conversation before the next call rings, if you want one: Settings, Organization. Callers wait with music, and anybody can end their own pause
+- Fixed: a page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
+- Every message of the server is now in French too
+- Before any number, one click makes a made-up customer call you. A pretend number says that nobody can dial it
 - After a call, the message to the customer is already written: one sentence for each promise, each with its second to listen to. It opens in your own email or as a text, and never leaves by itself
 - Private advice after a call, and a progress page, for the salesperson alone
 - Reviews of a call, written by a manager and read by the person
