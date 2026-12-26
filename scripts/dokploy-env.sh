@@ -8,6 +8,8 @@ PUBLIC_IP=${2:-203.0.113.10}
 POSTGRES_PASSWORD=$(secret)
 APP_SECRET=$(secret)
 LIVEKIT_API_SECRET=$(secret)
+SIPGW_PASSWORD=$(secret)
+COMPOSE_PROFILES=
 OPEN_SIGNUP=false
 SMTP_URL=
 EMAIL_FROM=
@@ -23,4 +25,7 @@ S3_ENDPOINT=http://opencall-garage:3900
 S3_REGION=garage
 S3_ACCESS_KEY_ID=GK$(openssl rand -hex 12)
 S3_SECRET_ACCESS_KEY=$(secret)
+SPEECH_URL=
+SPEECH_KEY=
+SPEECH_MODEL=parakeet-ultra
 EOF

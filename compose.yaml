@@ -67,11 +67,15 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      SPEECH_URL: ${SPEECH_URL:-}
+      SPEECH_KEY: ${SPEECH_KEY:-}
+      SPEECH_MODEL: ${SPEECH_MODEL:-parakeet-ultra}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      SIPGW_PASSWORD: ${SIPGW_PASSWORD:-}
     user: "1001:0"
     volumes: [storage:/storage]
     healthcheck:
@@ -183,6 +187,22 @@ services:
         allow_private_destinations: ${SIMULATOR:-false}
     depends_on: [livekit]
 
+  # Stands between LiveKit SIP and the carriers that want a registration, such as flat-rate French trunks.
+  # See docs/decisions/0012-registration-gateway.md
+  sipgw:
+    <<: *restart
+    profiles: [register]
+    image: opencall/sipgw
+    build: infra/sipgw
+    mem_limit: 128m
+    environment:
+      # Between the API and this container only. The passwords of the carriers come later, from the API.
+      SIPGW_PASSWORD: ${SIPGW_PASSWORD:-}
+      PUBLIC_IP: ${SIP_PUBLIC_IP:-}
+    # It remembers the address of the SIP bridge: restart it when the bridge is recreated.
+    depends_on:
+      sip: { condition: service_started, restart: true }
+
   # Records calls and voicemails to the shared volume.
   egress:
     <<: *restart
@@ -225,6 +245,25 @@ services:
     <<: *restart
     image: opencall/tts
     build: infra/tts
+
+  # Writes down recordings and voicemails, on this server. Off by default: it keeps 1 GB of memory for itself.
+  # How to turn it on: docs/runbooks/speech.md
+  stt:
+    <<: *restart
+    profiles: [speech]
+    image: opencall/stt
+    build: infra/stt
+    environment: { STT_THREADS: "${STT_THREADS:-2}" }
+    # Calls come first: it gets the processor time that nobody else wants, on two cores at most.
+    cpu_shares: 128
+    cpus: ${STT_THREADS:-2}
+    mem_limit: 2g
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      start_period: 60s
 
   # A phone network in a box. See docs/decisions/0004-carrier-simulator.md
   carrier-sim:

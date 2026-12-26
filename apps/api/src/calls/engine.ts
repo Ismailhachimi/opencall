@@ -16,20 +16,23 @@ import {
   type MediaEvent,
   type MediaStep,
   type PromptKind,
+  phoneCountry,
   type RingKind,
   type TransferMode,
   toE164,
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, desc, eq, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { DB } from '../common/infra.module.js';
-import { agentIdentity, LiveKit, memberOf } from '../common/livekit.js';
+import { agentIdentity, INBOUND_PREFIX, LiveKit, memberOf } from '../common/livekit.js';
 import { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import { Presence } from '../realtime/presence.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Allowance } from '../telephony/allowance.js';
+import { fromCarrier } from '../telephony/number-format.js';
+import { Telephony } from '../telephony/telephony.service.js';
 import { Directory } from '../workspace/directory.js';
 import { Media, newVersion } from './media.js';
 import { MIN_VOICEMAIL_MS, Recorder } from './recorder.js';
@@ -64,7 +67,6 @@ const AGENT_GRACE_MS = 12_000;
 const AGENT_DEAD_MS = 3_000;
 const VOICEMAIL_LIMIT_MS = 180_000;
 const OUTBOUND_RING_SEC = 45;
-export const INBOUND_PREFIX = 'in-';
 
 /** What to do once the transaction is committed, and who must see the result. */
 class Effects {
@@ -104,6 +106,7 @@ export class CallEngine implements OnApplicationBootstrap {
     private readonly views: CallViews,
     private readonly webhooks: WebhookDispatcher,
     private readonly allowance: Allowance,
+    private readonly telephony: Telephony,
   ) {}
 
   onApplicationBootstrap() {
@@ -120,14 +123,23 @@ export class CallEngine implements OnApplicationBootstrap {
   // ================================================================ Inbound
 
   /** Somebody is calling one of our numbers. LiveKit already put them in a room; they hear ringback. */
-  async inboundArrived(room: string, identity: string, from: string, to: string) {
-    const [number] = await this.db.select().from(numbers).where(eq(numbers.e164, to));
+  async inboundArrived(room: string, identity: string, sip: Record<string, string>) {
+    const {
+      'sip.phoneNumber': from = '',
+      'sip.trunkPhoneNumber': to = '',
+      'sip.trunkID': trunkId = '',
+    } = sip;
+    // Carriers write our number in several ways. The trunk says which one it is.
+    const [number] = await this.db
+      .select()
+      .from(numbers)
+      .where(or(eq(numbers.inboundTrunkId, trunkId), eq(numbers.e164, to)));
     if (!number) {
       this.log.warn(`Call to unknown number ${to}`);
       await this.livekit.rooms.deleteRoom(room);
       return;
     }
-    const remote = toE164(from) ?? (from || 'anonymous');
+    const remote = fromCarrier(from, phoneCountry(number.e164) ?? undefined) ?? (from || 'anonymous');
     const [call] = await this.db
       .insert(calls)
       .values({
@@ -433,6 +445,7 @@ export class CallEngine implements OnApplicationBootstrap {
 
     const { managed } = row.connection;
     if (managed) await this.allowance.assertMayCall(ctx.workspaceId, remote);
+    const dialled = await this.telephony.dialled(row.connection, row.number.e164, remote);
 
     const id = randomUUID();
     const call = await this.db.transaction(async (tx) => {
@@ -461,16 +474,16 @@ export class CallEngine implements OnApplicationBootstrap {
     });
     this.webhooks.emit('call.started', call.id);
     await this.publish(call.workspaceId, [ctx.memberId]);
-    void this.placeCall(call, trunkId, row.number.e164);
+    void this.placeCall(call, trunkId, dialled);
     return this.joinView(ctx, call);
   }
 
   /** Runs for as long as the other phone rings. If the API dies meanwhile, `reconcile` takes over. */
-  private async placeCall(call: Call, trunkId: string, fromNumber: string) {
+  private async placeCall(call: Call, trunkId: string, { from, to }: { from: string; to: string }) {
     try {
-      await this.livekit.sip.createSipParticipant(trunkId, call.remote, call.room, {
+      await this.livekit.sip.createSipParticipant(trunkId, to, call.room, {
         participantIdentity: call.remoteIdentity,
-        fromNumber,
+        fromNumber: from,
         playDialtone: true,
         waitUntilAnswered: true,
         ringingTimeout: OUTBOUND_RING_SEC,
@@ -784,12 +797,7 @@ export class CallEngine implements OnApplicationBootstrap {
       const [ended] = await this.db.select({ id: calls.id }).from(calls).where(eq(calls.room, room));
       if (ended) await this.livekit.rooms.deleteRoom(room).catch(() => undefined);
       else {
-        await this.inboundArrived(
-          room,
-          caller.identity,
-          caller.attributes['sip.phoneNumber'] ?? '',
-          caller.attributes['sip.trunkPhoneNumber']!,
-        );
+        await this.inboundArrived(room, caller.identity, caller.attributes);
       }
     }
   }

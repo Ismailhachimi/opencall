@@ -41,6 +41,13 @@ The simulated customer speaks at 440 Hz and the browser's microphone at 1000 Hz.
 
 Twilio and the mail server are played by `fake-twilio.ts` (port 8190) and `fake-mail.ts` (port 8191), started by the tests that need them.
 
+Speech to text is played by `fake-speech.ts`, a container of the test stack that writes words where it hears those tones. `speech.spec.ts` uses the real `stt` instead, with sentences read by the voice service. It runs **on demand, not on GitHub**: 650 MB to download at each run and 1.4 GB of memory, for an engine that only changes when we change it. Run it after touching `infra/stt`, the recorder or the transcripts:
+
+```bash
+export SPEECH=1 COMPOSE_PROFILES=sim,garage,speech SPEECH_URL=http://stt:8000/v1
+make e2e-up && pnpm e2e speech.spec.ts
+```
+
 A test that passes here and fails on GitHub is often a question of speed: `SLOW=8 CI=1 pnpm e2e` slows the browser down 8 times, with GitHub's settings.
 
 `resilience.spec.ts` restarts services in the middle of calls. It runs last, alone.
