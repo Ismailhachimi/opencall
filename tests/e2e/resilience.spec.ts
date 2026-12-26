@@ -4,7 +4,6 @@ import {
   heardByAgent,
   heardByPhone,
   loudness,
-  ok,
   sql,
   test,
   toneShare,
@@ -54,16 +53,16 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
-test('the speech service is down and the queue is lost: calls are written down later', async ({ world }) => {
+test('the speech service is down and the queue is lost: messages are written down later', async ({
+  world,
+}) => {
   test.setTimeout(120_000);
-  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  await world.addNumber();
   await transcribeCalls(world);
   docker('stop', '-t', '0', 'opencall-e2e-speech-1');
-  const callId = await (async () => {
-    const data = { numberId: world.number.id, to: '+33199000004' };
-    return (await ok(world.owner.api.post('/api/calls', { data }))).callId as string;
-  })();
-  await world.lastCall((c) => c.recordings[0]?.status === 'ready');
+  // A call without a sound is never sent to the service, so somebody has to speak.
+  await voicemail(world);
+  const { id: callId } = await world.lastCall();
   const row = () => sql(`select status, reason from transcripts where call_id = '${callId}'`);
   await expect.poll(row, { timeout: 30_000 }).toBe('pending|unavailable');
 
@@ -74,7 +73,9 @@ test('the speech service is down and the queue is lost: calls are written down l
   await expect
     .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
     .toBe(200);
-  expect(await transcriptsOf(world, callId)).toMatchObject([{ status: 'done', reason: null }]);
+  const [transcript] = await transcriptsOf(world, callId);
+  expect(transcript).toMatchObject({ status: 'done', reason: null });
+  expect(transcript!.segments[0]!.text).toContain('bonjour');
 });
 
 test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
