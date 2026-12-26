@@ -11,7 +11,6 @@ import {
 } from '@opencall/contracts';
 import { createDb, schema } from '@opencall/db';
 import { eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CallsController } from '../calls/calls.controller.js';
 import { CallViews } from '../calls/views.js';
@@ -24,7 +23,7 @@ import { Callbacks } from './callbacks.js';
 import { Lists } from './lists.js';
 import { Weekly } from './weekly.js';
 
-// Needs a database of its own: TEST_DATABASE_URL=postgres://... pnpm test. GitHub gives one.
+// Needs an empty database: TEST_DATABASE_URL=postgres://... pnpm test. GitHub gives one.
 const url = process.env.TEST_DATABASE_URL;
 
 const office: BusinessHours = Object.fromEntries(
@@ -44,10 +43,6 @@ describe.skipIf(!url)('reports', () => {
   const weekly = new Weekly(db, callbacks);
   const lists = new Lists(db, views);
 
-  beforeAll(async () => {
-    const migrationsFolder = new URL('../../../../packages/db/migrations', import.meta.url).pathname;
-    await migrate(db, { migrationsFolder });
-  });
   afterAll(() => pool.end());
 
   /** An organization with people and two numbers, the first one open from 9 to 18 on working days. */
