@@ -51,7 +51,11 @@ test('nobody online: the caller hears the greeting and leaves a message', async 
   expect(toneShare(said.slice(0, 8000), 8000, 440), 'the message starts with the caller').toBeGreaterThan(
     0.8,
   );
-  expect(loudness(heardByPhone(world.caller).slice(8000, 16_000)), 'the greeting').toBeGreaterThan(0.01);
+  // Whenever it began. The beep alone lasts much less than that.
+  const heard = heardByPhone(world.caller);
+  const blocks = Array.from({ length: heard.length / 400 }, (_, i) => heard.slice(i * 400, (i + 1) * 400));
+  const loudMs = blocks.filter((b) => loudness(b) > 0.01).length * 50;
+  expect(loudMs, 'the greeting').toBeGreaterThan(700);
   const audio = await world.owner.api.get(`/api/calls/${call.id}/recordings/${call.recordings[0]!.id}`, {
     headers: { Range: 'bytes=0-99' },
   });
