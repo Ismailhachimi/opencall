@@ -1,5 +1,5 @@
 # One file for the three apps: `docker build --target api|media|web .`
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
 RUN npm i -g pnpm@11.6.0
 WORKDIR /repo
@@ -26,7 +26,7 @@ COPY apps/api apps/api
 RUN pnpm --filter @opencall/api build \
  && pnpm --filter @opencall/api deploy --prod --legacy /out
 
-FROM node:24-alpine AS api
+FROM node:26-alpine AS api
 RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=production
 WORKDIR /app
@@ -37,7 +37,7 @@ EXPOSE 4000
 CMD ["node", "--enable-source-maps", "dist/main.js"]
 
 # --- Media worker: its native WebRTC library needs glibc, so no Alpine ---
-FROM node:24-slim AS media-build
+FROM node:26-slim AS media-build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm i -g pnpm@11.6.0
 WORKDIR /repo
@@ -53,7 +53,7 @@ RUN --mount=type=cache,id=pnpm-slim,target=/pnpm/store pnpm install --frozen-loc
 RUN pnpm --filter @opencall/contracts --filter @opencall/media build \
  && pnpm --filter @opencall/media deploy --prod --legacy /out
 
-FROM node:24-slim AS media
+FROM node:26-slim AS media
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
@@ -66,7 +66,7 @@ FROM packages AS web-build
 COPY apps/web apps/web
 RUN pnpm --filter @opencall/web build
 
-FROM node:24-alpine AS web
+FROM node:26-alpine AS web
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=web-build /repo/apps/web/.next/standalone .
