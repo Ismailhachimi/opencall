@@ -40,8 +40,16 @@ export const callSetInput = weekInput.extend({
   memberId: z.uuid().optional(),
   /** Trends and the weekday by hour grid look at several weeks, ending with `week`. */
   weeks: z.coerce.number().int().min(1).max(12).default(1),
+  /** The last call of the previous page. */
+  before: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(40),
 });
 export type CallSetInput = z.infer<typeof callSetInput>;
+/** The same calls as a file. French uses a semicolon between columns: this is what Excel expects there. */
+export const callExportInput = callSetInput
+  .omit({ before: true, limit: true })
+  .extend({ language: z.enum(['fr', 'en']).default('fr') });
+export type CallExportInput = z.infer<typeof callExportInput>;
 
 /** Compared with the same moment of the week before. */
 export interface Count {
@@ -90,7 +98,10 @@ export interface WeeklyReport {
     openHours: { from: number; to: number; weekdays: number[] };
   };
   reach: { weeks: { week: string; dialled: number; reached: number }[] };
-  /** Null when nothing is analysed. `analysed` of `conversations`. */
+  /**
+   * Null when nothing is analysed, and under 4 people or 20 analysed conversations. `analysed` of `conversations`.
+   * The topic without id gathers the conversations that match none.
+   */
   topics: {
     analysed: number;
     conversations: number;
@@ -98,20 +109,28 @@ export interface WeeklyReport {
       id: string | null;
       name: string;
       value: number;
-      previous: number;
+      /** Null: last week had too few calls or people to say. */
+      previous: number | null;
       quotes: { text: string; callId: string; atMs: number }[];
     }[];
   } | null;
+  /** Null too when the page shows one team or one number: two such pages could be compared to describe one person. */
   nextSteps: {
     analysed: number;
-    dated: Count;
+    /** The others are the set `next_step.none`: no next step, or one without a date. */
+    dated: { value: number; previous: number | null };
+    lateCount: number;
+    /** The twenty oldest. `due` is a day, such as 2026-12-18. */
     late: { callId: string; who: string; text: string; due: string }[];
   } | null;
-  /** Customer sentiment for the whole team. Null under 4 people or 20 calls: it would describe somebody. */
+  /** Customer sentiment for the whole organization. Null in the same cases as `nextSteps`. */
   sentiment: { positive: number; neutral: number; negative: number; unclear: number } | null;
-  /** Alphabetical. Counts only: nothing here comes from a model. */
+  /**
+   * Alphabetical. Counts only: nothing here comes from a model. `usual` is the middle of their four weeks before, up
+   * to the same moment. Null: new here. `owed` counts the people of the list "To call back" they took.
+   */
   people: { id: string; name: string; conversations: number; usual: number | null; owed: number }[];
-  /** Drawn at random, not chosen by a model. */
+  /** Drawn at random, not chosen by a model: one recorded conversation for each past day of the week, five at most. */
   toHear: {
     callId: string;
     who: string;
@@ -132,6 +151,7 @@ export interface CallbacksView {
     remote: string;
     who: string;
     text: string;
+    /** A day, such as 2026-12-18. */
     due: string | null;
     agent: PersonRef | null;
   }[];
