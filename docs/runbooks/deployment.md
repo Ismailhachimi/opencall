@@ -52,7 +52,9 @@ Do them from the first day: [backup.md](backup.md).
 
 ## Updating
 
-Get the new code, then `make up`. Migrations run by themselves. Restarting the API does not cut calls, but recreating LiveKit or the SIP bridge does: update when nobody is on the phone.
+Get the new code, then `make up`. Migrations run by themselves. Make a [backup](backup.md) before. Restarting the API does not cut calls, but recreating LiveKit or the SIP bridge does: update when nobody is on the phone.
+
+**From a version without "Recording and privacy" in the settings:** old recordings and calls were kept for ever, and now have an age. Nothing is deleted for its age during the 30 days after the update. In that time, open Settings > Recording and privacy, choose how long to keep each thing (180 days at most for recordings), and download what you must keep longer. Saving the periods applies them within the hour. The page shows the date.
 
 ## Growing
 

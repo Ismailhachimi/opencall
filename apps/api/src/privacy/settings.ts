@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import type { PrivacyInput, PrivacyView } from '@opencall/contracts';
+import { KEEP_DAYS, type PrivacyInput, type PrivacyView } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { eq } from 'drizzle-orm';
 import type { Context } from '../auth/context.js';
@@ -8,6 +8,7 @@ import { DB } from '../common/infra.module.js';
 const { privacySettings, members, user } = schema;
 export type PrivacyRow = typeof privacySettings.$inferSelect;
 
+const PERIODS = Object.keys(KEEP_DAYS) as (keyof typeof KEEP_DAYS)[];
 const ANALYSES = ['summaries', 'sentiment', 'coaching'] as const;
 
 /** What an organization decided about recordings and what is made of them. Everything is off until then. */
@@ -36,6 +37,7 @@ export class PrivacySettings {
     const { workspaceId: _, updatedAt: __, ...values } = row;
     return {
       ...values,
+      expireFrom: row.expireFrom && row.expireFrom > new Date() ? row.expireFrom.toISOString() : null,
       staffInformedAt: row.staffInformedAt?.toISOString() ?? null,
       staffInformedBy: by?.name ?? null,
     };
@@ -46,6 +48,8 @@ export class PrivacySettings {
     const next: PrivacyRow = { ...before, ...input };
     next.noticeUrl ||= null;
     next.privacyContact ||= null;
+    // Somebody has chosen: no need to wait any longer.
+    if (PERIODS.some((key) => input[key] !== undefined)) next.expireFrom = null;
     if (staffInformed) {
       next.staffInformedAt = new Date();
       next.staffInformedBy = ctx.memberId;

@@ -297,10 +297,13 @@ export class CallsController {
       }
     }
     await this.db.transaction(async (tx) => {
-      await tx
+      const [kept] = await tx
         .update(calls)
         .set({ holdUntil, holdReason: holdUntil ? reason : null })
-        .where(eq(calls.id, id));
+        .where(and(eq(calls.id, id), eq(calls.workspaceId, ctx.workspaceId)))
+        .returning({ id: calls.id });
+      // Deleted at its age while this request waited.
+      if (!kept) throw new NotFoundException();
       await tx.insert(callEvents).values({
         callId: id,
         type: holdUntil ? 'kept' : 'released',

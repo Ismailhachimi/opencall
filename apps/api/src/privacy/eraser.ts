@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, eq, inArray, isNotNull, isNull, notExists, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, notExists, or, type SQL } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
 import { Storage } from '../common/storage.js';
 
@@ -16,6 +16,9 @@ const {
   notes,
 } = schema;
 
+/** Calls that are locked together while their files are deleted. */
+export const AT_ONCE = 100;
+
 /** Not only written by a person: that is like a note, and stays when recording is refused. */
 export const madeByModel = or(isNull(callInsights.correctedAt), isNotNull(callInsights.model));
 
@@ -29,7 +32,10 @@ export class Eraser {
     private readonly storage: Storage,
   ) {}
 
-  /** Files, then rows and their transcripts. A file that resists keeps its row, for the next time. */
+  /**
+   * Files, then rows and their transcripts. A file that resists keeps its row, for the next time. Outside any
+   * transaction: the others must see at once that the row is gone.
+   */
   async recordings(rows: { id: string; file: string }[]): Promise<number> {
     if (!rows.length) return 0;
     const gone: string[] = [];
@@ -50,6 +56,21 @@ export class Eraser {
     // Somebody silencing a card number may have put a file back before its row was gone. Not after: they look.
     await this.storage.remove(rows.filter((r) => gone.includes(r.id)).map((r) => r.file));
     return gone.length;
+  }
+
+  /**
+   * Takes these calls for the rest of the transaction: somebody who wants to keep one for a dispute waits, then
+   * learns what became of it. Not a full `for update`: a recording being saved at this moment would wait for us
+   * while we wait for it. `AT_ONCE` of them at most, in the order of their ids.
+   */
+  lock(tx: Tx, which: SQL | undefined) {
+    return tx
+      .select({ id: calls.id, holdUntil: calls.holdUntil })
+      .from(calls)
+      .where(which)
+      .orderBy(asc(calls.id))
+      .limit(AT_ONCE)
+      .for('no key update');
   }
 
   recordingsOf(callIds: string[]) {
