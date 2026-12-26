@@ -28,8 +28,8 @@ export function registrationText({ registration }: ConnectionView, t: T) {
     return {
       ok: false,
       text: t(
-        'The registration service of this server is stopped: no call can come in.',
-        'Le service d’inscription de ce serveur est arrêté : aucun appel ne peut arriver.',
+        'The registration service of this server is not started (profile “register”): no call comes in.',
+        'Le service d’inscription de ce serveur n’est pas démarré (profil « register ») : aucun appel n’arrive.',
       ),
     };
   }

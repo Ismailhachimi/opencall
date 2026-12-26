@@ -3,7 +3,7 @@ import { request as http, type IncomingMessage, type RequestOptions } from 'node
 import { request as https } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { UnprocessableEntityException } from '@nestjs/common';
-import { isPrivateAddress } from '../common/public-address.js';
+import { isPrivateAddress } from '../common/private-address.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
