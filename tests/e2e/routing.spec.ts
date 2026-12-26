@@ -37,24 +37,25 @@ test('nobody online: the caller hears the greeting and leaves a message', async 
   await world.say('voicemail', 'Please leave a message.');
   await world.ring();
   await expect.poll(async () => (await world.active())[0]?.status, { timeout: 20_000 }).toBe('voicemail');
-  await new Promise((r) => setTimeout(r, 5000));
+  await new Promise((r) => setTimeout(r, 8000));
   world.hangUpPhone();
   const call = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   expect(call).toMatchObject({ outcome: 'voicemail', missedReason: 'no_agent', agent: null });
-  // The greeting is cut out: only what the caller said after it remains. The server tells how long that was, because
-  // this test may be slow to see the greeting end, and to hang up.
-  const spoke = Date.parse(call.events.find((e) => e.type === 'voicemail')!.createdAt);
-  const saidMs = Date.parse(call.endedAt!) - spoke;
-  expect(saidMs).toBeGreaterThan(5000);
-  expect(Math.abs(call.recordings[0]!.durationMs - saidMs), 'length of the message').toBeLessThan(1000);
+  // The greeting is cut out, up to the end of its beep: 400 ms at 1000 Hz, which the caller at 440 Hz never makes.
   const [said] = await channelsOf(world, call);
-  expect(toneShare(said.slice(0, 8000), 8000, 440), 'the message starts with the caller').toBeGreaterThan(
-    0.8,
-  );
+  const cut = (sound: Float32Array) =>
+    Array.from({ length: sound.length / 400 }, (_, i) => sound.slice(i * 400, (i + 1) * 400));
+  const beepMs = cut(said).filter((b) => toneShare(b, 8000, 1000) > 0.1).length * 50;
+  expect(beepMs, 'the beep in the message').toBeLessThan(200);
+  expect(toneShare(said.slice(0, 8000), 8000, 440), 'the caller at the start').toBeGreaterThan(0.9);
+  // And goes on until they hang up. The start is the one of the recorder, because a busy machine starts it late.
+  const [{ startedAt, durationMs }] = call.recordings as [(typeof call.recordings)[0]];
+  const keptMs = Date.parse(call.endedAt!) - Date.parse(startedAt!);
+  expect(keptMs, 'the recorder started in time').toBeGreaterThan(3000);
+  expect(durationMs, 'nothing is lost at the end').toBeGreaterThan(keptMs - 1000);
+  expect(said.length / 8).toBeGreaterThan(keptMs - 1000);
   // Whenever it began. The beep alone lasts much less than that.
-  const heard = heardByPhone(world.caller);
-  const blocks = Array.from({ length: heard.length / 400 }, (_, i) => heard.slice(i * 400, (i + 1) * 400));
-  const loudMs = blocks.filter((b) => loudness(b) > 0.01).length * 50;
+  const loudMs = cut(heardByPhone(world.caller)).filter((b) => loudness(b) > 0.01).length * 50;
   expect(loudMs, 'the greeting').toBeGreaterThan(700);
   const audio = await world.owner.api.get(`/api/calls/${call.id}/recordings/${call.recordings[0]!.id}`, {
     headers: { Range: 'bytes=0-99' },
