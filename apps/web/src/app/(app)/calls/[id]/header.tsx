@@ -1,40 +1,23 @@
 'use client';
 import type { CallDetailView } from '@opencall/contracts';
-import { ArrowLeft, Check, Phone, RotateCcw } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { useId } from 'react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/conversation';
-import { duration, fullDate, isWithheld, outcomeLabel, phoneName, phonePlace } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
-import { useMe, useMembers } from '@/lib/queries';
-import { fillDialer } from '@/phone/dialer';
-import { run } from '@/phone/run';
+import { useT } from '@/lib/i18n';
+import { useMembers } from '@/lib/queries';
+import { CallButton } from '@/phone/call-back';
 import { useShortcut } from '@/phone/shortcuts';
-import * as phone from '@/phone/store';
-import { usePhone } from '@/phone/store';
-import { Button, Select, Tooltip } from '@/ui/kit';
-import { useMarkDone } from '../../inbox/actions';
+import { Select } from '@/ui/kit';
+import { useMarkDone, useNameOf } from '../../inbox/actions';
+import { CallFacts, PersonFacts } from '../../inbox/facts';
+import { DoneButton, toCallBack } from '../../inbox/person-sheet';
 
-/** Who, the facts in one sentence, and what can be done about it. */
+/** Who, what happened, and what can be done about it. */
 export function Header({ call }: { call: CallDetailView }) {
   const t = useT();
-  const { language } = useLanguage();
-  const country = useMe().data?.workspace?.country;
-  const number = phoneName(call.remote, country, t);
-  const { company, name = number } = call.contact ?? {};
-  const facts = [
-    call.contact && number,
-    phonePlace(call.remote, language),
-    outcomeLabel(call, t),
-    fullDate(call.startedAt, language),
-    !call.endedAt
-      ? null
-      : call.answeredAt
-        ? duration(call.talkSec)
-        : call.waitSec > 0 && t(`waited ${duration(call.waitSec)}`, `a attendu ${duration(call.waitSec)}`),
-    call.number?.label,
-    call.agent && t(`taken by ${call.agent.name}`, `pris par ${call.agent.name}`),
-  ].filter(Boolean);
+  const name = useNameOf();
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-rule px-6 py-3 max-lg:px-4">
       <div className="flex min-w-0 flex-1 basis-80 items-start gap-2">
@@ -46,11 +29,9 @@ export function Header({ call }: { call: CallDetailView }) {
           <ArrowLeft size={18} />
         </Link>
         <div className="min-w-0 max-lg:pt-2">
-          <h1 className="num break-words text-xl">
-            {name}
-            {company && company !== name && <span className="font-normal text-soft"> {company}</span>}
-          </h1>
-          <p className="num break-words text-soft">{facts.join(', ')}</p>
+          <h1 className="num break-words text-xl">{name(call)}</h1>
+          <PersonFacts call={call} />
+          <CallFacts call={call} />
           {call.doNotCall && (
             <p className="mt-1 text-stop">
               {t('This person asked not to be called.', 'Cette personne ne souhaite pas être appelée.')}
@@ -65,8 +46,8 @@ export function Header({ call }: { call: CallDetailView }) {
 
 function Actions({ call }: { call: CallDetailView }) {
   const t = useT();
+  const id = useId();
   const { data: members = [] } = useMembers();
-  const onCall = usePhone((s) => !!s.live.current);
   const done = useMarkDone();
   const assign = useAction('calls', (assigneeId: string | null) =>
     api(`/calls/${call.id}`, { method: 'PATCH', body: { assigneeId } }),
@@ -74,13 +55,16 @@ function Actions({ call }: { call: CallDetailView }) {
   useShortcut('E', () => done.mutate(call), !done.isPending);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-48 max-sm:w-full">
+      <label htmlFor={id} className="text-soft">
+        {t('In charge', 'Responsable')}
+      </label>
+      <span className="w-44 max-sm:flex-1">
         <Select
-          aria-label={t('Person in charge', 'Responsable')}
+          id={id}
           value={call.assignee?.id ?? ''}
           onChange={(e) => assign.mutate(e.target.value || null)}
         >
-          <option value="">{t('Nobody in charge', 'Sans responsable')}</option>
+          <option value="">{t('Nobody', 'Personne')}</option>
           {members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
@@ -88,24 +72,13 @@ function Actions({ call }: { call: CallDetailView }) {
           ))}
         </Select>
       </span>
-      <Button
-        variant="secondary"
-        disabled={onCall || call.doNotCall || isWithheld(call.remote) || !call.remote.startsWith('+')}
-        onClick={() =>
-          call.number ? run(() => phone.dial(call.number!.id, call.remote)) : fillDialer(call.remote)
-        }
-      >
-        <Phone size={16} /> {t('Call back', 'Rappeler')}
-      </Button>
-      <Tooltip
-        label={call.archivedAt ? t('Reopen', 'Rouvrir') : t('Mark done', 'Marquer traité')}
-        shortcut="E"
-      >
-        <Button busy={done.isPending} aria-keyshortcuts="E" onClick={() => done.mutate(call)}>
-          {call.archivedAt ? <RotateCcw size={16} /> : <Check size={16} />}
-          {call.archivedAt ? t('Reopen', 'Rouvrir') : t('Mark done', 'Marquer traité')}
-        </Button>
-      </Tooltip>
+      <CallButton
+        variant={toCallBack(call) ? 'primary' : 'secondary'}
+        to={call.remote}
+        from={call.number?.id}
+        doNotCall={call.doNotCall}
+      />
+      <DoneButton call={call} busy={done.isPending} onClick={() => done.mutate(call)} />
     </div>
   );
 }

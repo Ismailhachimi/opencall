@@ -6,7 +6,7 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { useContacts, useMe } from '@/lib/queries';
 import { Button, Empty, Failure, moveInGroup, SearchField, Skeleton } from '@/ui/kit';
-import { contactAt, letterOf, listName, usePhoneRules } from './data';
+import { contactAt, fullName, letterOf, usePhoneRules } from './data';
 
 /** The server gives no more than this at once. */
 const LIMIT = 500;
@@ -33,7 +33,6 @@ export function ContactList({ selected, onAdd }: { selected: string | null; onAd
           value={typed}
           onChange={setTyped}
           label={t('Search contacts', 'Rechercher un contact')}
-          placeholder={t('Name, company or number', 'Nom, entreprise ou numéro')}
           className="min-w-0 flex-1"
         />
         <Button variant="secondary" onClick={onAdd} aria-label={t('New contact', 'Nouveau contact')}>
@@ -110,7 +109,7 @@ function Row({
 }) {
   const t = useT();
   const country = useMe().data?.workspace?.country;
-  const name = listName(c);
+  const name = fullName(c);
   return (
     <li className="border-b border-rule">
       <Link
@@ -124,7 +123,14 @@ function Row({
         }`}
       >
         <span className="truncate">
-          <span className="font-semibold">{name}</span>
+          {/* The bold word is the one that the list follows. */}
+          {c.firstName && c.lastName ? (
+            <>
+              {c.firstName} <span className="font-semibold">{c.lastName}</span>
+            </>
+          ) : (
+            <span className="font-semibold">{name}</span>
+          )}
           {c.company && c.company !== name && <span className="text-soft"> {c.company}</span>}
         </span>
         <span className="num whitespace-nowrap text-right text-soft">

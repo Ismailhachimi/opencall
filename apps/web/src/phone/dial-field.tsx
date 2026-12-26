@@ -96,7 +96,7 @@ export function DialField({ className = '' }: { className?: string }) {
         autoComplete="off"
         enterKeyHint="search"
         value={to}
-        placeholder={t('Name, company or number', 'Nom, entreprise ou numéro')}
+        placeholder={t('Name or number to call', 'Nom ou numéro à appeler')}
         onChange={(e) => {
           useDialer.setState({
             to: e.target.value,
@@ -155,9 +155,13 @@ export function DialField({ className = '' }: { className?: string }) {
         hidden={!found.length}
         className="absolute left-0 top-full z-30 mt-1 w-full min-w-72 border border-field bg-paper text-ink"
       >
-        {empty && (
+        {found.length > 0 && (empty || asked) && (
           <div role="presentation" className="border-b border-rule px-3 py-1.5 text-sm text-soft">
-            {t('Last calls', 'Derniers appels')}
+            {empty
+              ? t('Last calls', 'Derniers appels')
+              : digits
+                ? t('This number is not complete. Did you mean:', 'Ce numéro est incomplet. Est-ce :')
+                : t('Choose who to call:', 'Choisissez qui appeler :')}
           </div>
         )}
         {found.map(({ phone, name, company }, i) => (

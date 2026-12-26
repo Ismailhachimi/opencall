@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { useSideBySide } from '@/lib/media';
+import { forgetLastCall, useLastCall } from '@/phone/last-call';
 import { usePhone } from '@/phone/store';
 import { Empty } from '@/ui/kit';
 import { CallList } from './list';
@@ -86,29 +87,21 @@ function useOpenCall() {
     if (stale && address) router.replace('/inbox', { scroll: false });
   }, [stale, address, router]);
 
-  const last = useRef<string>(undefined);
-  const [ended, setEnded] = useState<string>();
-  /** The sheet of the phone that this person has closed, to see the list. */
+  const ended = useLastCall((s) => s.id);
+  /** The sheet of the phone that this person has closed, to see the list. It comes back when the call ends. */
   const [closed, setClosed] = useState<string>();
-  useEffect(() => {
-    if (current) setEnded(undefined);
-    else if (last.current) {
-      setEnded(last.current);
-      setClosed(undefined);
-    }
-    last.current = current;
-  }, [current]);
 
-  const phone = current ?? ended;
   return {
     chosen: stale ? null : address,
-    phone: phone === closed ? undefined : phone,
+    phone: current ? (current === closed ? undefined : current) : ended,
     select: (id: string) => {
+      if (!current) forgetLastCall();
       setChoice((c) => ({ ...c, during: current }));
       router.replace(`/inbox?call=${id}`, { scroll: false });
     },
     leave: () => {
-      setClosed(phone);
+      if (current) setClosed(current);
+      else forgetLastCall();
       router.replace('/inbox', { scroll: false });
     },
   };

@@ -10,6 +10,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 
 - **Old data now gets deleted.** The first version kept everything. Recordings now live 30 days, voicemails 90, calls 365. After the update nothing is deleted for its age during 30 days: choose your periods in Settings, Recording and privacy.
 - **Numbers that recorded calls stop recording** until they have a notice that callers hear, and a written reason if every call is recorded. Set it number by number.
+- `GET /api/calls?view=todo` no longer lists calls of ours that nobody picked up, nor missed calls of people we have spoken with since. They are in `view=all`. `waitSec` of a voicemail stops when the message begins.
 - The page and the route of analytics are gone: `GET /api/reports/weekly` replaces `GET /api/analytics`.
 - Webhooks: the new event `contact.erased` is added to those you have. It carries `numbers` and no `call`.
 - With one key for every organization of the server, all of them together stop at 100 dollars a month: `AI_SERVER_MONTHLY_LIMIT_USD`. Raise it if one organization alone may spend more.
@@ -18,7 +19,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 ### New
 
 - New interface: a phone bar that never moves, a key for every action, new colours and typefaces, light and dark
-- Missed calls are people to call back, taken by a colleague
+- Missed calls are people to call back, taken by a colleague or planned for a day. Done can be undone, one by one or together
 - Transcripts made on your own server, optional, both voices apart
 - With a language model of your choice, optional: summary, promises, reason of the call, mood of the customer, each with the words that prove it. The spending is counted and limited
 - Private advice after a call, and a progress page, for the salesperson alone

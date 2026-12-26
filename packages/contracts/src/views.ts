@@ -179,7 +179,10 @@ export interface CallView {
   endedAt: string | null;
   archivedAt: string | null;
   talkSec: number;
+  /** Until somebody answered, the voicemail began or the caller left. */
   waitSec: number;
+  /** Length of the message that the caller left, if any. */
+  voicemailSec: number;
   hasRecording: boolean;
   capture: CallCapture;
   /** Why this person called, in one line: the most recent of a note, the words of a voicemail and the summary. */

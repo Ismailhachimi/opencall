@@ -206,7 +206,7 @@ test('to handle: who waits, what was promised, what is left to file', async ({ w
     return route.fulfill({ status: 200 });
   });
   await page.goto('/inbox');
-  for (const title of ['To call back', 'Promised on the phone', 'To file']) {
+  for (const title of ['To call back', 'Promised or planned', 'To file']) {
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
   }
   const [first, second] = [page.getByTestId('callback-row').first(), page.getByTestId('callback-row').last()];

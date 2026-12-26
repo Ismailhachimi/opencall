@@ -38,6 +38,7 @@ test('from sign-up to the first call, using only the screens', async ({ page }) 
   await page.getByLabel('Last name').fill('Dupont');
   await page.getByRole('dialog').getByRole('button', { name: 'Save contact' }).click();
   await expect(page.getByTestId('call-row')).toContainText('Marie Dupont');
+  await page.getByRole('button', { name: 'Write a longer note' }).click();
   await page.getByLabel('New note').fill('Wants a quote');
   await page.getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByRole('article').getByText('Wants a quote')).toBeVisible();

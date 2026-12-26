@@ -2,15 +2,15 @@ import type { CallView, ContactView, PhoneRuleView } from '@opencall/contracts';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
-/** Surnames first, as in the order of the list. */
-export const listName = (c: ContactView) =>
+/** What the list is sorted by: surnames first. */
+const sortName = (c: ContactView) =>
   [c.lastName, c.firstName].filter(Boolean).join(' ') || c.company || c.phones[0]!;
 /** As one says it. */
 export const fullName = (c: ContactView) =>
   [c.firstName, c.lastName].filter(Boolean).join(' ') || c.company || c.phones[0]!;
 /** The letter under which the list puts somebody: É goes with E, and what is not a letter goes under #. */
 export function letterOf(c: ContactView): string {
-  const letter = listName(c).normalize('NFD').charAt(0).toUpperCase();
+  const letter = sortName(c).normalize('NFD').charAt(0).toUpperCase();
   return /[A-Z]/.test(letter) ? letter : '#';
 }
 

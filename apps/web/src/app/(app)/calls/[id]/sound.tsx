@@ -165,7 +165,7 @@ function Keeping() {
   if (call.holdUntil) {
     const date = day(call.holdUntil);
     text = t(`Kept for a dispute until ${date}`, `Conservé pour un litige jusqu’au ${date}`);
-  } else if (until) text = t(`Deleted on ${day(until)}`, `Effacé le ${day(until)}`);
+  } else if (until) text = t(`Will be deleted on ${day(until)}`, `Sera effacé le ${day(until)}`);
   const link = 'link inline-flex h-8 items-center gap-1.5 max-lg:h-11 max-lg:min-w-11 max-lg:justify-center';
   const url = (id: string) => `/api/calls/${call.id}/recordings/${id}?download`;
   return (

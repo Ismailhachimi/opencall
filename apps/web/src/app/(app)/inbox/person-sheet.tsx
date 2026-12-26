@@ -1,32 +1,31 @@
 'use client';
 import type { CallDetailView, CallView } from '@opencall/contracts';
-import { ArrowLeft, Check, Phone, RotateCcw, UserPlus } from 'lucide-react';
+import { ArrowLeft, Check, RotateCcw, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { type Ref, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import {
-  clock,
+  asksWhy,
+  dayName,
   duration,
-  fullDate,
   isWithheld,
+  needsAttention,
   outcomeLabel,
   phoneName,
-  phonePlace,
   reasonText,
   when,
 } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCall, useMe, useMembers, useOtherCalls } from '@/lib/queries';
-import { fillDialer } from '@/phone/dialer';
-import { run } from '@/phone/run';
+import { CallButton } from '@/phone/call-back';
 import { useShortcut } from '@/phone/shortcuts';
-import * as phone from '@/phone/store';
 import { usePhone } from '@/phone/store';
+import { CallSign } from '@/ui/call-sign';
 import { Button, Dialog, Empty, Failure, SectionTitle, Select, Skeleton, Tooltip } from '@/ui/kit';
-import { toast } from '@/ui/toast';
 import { ContactForm } from '../contacts/contact-form';
-import { useCallAction, useMarkDone } from './actions';
-import { EndOfCall } from './end-of-call';
+import { useCallAction, useMarkDone, usePlanCallBack } from './actions';
+import { DayInput, EndOfCall, nextWorkingDay } from './end-of-call';
+import { CallFacts, PersonFacts } from './facts';
 import { Guide } from './guide';
 import { KnowledgeSearch } from './knowledge-search';
 import { Notes } from './notes';
@@ -34,7 +33,7 @@ import { Players } from './player';
 import { Tags } from './tags';
 import { WhereItStands } from './where-it-stands';
 
-interface Queue {
+export interface Queue {
   /** The call to open once this one is done, if there is one. */
   next: () => string | undefined;
   onNext: (id: string) => void;
@@ -85,24 +84,23 @@ function Sheet({
   const me = useMe().data?.member?.id;
   const current = live?.id === call.id ? live : null;
   const others = useOtherCalls(call).data ?? [];
-  const asks =
-    !!call.endedAt && call.outcome === 'answered' && !call.why && !call.archivedAt && call.agent?.id === me;
+  const asks = asksWhy(call, me);
   return (
     <>
-      <Header call={call} heading={heading} {...queue} />
-      {asks && <EndOfCall call={call} />}
+      <Header call={call} asks={asks} heading={heading} {...queue} />
+      {asks && <EndOfCall call={call} {...queue} />}
       <WhereItStands call={call} others={others} />
       {/* Not during the call: each hold ends a recording, and the notes would move under the fingers. */}
       {call.endedAt && <Players call={call} />}
       {/* What is written during the call on the left, what is looked up on the right. */}
       <div className="mt-6 grid gap-x-10 gap-y-6 @3xl:grid-cols-2">
         <div className="grid content-start gap-6">
-          <Notes call={call} />
+          <Notes call={call} later={asks} />
           {current?.guidePath && <Guide key={call.id} path={current.guidePath} callId={call.id} />}
         </div>
         <div className="grid content-start gap-6">
           <KnowledgeSearch />
-          <FollowUp call={call} />
+          <FollowUp call={call} asks={asks} />
         </div>
       </div>
       <Others calls={others} />
@@ -112,58 +110,32 @@ function Sheet({
 
 function Header({
   call,
+  asks,
   heading,
   next,
   onNext,
-}: { call: CallDetailView; heading: Ref<HTMLHeadingElement> } & Queue) {
+}: { call: CallDetailView; asks: boolean; heading: Ref<HTMLHeadingElement> } & Queue) {
   const t = useT();
-  const { language } = useLanguage();
   const { data: me } = useMe();
-  const onCall = usePhone((s) => !!s.live.current);
   const done = useMarkDone();
   const [adding, setAdding] = useState(false);
   const number = phoneName(call.remote, me?.workspace?.country, t);
-  const withheld = isWithheld(call.remote);
-  const name = call.contact?.name ?? number;
   const over = !!call.endedAt;
   const toggleDone = () => {
     // Asked now: the list has changed when the answer comes.
     const following = call.archivedAt ? undefined : next();
-    done.mutate(call, {
-      onSuccess: () => {
-        if (!following) return;
-        toast(t(`${name}: done`, `${name} : traité`));
-        onNext(following);
-      },
-    });
+    done.mutate(call, { onSuccess: () => following && onNext(following) });
   };
-  useShortcut('E', toggleDone, over && !done.isPending);
-  const facts = [
-    outcomeLabel(call, t),
-    fullDate(call.startedAt, language),
-    call.answeredAt
-      ? duration(call.talkSec)
-      : call.waitSec > 0 && t(`waited ${duration(call.waitSec)}`, `a attendu ${duration(call.waitSec)}`),
-    call.number?.label,
-    call.agent?.name,
-  ].filter(Boolean);
+  // While the sheet asks why the person called, the answer files the call.
+  useShortcut('E', toggleDone, over && !asks && !done.isPending);
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1 basis-72">
         <h2 ref={heading} tabIndex={-1} className="num break-words text-xl outline-none">
-          {name}
+          {call.contact?.name ?? number}
         </h2>
-        <p className="num flex flex-wrap items-center gap-x-4 text-soft">
-          {withheld
-            ? t('This number cannot be called back.', 'Ce numéro ne peut pas être rappelé.')
-            : [
-                call.contact && call.contact.company !== name && call.contact.company,
-                call.contact && number,
-                phonePlace(call.remote, language),
-              ]
-                .filter(Boolean)
-                .join(', ')}
-          {!call.contact && !withheld && (
+        <PersonFacts call={call}>
+          {!call.contact && !isWithheld(call.remote) && (
             <button
               type="button"
               onClick={() => setAdding(true)}
@@ -172,18 +144,17 @@ function Header({
               <UserPlus size={16} /> {t('Save as contact', 'Enregistrer le contact')}
             </button>
           )}
-        </p>
+        </PersonFacts>
         {over && (
-          <p className="num mt-1">
-            {facts.join(', ')}.{' '}
-            <Link href={`/calls/${call.id}`} className="link whitespace-nowrap">
+          <CallFacts call={call}>
+            <Link href={`/calls/${call.id}`} className="link ml-2 whitespace-nowrap text-ink">
               {t('Open the call', 'Ouvrir l’appel')}
             </Link>
-          </p>
+          </CallFacts>
         )}
         {!over && call.agent && call.agent.id !== me?.member?.id && (
           <p className="mt-1">
-            {t(`On the phone with ${call.agent.name}.`, `En ligne avec ${call.agent.name}.`)}
+            {t(`On the phone with ${call.agent.name}.`, `Au téléphone avec ${call.agent.name}.`)}
           </p>
         )}
         {call.doNotCall && (
@@ -194,24 +165,13 @@ function Header({
       </div>
       {over && (
         <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            disabled={onCall || call.doNotCall || withheld || !call.remote.startsWith('+')}
-            onClick={() =>
-              call.number ? run(() => phone.dial(call.number!.id, call.remote)) : fillDialer(call.remote)
-            }
-          >
-            <Phone size={16} /> {t('Call back', 'Rappeler')}
-          </Button>
-          <Tooltip
-            label={call.archivedAt ? t('Reopen', 'Rouvrir') : t('Mark done', 'Marquer traité')}
-            shortcut="E"
-          >
-            <Button busy={done.isPending} aria-keyshortcuts="E" onClick={toggleDone}>
-              {call.archivedAt ? <RotateCcw size={16} /> : <Check size={16} />}
-              {call.archivedAt ? t('Reopen', 'Rouvrir') : t('Mark done', 'Marquer traité')}
-            </Button>
-          </Tooltip>
+          <CallButton
+            variant={toCallBack(call) ? 'primary' : 'secondary'}
+            to={call.remote}
+            from={call.number?.id}
+            doNotCall={call.doNotCall}
+          />
+          {!asks && <DoneButton call={call} busy={done.isPending} onClick={toggleDone} />}
         </div>
       )}
       <Dialog open={adding} onClose={() => setAdding(false)} title={t('New contact', 'Nouveau contact')}>
@@ -221,7 +181,29 @@ function Header({
   );
 }
 
-function FollowUp({ call }: { call: CallDetailView }) {
+/** Somebody waits: calling comes before filing. */
+export const toCallBack = (call: CallView) => needsAttention(call) && !call.archivedAt;
+
+/** Going back is never the thing to do next. */
+export function DoneButton({ call, busy, onClick }: { call: CallView; busy: boolean; onClick: () => void }) {
+  const t = useT();
+  const label = call.archivedAt ? t('Reopen', 'Rouvrir') : t('Mark done', 'Marquer traité');
+  return (
+    <Tooltip label={label} shortcut="E">
+      <Button
+        variant={call.archivedAt || toCallBack(call) ? 'secondary' : 'primary'}
+        busy={busy}
+        aria-keyshortcuts="E"
+        onClick={onClick}
+      >
+        {call.archivedAt ? <RotateCcw size={16} /> : <Check size={16} />}
+        {label}
+      </Button>
+    </Tooltip>
+  );
+}
+
+function FollowUp({ call, asks }: { call: CallDetailView; asks: boolean }) {
   const t = useT();
   const { data: members = [] } = useMembers();
   const update = useCallAction((body: { assigneeId?: string | null; tagIds?: string[] }) =>
@@ -245,10 +227,53 @@ function FollowUp({ call }: { call: CallDetailView }) {
             </option>
           ))}
         </Select>
+        {/* The question at the top of the sheet asks it already. */}
+        {call.endedAt && !asks && !isWithheld(call.remote) && (
+          <>
+            <span className="text-soft">{t('Call back on', 'Rappeler le')}</span>
+            <CallBackDay call={call} />
+          </>
+        )}
         <span className="self-start pt-1.5 text-soft">{t('Tags', 'Étiquettes')}</span>
         <Tags call={call} onChange={(tagIds) => update.mutate({ tagIds })} />
       </div>
     </section>
+  );
+}
+
+/** Any call can end with "call me on Tuesday", and somebody we missed can wait for a better day. */
+function CallBackDay({ call }: { call: CallDetailView }) {
+  const t = useT();
+  const { language } = useLanguage();
+  const plan = usePlanCallBack(call);
+  const [day, setDay] = useState<string | null>(null);
+  const step = call.insight?.nextStep;
+  const due = step && !step.doneAt ? step.due : null;
+  if (day === null)
+    return (
+      <span>
+        {due && <span className="num mr-3 font-semibold">{dayName(due, language, t)}</span>}
+        <button type="button" className="link max-lg:h-11" onClick={() => setDay(due ?? nextWorkingDay())}>
+          {due ? t('Change the day', 'Changer le jour') : t('Choose a day', 'Choisir un jour')}
+        </button>
+      </span>
+    );
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        plan.mutate(day, { onSuccess: () => setDay(null) });
+      }}
+    >
+      <DayInput value={day} onChange={setDay} />
+      <Button type="submit" busy={plan.isPending}>
+        {t('Keep this day', 'Noter ce jour')}
+      </Button>
+      <Button variant="ghost" onClick={() => setDay(null)}>
+        {t('Cancel', 'Annuler')}
+      </Button>
+    </form>
   );
 }
 
@@ -260,20 +285,21 @@ function Others({ calls }: { calls: CallView[] }) {
   return (
     <section className="mt-8">
       <SectionTitle level="h3" under>
-        {t('Other calls', 'Autres échanges')}
+        {t('Other calls', 'Autres appels')}
       </SectionTitle>
       <ul>
         {calls.map((c) => (
           <li key={c.id} className="border-b border-rule">
             <Link
               href={`/calls/${c.id}`}
-              className="num grid min-h-9 grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-3 hover:bg-well max-lg:min-h-11"
+              className="num grid min-h-9 grid-cols-[72px_14px_minmax(0,1fr)_auto] items-center gap-3 hover:bg-well max-lg:min-h-11"
             >
               <time dateTime={c.startedAt} className="text-soft">
                 {when(c.startedAt, language)}
               </time>
+              <CallSign call={c} />
               <span className="truncate">{reasonText(c, t) ?? outcomeLabel(c, t)}</span>
-              <span className="text-soft">{c.talkSec > 0 && clock(c.talkSec)}</span>
+              <span className="text-soft">{c.talkSec > 0 && duration(c.talkSec)}</span>
             </Link>
           </li>
         ))}

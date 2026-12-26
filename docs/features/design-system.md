@@ -12,7 +12,7 @@ A **precision instrument**, for people who are on the phone all day: controls st
 | yellow, whole          | it rings and you can answer |
 | dark                   | you are on a call           |
 
-- **Nothing on screen that cannot serve now.** At rest there is a field, Call and the line. Mute, Hold, Keys, Transfer and Hang up come with the call, Decline with the ringing.
+- **Nothing on screen that cannot serve now.** At rest there is a field, Call and the line. Mute, Keys and Hang up come with the call, Hold, Transfer and the recording key with the answer, Decline with the ringing.
 - **What stays keeps its place.** The green slot is Call, then Answer, then the timer. The red slot is Decline, then Hang up. The recording key comes first in its row, so that the others do not move.
 - **Call is never dimmed.** With nothing to call, it opens the last people, or says what is missing.
 - A number always has a country: `PhoneInput` to write one, `phonePlace` next to one.

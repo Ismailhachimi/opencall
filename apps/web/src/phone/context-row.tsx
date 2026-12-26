@@ -1,12 +1,15 @@
 'use client';
 import type { LiveState } from '@opencall/contracts';
 import { MicOff } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { clock, phoneName } from '@/lib/format';
+import { asksWhy, clock, phoneName } from '@/lib/format';
 import { type T, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
-import { useActiveCalls, useMe } from '@/lib/queries';
+import { useActiveCalls, useCall, useMe } from '@/lib/queries';
 import { Button } from '@/ui/kit';
+import { forgetLastCall, useLastCall } from './last-call';
 import { Notice } from './recording-panel';
 import { run } from './run';
 import * as phone from './store';
@@ -53,6 +56,7 @@ export function ContextRow() {
       {others.map((call) => (
         <Another key={call.id} call={call} />
       ))}
+      {!ringing.length && <Ended />}
     </>
   );
 }
@@ -187,6 +191,45 @@ function Transfer({ call }: { call: Current }) {
         {t(
           'The caller hears music and cannot hear you.',
           'L’appelant écoute la musique et ne vous entend pas.',
+        )}
+      </span>
+    </Row>
+  );
+}
+
+/** We hung up on another page than that of the calls: the question of the end is asked here, once. */
+function Ended() {
+  const t = useT();
+  const { data: me } = useMe();
+  const page = usePathname();
+  const id = useLastCall((s) => s.id);
+  const { data: call } = useCall(id ?? null);
+  if (!id || !call || !asksWhy(call, me?.member?.id)) return null;
+  if (page.startsWith('/inbox') || page === `/calls/${id}`) return null;
+  const who = call.contact?.name ?? phoneName(call.remote, me?.workspace?.country, t);
+  return (
+    <Row
+      dark={false}
+      role="status"
+      data-testid="ended"
+      actions={
+        <>
+          <Link
+            href="/inbox"
+            className="flex h-8 items-center rounded-md bg-ink px-3 font-semibold text-paper max-lg:h-11"
+          >
+            {t('Write it down', 'Le noter')}
+          </Link>
+          <Button variant="ghost" onClick={forgetLastCall}>
+            {t('Not now', 'Pas maintenant')}
+          </Button>
+        </>
+      }
+    >
+      <span className="num">
+        {t(
+          `Your call with ${who} has ended. Why this call?`,
+          `Votre appel avec ${who} est terminé. Pourquoi cet appel ?`,
         )}
       </span>
     </Row>

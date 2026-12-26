@@ -58,14 +58,15 @@ export function WhereItStands({ call, others }: { call: CallDetailView; others: 
       <SectionTitle level="h3">{t('Where things stand', 'Où en est-on')}</SectionTitle>
       <ul>
         {lines.map((line) => (
-          <Standing key={line.id} {...line} />
+          // Once the call is filed, this is what is left to do.
+          <Standing key={line.id} main={!!call.archivedAt} {...line} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Standing({ text, owed, due, call, proof }: Line) {
+function Standing({ text, owed, due, call, proof, main }: Line & { main: boolean }) {
   const t = useT();
   const keep = useKeepPromise();
   const { language } = useLanguage();
@@ -75,7 +76,7 @@ function Standing({ text, owed, due, call, proof }: Line) {
   return (
     <li className="num flex items-center justify-between gap-4 border-b border-rule py-2">
       <span>
-        {text.replace(/[.\s]+$/, '')}
+        {text.replace(/[.\s]+$/, '').replace(/\.(\s?[”»])$/, '$1')}
         {due && (
           <span className={left < 0 ? 'text-stop' : left === 0 ? 'text-wait' : 'text-soft'}>
             {left < 0 ? t(`, was due ${day}`, `, attendu ${day}`) : t(`, due ${day}`, `, pour ${day}`)}
@@ -84,11 +85,20 @@ function Standing({ text, owed, due, call, proof }: Line) {
         {/* "15 déc." already ends with one. */}
         {day.endsWith('.') ? ' ' : '. '}
         <Link href={callHref(call.id, proof)} title={proof?.quote} className="link whitespace-nowrap">
-          {proof ? t(`${at}, at ${clock(proof.atMs / 1000)}`, `${at}, à ${clock(proof.atMs / 1000)}`) : at}
+          {proof
+            ? t(
+                `${at}, listen at ${clock(proof.atMs / 1000)}`,
+                `${at}, écouter à ${clock(proof.atMs / 1000)}`,
+              )
+            : at}
         </Link>
       </span>
       {owed && (
-        <Button variant="secondary" busy={keep.isPending} onClick={() => keep.mutate(call.id)}>
+        <Button
+          variant={main ? 'primary' : 'secondary'}
+          busy={keep.isPending}
+          onClick={() => keep.mutate(call.id)}
+        >
           {t('It is done', 'C’est fait')}
         </Button>
       )}

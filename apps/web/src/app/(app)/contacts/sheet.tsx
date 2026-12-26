@@ -1,17 +1,19 @@
 'use client';
 import { type CallView, type ContactView, formatPhone, type PhoneRuleView } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Eraser, Mail, Pencil, Phone, Trash2 } from 'lucide-react';
+import { ArrowLeft, Eraser, Mail, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
-import { clock, dayName, needsAttention, outcomeLabel, phonePlace, reasonText, when } from '@/lib/format';
+import { dayName, duration, needsAttention, outcomeLabel, phonePlace, reasonText, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useSideBySide } from '@/lib/media';
 import { useCan, useMe } from '@/lib/queries';
 import { useUnsaved } from '@/lib/unsaved';
+import { CallButton } from '@/phone/call-back';
 import { fillDialer } from '@/phone/dialer';
+import { CallSign } from '@/ui/call-sign';
 import { Confirm } from '@/ui/confirm';
 import { Button, Dialog, Empty, Failure, SectionTitle, Skeleton, Textarea, Toggle } from '@/ui/kit';
 import { ActionsMenu } from '@/ui/menu';
@@ -98,9 +100,7 @@ function Header({ contact }: { contact: ContactView }) {
         )}
       </div>
       <div className="flex items-center gap-2">
-        <Button disabled={!callable} onClick={() => callable && fillDialer(callable)}>
-          <Phone size={16} /> {t('Call', 'Appeler')}
-        </Button>
+        {callable && <CallButton to={callable}>{t('Call', 'Appeler')}</CallButton>}
         <Button variant="secondary" onClick={() => setOpen('edit')}>
           <Pencil size={16} /> {t('Edit', 'Modifier')}
         </Button>
@@ -299,7 +299,7 @@ function History({ contact }: { contact: ContactView }) {
   const calls = data?.pages.flat();
   return (
     <section className="mt-8">
-      <SectionTitle under>{t('Calls', 'Échanges')}</SectionTitle>
+      <SectionTitle under>{t('Calls', 'Appels')}</SectionTitle>
       {calls?.length ? (
         <ul>
           {calls.map((call) => (
@@ -336,17 +336,20 @@ function CallLine({ call }: { call: CallView }) {
   const facts = [
     call.direction === 'outbound' ? t('We called', 'Nous avons appelé') : t('They called', 'A appelé'),
     call.agent?.name,
-    call.talkSec > 0 && clock(call.talkSec),
+    call.talkSec > 0 && duration(call.talkSec),
+    call.voicemailSec > 0 &&
+      t(`message of ${duration(call.voicemailSec)}`, `message de ${duration(call.voicemailSec)}`),
   ].filter(Boolean);
   return (
     <li className="border-b border-rule">
       <Link
         href={`/calls/${call.id}`}
-        className="num grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-3 py-2 hover:bg-well"
+        className="num grid grid-cols-[72px_14px_minmax(0,1fr)] items-baseline gap-x-3 py-2 hover:bg-well"
       >
         <time dateTime={call.startedAt} className="text-soft">
           {when(call.startedAt, language)}
         </time>
+        <CallSign call={call} />
         <span className="min-w-0">
           <span className="line-clamp-2">
             {reasonText(call, t) ?? (

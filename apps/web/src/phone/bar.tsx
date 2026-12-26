@@ -25,6 +25,7 @@ import { ContextRow, ringText } from './context-row';
 import { DIAL_FORM, DialField, useDialing } from './dial-field';
 import { focusField, useDialer } from './dialer';
 import { Keypad } from './keypad';
+import { useRememberLastCall } from './last-call';
 import { RecordingPanel, useCaptureName } from './recording-panel';
 import { run } from './run';
 import { justTyped, useShortcut } from './shortcuts';
@@ -53,6 +54,8 @@ export function PhoneBar() {
   const [panel, setPanel] = useState<PanelName | null>(null);
   const inside = useRef(false);
   const keys = useKeys(panel, setPanel);
+  useRememberLastCall();
+  useEffect(() => useDialer.setState({ from: localStorage.getItem('opencall:number') ?? '' }), []);
 
   // A panel belongs to one call, in one state.
   const callId = current?.id;
@@ -157,11 +160,14 @@ function Pocket({ keys }: { keys: KeyView[] }) {
   if (ringing) return <FullRinging call={ringing} />;
   if (!current) {
     return (
-      <div className="flex gap-2 px-4 py-2">
-        <DialField className="min-w-0 flex-1" />
-        <span className="flex w-24">
-          <GreenSlot />
-        </span>
+      <div className="px-4 py-2">
+        <div className="flex gap-2">
+          <DialField className="min-w-0 flex-1" />
+          <span className="flex w-24">
+            <GreenSlot />
+          </span>
+        </div>
+        <PocketLine />
       </div>
     );
   }
@@ -291,8 +297,6 @@ function RedSlot() {
 interface KeyView {
   name: string;
   label: string;
-  /** The whole words, when the key has no room for them. */
-  full?: string;
   shortcut: string;
   icon: LucideIcon;
   tone?: string;
@@ -315,8 +319,7 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   const toggle = (which: PanelName) => () => setPanel(panel === which ? null : which);
   const recorded: KeyView = {
     name: 'recording',
-    label: name.short ?? name.full,
-    full: name.full,
+    label: name,
     shortcut: 'R',
     icon: capture === 'recording' ? CircleDot : capture === 'paused' ? CirclePause : Circle,
     tone: capture === 'recording' ? 'text-bar-rec' : capture === 'paused' ? 'text-signal' : undefined,
@@ -367,11 +370,12 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   useShortcut('K', digits.act, on(digits));
   useShortcut('T', transfer.act, on(transfer));
   useShortcut('R', recorded.act, on(recorded));
-  // A call that is not to be recorded has nothing to say about it. First in the row: the others keep their place.
-  return [...(capture === 'none' ? [] : [recorded]), mute, hold, digits, transfer];
+  // Until somebody answers, there is nothing to hold, transfer or record. These come first in the row: the others keep
+  // their place.
+  return [...(talking ? [...(capture === 'none' ? [] : [recorded]), hold, transfer] : []), mute, digits];
 }
 
-function Key({ label, full, shortcut, icon: Icon, tone, off, pressed, open, act }: KeyView) {
+function Key({ label, shortcut, icon: Icon, tone, off, pressed, open, act }: KeyView) {
   const busy = phone.usePhone((s) => s.busy);
   const look = off
     ? 'text-on-bar-soft'
@@ -379,10 +383,9 @@ function Key({ label, full, shortcut, icon: Icon, tone, off, pressed, open, act 
       ? 'bg-on-bar text-on-signal [--focus:var(--on-signal)]'
       : 'bg-bar-key hover:bg-bar-line';
   return (
-    <Tooltip label={full ?? label} shortcut={off ? undefined : shortcut}>
+    <Tooltip label={label} shortcut={off ? undefined : shortcut}>
       <button
         type="button"
-        aria-label={full}
         aria-keyshortcuts={shortcut}
         aria-pressed={pressed}
         aria-expanded={open}
@@ -391,7 +394,8 @@ function Key({ label, full, shortcut, icon: Icon, tone, off, pressed, open, act 
         className={`flex min-w-0 flex-col items-center justify-center gap-1 border-l border-bar-line text-sm max-xl:text-xs max-lg:flex-1 max-lg:first:border-l-0 lg:w-15 lg:shrink-0 xl:w-18 ${look}`}
       >
         <Icon size={20} className={!off && !open ? tone : undefined} />
-        <span className="whitespace-nowrap">{label}</span>
+        {/* "Not recorded" takes two lines. */}
+        <span className="max-w-full leading-4">{label}</span>
       </button>
     </Tooltip>
   );
@@ -399,8 +403,8 @@ function Key({ label, full, shortcut, icon: Icon, tone, off, pressed, open, act 
 
 /** Under the key that opened it. On a phone, under the whole bar. */
 const PLACE: Record<PanelName, string> = {
-  keys: 'lg:right-[172px] xl:right-[200px]',
-  transfer: 'lg:right-[112px] xl:right-[128px]',
+  keys: 'lg:right-[112px] xl:right-[128px]',
+  transfer: 'lg:right-[232px] xl:right-[272px]',
   recording: 'lg:right-[352px] xl:right-[416px]',
 };
 function OpenPanel({ name, onClose }: { name: PanelName; onClose: () => void }) {
@@ -442,6 +446,13 @@ function Middle() {
       )
     );
   }
+  if (mode === 'held') {
+    return (
+      <Two under={t('On hold', 'En attente')}>
+        {t('They hear music, and not you.', 'La personne entend une musique, pas vous.')}
+      </Two>
+    );
+  }
   return here ? <Trace /> : null;
 }
 
@@ -477,10 +488,7 @@ function Idle() {
   const t = useT();
   const admin = useCan('admin');
   const known = phone.usePhone((s) => s.known);
-  const { line, numbers, home } = useDialing();
-  const { data: members = [] } = useMembers();
-  const count = (presence: MemberPresence) => members.filter((m) => m.presence === presence).length;
-  useEffect(() => useDialer.setState({ from: localStorage.getItem('opencall:number') ?? '' }), []);
+  const { line, numbers } = useDialing();
   // Until the server has told us our state, nothing rings here.
   if (!known) return <p className="text-soft">{t('Connecting to the server…', 'Connexion au serveur…')}</p>;
   if (!numbers) return null;
@@ -498,33 +506,89 @@ function Idle() {
   }
   return (
     <>
-      <label className="block min-w-0">
-        <span className="block text-sm text-soft">{t('Call from', 'Appeler depuis')}</span>
-        <select
-          value={line.id}
-          onChange={(e) => {
-            useDialer.setState({ from: e.target.value });
-            localStorage.setItem('opencall:number', e.target.value);
-          }}
-          className="num -ml-1 block h-6 max-w-full truncate rounded-md bg-sheet font-semibold [--focus-offset:0px]"
-        >
-          {numbers.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.label} · {formatPhone(n.e164, home)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="hidden whitespace-nowrap @sm:block">
-        <span className="block text-sm text-soft">{t('Team', 'Équipe')}</span>
-        <span className="num block h-6 leading-6">
-          {t(
-            `${count('available')} available, ${count('on_call')} on a call`,
-            `${count('available')} ${count('available') > 1 ? 'disponibles' : 'disponible'}, ${count('on_call')} en ligne`,
-          )}
+      <span className="block min-w-0">
+        <span aria-hidden className="block text-sm text-soft">
+          {t('Call from', 'Appeler depuis')}
+        </span>
+        <LineSelect className="-ml-1 block h-6 bg-sheet" />
+      </span>
+      <Colleagues />
+    </>
+  );
+}
+
+/** The number that the other person will see. */
+function LineSelect({ className }: { className: string }) {
+  const t = useT();
+  const { line, numbers = [], home } = useDialing();
+  return (
+    <select
+      aria-label={t('Call from', 'Appeler depuis')}
+      value={line?.id}
+      onChange={(e) => {
+        useDialer.setState({ from: e.target.value });
+        localStorage.setItem('opencall:number', e.target.value);
+      }}
+      className={`num max-w-full truncate rounded-md font-semibold [--focus-offset:0px] ${className}`}
+    >
+      {numbers.map((n) => (
+        <option key={n.id} value={n.id}>
+          {n.label} · {formatPhone(n.e164, home)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** On a phone, only when there is a choice. */
+function PocketLine() {
+  const t = useT();
+  const { numbers = [] } = useDialing();
+  if (numbers.length < 2) return null;
+  return (
+    <span className="mt-1 flex items-center gap-1.5 text-sm">
+      <span className="shrink-0 text-soft">{t('Call from', 'Appeler depuis')}</span>
+      <LineSelect className="h-11 min-w-0 flex-1 bg-sheet" />
+    </span>
+  );
+}
+
+/** Who else could take a call. Somebody who has gone away is told so first: nothing rings here. */
+function Colleagues() {
+  const t = useT();
+  const me = useMe().data?.member;
+  const { data: members = [] } = useMembers();
+  const others = members.filter((m) => m.id !== me?.id);
+  const named = (presence: MemberPresence) =>
+    others.filter((m) => m.presence === presence).map((m) => m.name);
+  if (me?.availability === 'away') {
+    return (
+      <p className="hidden min-w-0 @sm:block">
+        <span className="block text-sm text-soft">{t('You are away', 'Vous êtes absent')}</span>
+        <span className="block truncate font-semibold text-wait">
+          {t('No call rings here', 'Aucun appel ne sonne ici')}
         </span>
       </p>
-    </>
+    );
+  }
+  if (!others.length) return null;
+  const [free, talking] = [named('available'), named('on_call')];
+  const who = [
+    free.length > 0 && t(`Available: ${free.join(', ')}`, `Disponibles : ${free.join(', ')}`),
+    talking.length > 0 && t(`On the phone: ${talking.join(', ')}`, `Au téléphone : ${talking.join(', ')}`),
+  ].filter(Boolean);
+  return (
+    <Tooltip label={who.join('. ') || t('Nobody is available', 'Personne n’est disponible')}>
+      <span className="hidden whitespace-nowrap @sm:block">
+        <span className="block text-sm text-soft">{t('Colleagues', 'Collègues')}</span>
+        <span className="num block h-6 leading-6">
+          {t(
+            `${free.length} available, ${talking.length} on the phone`,
+            `${free.length} ${free.length > 1 ? 'disponibles' : 'disponible'}, ${talking.length} au téléphone`,
+          )}
+        </span>
+      </span>
+    </Tooltip>
   );
 }
 

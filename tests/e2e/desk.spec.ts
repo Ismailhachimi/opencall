@@ -52,6 +52,9 @@ for (const width of [1440, 1024]) {
     };
 
     await openMarie();
+    // One question at a time after a call. More can be written.
+    await page.getByRole('button', { name: 'Write a longer note' }).click();
+    await expect(note).toBeFocused();
     await note.fill('Half a sentence about Marie');
 
     await test.step('dialling', async () => {
@@ -94,7 +97,7 @@ for (const width of [1440, 1024]) {
       await page.getByRole('button', { name: 'Hang up' }).click();
       await expect(name).toHaveText(spaced(world.caller));
       await why.fill('Wants a second lamp');
-      await page.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.getByRole('button', { name: 'Mark done' }).click();
       await expect
         .poll(async () => (await world.lastCall()).insight?.content?.why)
         .toBe('Wants a second lamp');
@@ -246,11 +249,11 @@ test('a withheld number is said to be withheld, and offers nothing', async ({ wo
     await answer(page);
     await page.getByRole('button', { name: 'Hang up' }).click();
     await expect(sheet(page).getByRole('heading', { name: 'Withheld number' })).toBeVisible();
-    await expect(sheet(page).getByRole('button', { name: 'Call back', exact: true })).toBeDisabled();
+    await expect(sheet(page).getByRole('button', { name: 'Call back', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save as contact' })).toHaveCount(0);
     // They are not one person.
     await expect(sheet(page).getByRole('heading', { name: 'Other calls' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Mark done' }).click();
   }
   await page.goto(`/calls/${(await world.lastCall()).id}`);
   await expect(page.getByRole('heading', { name: 'Withheld number' })).toBeVisible();
@@ -268,8 +271,8 @@ test('a short call back is told as it was, and can be enough', async ({ world })
   await wait(2000);
   await page.getByRole('button', { name: 'Hang up' }).click();
   // Perhaps a voicemail box: this person still waits, and the row says what happened.
-  await expect(row).toContainText(/Olivia had a call of 0:0\d/);
-  await expect(page.getByTestId('call-row')).toContainText(/Picked up, 0:0\d/);
+  await expect(row).toContainText(/Olivia had a call of \d+\ss/);
+  await expect(page.getByTestId('call-row')).toContainText(/Picked up, \d+\ss/);
   await expect(sheet(page)).toContainText('Picked up');
   await sheet(page).getByRole('button', { name: 'Mark done' }).click();
   await expect(row).toBeHidden();
@@ -280,6 +283,43 @@ test('a short call back is told as it was, and can be enough', async ({ world })
   const done = page.getByTestId('call-row').filter({ hasText: 'Picked up' });
   await expect(done).toBeVisible();
   await expect(done).not.toContainText('Why this call?');
+});
+
+test('a day to call back can be chosen for somebody we missed', async ({ world }) => {
+  await world.addNumber({ businessHours: {}, voicemailEnabled: false });
+  const caller = answers();
+  await miss(world, caller);
+  const page = await world.sit(world.owner);
+  await page.getByTestId('callback-row').click();
+  await page.getByRole('button', { name: 'Choose a day' }).click();
+  await page.getByLabel('Day to call back').fill('2030-03-02');
+  await page.getByRole('button', { name: 'Keep this day' }).click();
+  // It has changed place: nobody has to call today.
+  await expect(page.getByTestId('callback-row')).toHaveCount(0);
+  await expect(page.getByTestId('promise-row')).toContainText(spaced(caller));
+  await expect(page.getByTestId('promise-row')).toContainText('you');
+  await sheet(page).getByRole('button', { name: 'It is done' }).click();
+  await expect(page.getByTestId('promise-row')).toHaveCount(0);
+});
+
+test('a call that ends on another page asks why there, and is found again', async ({ world }) => {
+  await world.addNumber();
+  const lea = answers();
+  await ok(world.owner.api.post('/api/contacts', { data: { firstName: 'Léa', phones: [lea] } }));
+  const page = await world.sit(world.owner, '/contacts');
+  await page.getByTestId('contact-row').click();
+  // It calls: nobody has to press twice.
+  await page.getByRole('region', { name: 'Léa' }).getByRole('button', { name: 'Call' }).click();
+  await expect(status(page)).toHaveText('In conversation');
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  const ended = page.getByTestId('ended');
+  await expect(ended).toContainText('Your call with Léa has ended.');
+  await ended.getByRole('link', { name: 'Write it down' }).click();
+  await page.getByLabel('Why this call?').fill('Wants a quote');
+  await page.getByRole('button', { name: 'Mark done' }).click();
+  await expect.poll(async () => (await world.lastCall()).insight?.content?.why).toBe('Wants a quote');
+  await page.getByRole('link', { name: 'Contacts' }).click();
+  await expect(ended).toHaveCount(0);
 });
 
 test('one person after the other: done opens the next one', async ({ world }) => {
@@ -300,6 +340,14 @@ test('one person after the other: done opens the next one', async ({ world }) =>
   await expect(name).toHaveText(names[2]!);
   await expect(name).toBeFocused();
   await expect(rows).toHaveCount(2);
+  // A finger too fast: the person comes back, and nobody else is lost.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(3);
+  await rows.nth(1).click();
+  await expect(name).toHaveText(names[1]!);
+  await page.getByRole('button', { name: 'Mark done' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(name).toHaveText(names[2]!);
   // After the last one, the first of those who are left. Alone on the screen, it is the same.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Mark done' }).click();

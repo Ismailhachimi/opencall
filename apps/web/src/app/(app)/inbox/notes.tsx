@@ -1,5 +1,6 @@
 'use client';
 import type { CallDetailView } from '@opencall/contracts';
+import { useState } from 'react';
 import { post } from '@/lib/api';
 import { clock, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
@@ -9,12 +10,20 @@ import { useCallAction } from './actions';
 import { dropDraft, setDraft, useDraft } from './drafts';
 
 /** Notes carry the time of the call: that of the first letter, because the sentence that matters was just before. */
-export function Notes({ call }: { call: CallDetailView }) {
+export function Notes({
+  call,
+  later,
+}: {
+  call: CallDetailView;
+  /** The sheet asks why the person called: one field is enough until somebody wants to write more. */
+  later?: boolean;
+}) {
   const t = useT();
   const { language } = useLanguage();
   const me = useMe().data?.user.name;
   const draft = useDraft(call.id);
   const body = draft?.text ?? '';
+  const [more, setMore] = useState(false);
   const live = !!call.answeredAt && !call.endedAt;
   const add = useCallAction((note: { body: string; atMs: number | null }) =>
     post(`/calls/${call.id}/notes`, note),
@@ -31,6 +40,12 @@ export function Notes({ call }: { call: CallDetailView }) {
       () => undefined,
     );
   };
+  if (later && !more && !body && !call.notes.length)
+    return (
+      <button type="button" className="link justify-self-start max-lg:h-11" onClick={() => setMore(true)}>
+        {t('Write a longer note', 'Écrire une note plus longue')}
+      </button>
+    );
   return (
     <section>
       <SectionTitle level="h3">{t('Notes', 'Notes')}</SectionTitle>
@@ -56,6 +71,8 @@ export function Notes({ call }: { call: CallDetailView }) {
       >
         <Textarea
           rows={2}
+          // It takes the place of the button that opened it.
+          autoFocus={more}
           value={body}
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {

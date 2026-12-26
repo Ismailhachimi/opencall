@@ -7,12 +7,11 @@ import { Button } from '@/ui/kit';
 import { run } from './run';
 import { recording, usePhone } from './store';
 
-/** What the key says. `short` is for the narrow bar: the whole words stay in the name of the key. */
 export function useCaptureName(capture: CallCapture) {
   const t = useT();
-  if (capture === 'recording') return { full: t('Recorded', 'Enregistré') };
-  if (capture === 'paused') return { full: t('Paused', 'En pause') };
-  return { full: t('Not recorded', 'Non enregistré'), short: t('Not rec.', 'Non enreg.') };
+  if (capture === 'recording') return t('Recorded', 'Enregistré');
+  if (capture === 'paused') return t('Paused', 'En pause');
+  return t('Not recorded', 'Non enregistré');
 }
 
 type Current = NonNullable<LiveState['current']>;

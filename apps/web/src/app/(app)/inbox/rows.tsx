@@ -2,9 +2,11 @@
 import type { CallbacksView, CallView, LiveState } from '@opencall/contracts';
 import type { ReactNode } from 'react';
 import {
+  asksWhy,
   clock,
   dayName,
   daysUntil,
+  duration,
   needsAttention,
   outcomeLabel,
   phoneName,
@@ -12,9 +14,10 @@ import {
   waiting,
   when,
 } from '@/lib/format';
-import { localeOf, type T, useLanguage, useT } from '@/lib/i18n';
+import { type T, useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
 import { useMe } from '@/lib/queries';
+import { CallSign } from '@/ui/call-sign';
 import { Tag } from '@/ui/tag';
 import { Found } from '../knowledge/found';
 import { useAssign } from './actions';
@@ -34,6 +37,7 @@ function Row({
   who,
   time,
   tone = '',
+  sign,
   reason,
   tags,
   current,
@@ -48,6 +52,8 @@ function Row({
   who?: ReactNode;
   time: ReactNode;
   tone?: string;
+  /** Who called whom. */
+  sign?: Pick<CallView, 'direction' | 'outcome'>;
   reason: ReactNode;
   tags?: CallView['tags'];
   /** The call in progress. */
@@ -82,6 +88,7 @@ function Row({
         </span>
         <span className={`num whitespace-nowrap text-right ${tone}`}>{time}</span>
         <span className="col-span-3 -mt-1 flex min-w-0 items-center gap-2 text-sm text-soft">
+          {sign && <CallSign call={sign} />}
           <span className="num truncate">
             {draft && (
               <span className="font-semibold text-ink">
@@ -111,25 +118,27 @@ function Row({
 }
 
 /** What was found by the search; else our note, the words of a voicemail or the summary; else what happened. */
-function reasonOf(call: CallView, t: T, mine: boolean): ReactNode {
+function reasonOf(call: CallView, t: T, me: string | undefined): ReactNode {
   if (call.found) return <Found text={t(`“${call.found}”`, `« ${call.found} »`)} />;
-  if (call.why) return reasonText(call, t);
+  const message = call.voicemailSec > 0 && duration(call.voicemailSec);
+  if (call.why) {
+    const why = reasonText(call, t);
+    return message && call.whyKind === 'voicemail' ? `${message} ${why}` : why;
+  }
   const result = outcomeLabel(call, t);
   const facts = [
-    call.talkSec > 0 && clock(call.talkSec),
+    call.talkSec > 0 && duration(call.talkSec),
+    message,
     call.outcome === 'missed' &&
       call.waitSec > 0 &&
-      t(`waited ${clock(call.waitSec)}`, `a attendu ${clock(call.waitSec)}`),
+      t(`waited ${duration(call.waitSec)}`, `a attendu ${duration(call.waitSec)}`),
     call.number?.label,
   ].filter(Boolean);
   return (
     <>
       <span className={needsAttention(call) ? 'text-stop' : ''}>{result}</span>
       {facts.length > 0 && `, ${facts.join(', ')}`}
-      {mine &&
-        call.outcome === 'answered' &&
-        !call.archivedAt &&
-        `. ${t('Why this call?', 'Pourquoi cet appel ?')}`}
+      {asksWhy(call, me) && `. ${t('Why this call?', 'Pourquoi cet appel ?')}`}
     </>
   );
 }
@@ -156,7 +165,8 @@ export function CallRow({
       company={call.contact?.company}
       who={person && (person.id === you ? t('you', 'vous') : firstName(person.name))}
       time={when(call.startedAt, language)}
-      reason={reasonOf(call, t, call.agent?.id === you)}
+      sign={call}
+      reason={reasonOf(call, t, you)}
       tags={call.tags}
       selected={selected}
       onSelect={onSelect}
@@ -187,7 +197,9 @@ export function CurrentRow({
       time={call.answeredAt ? clock(secondsSince(call.answeredAt, now)) : ''}
       reason={
         call.status === 'in_progress'
-          ? t('On the phone with you', 'En ligne avec vous')
+          ? call.onHold
+            ? t('On hold', 'En attente')
+            : t('On the phone with you', 'Au téléphone avec vous')
           : t('Calling…', 'Appel en cours…')
       }
       selected={selected}
@@ -218,7 +230,7 @@ export function PersonRow({
   const at = last && when(last.at, language);
   const by = last?.by && firstName(last.by.name);
   // Somebody picked up, too shortly to be sure that it was this person: the length says what happened.
-  const talked = last && last.talkSec > 0 && clock(last.talkSec);
+  const talked = last && last.talkSec > 0 && duration(last.talkSec);
   const tried =
     last &&
     (talked
@@ -228,18 +240,10 @@ export function PersonRow({
       : by
         ? t(`${by} tried, ${at}`, `${by} a essayé, ${at}`)
         : t(`tried, ${at}`, `rappel tenté, ${at}`));
-  const facts = [
-    calls,
-    tried,
-    !calls &&
-      !tried &&
-      t(`Called, ${when(person.since, language)}`, `A appelé, ${when(person.since, language)}`),
-    person.number?.label,
-  ].filter(Boolean);
-  const since = new Date(person.since).toLocaleDateString(localeOf(language), {
-    day: 'numeric',
-    month: 'short',
-  });
+  const facts = [calls, tried, !calls && !tried && t('Missed', 'Manqué'), person.number?.label].filter(
+    Boolean,
+  );
+  const waited = waiting(person.waitingSec);
   return (
     <Row
       testId="callback-row"
@@ -261,16 +265,18 @@ export function PersonRow({
             }
       }
       time={
-        <span title={t('Counted in opening hours', 'Compté en heures d’ouverture')}>
-          {waiting(person.waitingSec) ?? (
-            <>
-              <span className="max-sm:sr-only">{t('since', 'depuis le')} </span>
-              {since}
-            </>
-          )}
+        <span
+          title={
+            waited
+              ? t(`Waiting for ${waited} of opening hours`, `Attend depuis ${waited} d’ouverture`)
+              : undefined
+          }
+        >
+          {when(person.since, language)}
         </span>
       }
       tone={person.waitingSec > TOO_LONG ? 'text-stop' : ''}
+      sign={{ direction: 'inbound', outcome: person.whyKind === 'voicemail' ? 'voicemail' : 'missed' }}
       reason={
         <>
           {person.doNotCall && (

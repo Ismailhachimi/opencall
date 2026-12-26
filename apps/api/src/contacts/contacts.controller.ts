@@ -132,6 +132,9 @@ export class ContactsController {
         asc(
           sql`lower(coalesce(nullif(${contacts.lastName}, ''), nullif(${contacts.firstName}, ''), ${contacts.company}))`,
         ),
+        asc(sql`lower(${contacts.firstName})`),
+        asc(sql`lower(${contacts.company})`),
+        asc(contacts.id),
       )
       .limit(500);
     const phones = rows.length

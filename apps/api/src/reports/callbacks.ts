@@ -187,7 +187,7 @@ export class Callbacks {
       from ${source('promises', scope, { from: scope.now, upTo: scope.now })}
       join calls c on c.id = x.id
       left join contacts p on p.id = c.contact_id
-      left join members m on m.id = c.agent_id
+      left join members m on m.id = coalesce(c.agent_id, c.assignee_id)
       left join "user" u on u.id = m.user_id
       where (x.next_step_due is not null
           or c.started_at >= ${scope.now}::timestamptz - make_interval(days => ${LOOKBACK_DAYS}::int))
@@ -204,10 +204,13 @@ export class Callbacks {
   }
 
   /** All that this person left unanswered moves together, hang-ups included. */
-  async update(ctx: Context, input: { remote: string; assigneeId?: string | null; done?: true }) {
+  async update(
+    ctx: Context,
+    input: { remote: string; assigneeId?: string | null; done?: true },
+  ): Promise<{ calls: string[] }> {
     const { remote, assigneeId, done } = input;
     if (assigneeId) await this.directory.assertMembers(ctx.workspaceId, [assigneeId]);
-    if (assigneeId === undefined && !done) return;
+    if (assigneeId === undefined && !done) return { calls: [] };
     // Withheld numbers are not one person: they are filed one call at a time.
     if (!remote.startsWith('+')) throw new NotFoundException('This person is not waiting');
     const changed = await this.db
@@ -227,6 +230,7 @@ export class Callbacks {
     // Two people can press "done" at the same time: the second one is right too.
     if (!changed.length && !done) throw new NotFoundException('This person is not waiting');
     this.realtime.changed(ctx.workspaceId, 'calls');
+    return { calls: changed.map((c) => c.id) };
   }
 }
 

@@ -23,7 +23,7 @@ test('a contact is written, corrected, marked and deleted', async ({ world }) =>
   await form.getByLabel('Phone number 1').fill(first);
   await form.getByRole('button', { name: 'Save contact' }).click();
   await expect(page.getByRole('heading', { name: 'Élise Éluard' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'E', exact: true })).toContainText('Éluard Élise');
+  await expect(page.getByRole('region', { name: 'E', exact: true })).toContainText('Élise Éluard');
 
   const note = page.getByLabel('Notes about this person');
   await note.fill('Call in the morning.');
@@ -44,6 +44,10 @@ test('a contact is written, corrected, marked and deleted', async ({ world }) =>
   const field = page.getByLabel('Number to call');
   await field.fill('eluard elise');
   await expect(page.getByRole('option')).toContainText('Élise Éluard');
+  // Part of a number, and somebody has it: both are said.
+  await field.fill('0639');
+  await page.getByRole('button', { name: 'Call', exact: true }).first().click();
+  await expect(page.getByText('This number is not complete. Did you mean:')).toBeVisible();
   await field.fill('elise martin');
   await expect(page.getByText('No contact with this name.')).toBeVisible();
   await field.fill('');
@@ -54,7 +58,7 @@ test('a contact is written, corrected, marked and deleted', async ({ world }) =>
   await expect(page.getByRole('switch', { name: /Do not call/ })).toBeDisabled();
   await expect(
     page.getByRole('region', { name: 'Élise Éluard' }).getByRole('button', { name: 'Call', exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   const rules: PhoneRuleView[] = await ok(world.owner.api.get('/api/phone-rules'));
   expect(rules).toMatchObject([{ e164: first, doNotCall: true, by: 'Adam Agent' }]);
   const boss = await world.sit(world.owner, `/contacts?contact=${saved!.id}`);

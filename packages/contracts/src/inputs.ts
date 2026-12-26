@@ -148,6 +148,8 @@ export const transferInput = z.object({ memberId: id, mode: z.enum(['warm', 'bli
 export const updateCallInput = z
   .object({ archived: z.boolean(), assigneeId: id.nullable(), tagIds: z.array(id).max(20) })
   .partial();
+/** Files several calls at once, or puts them back in the list. */
+export const fileCallsInput = z.object({ ids: z.array(id).min(1).max(500), done: z.boolean() });
 export const noteInput = z.object({
   body: z.string().trim().min(1).max(4000),
   /** What the timer of the call showed. For a voicemail, the moment in the message. */
@@ -157,6 +159,8 @@ export const tagInput = z.object({ name, color: z.string().regex(/^#[0-9a-f]{6}$
 export const listCallsInput = z.object({
   view: z.enum(['todo', 'all', 'missed', 'voicemail', 'archived']).default('todo'),
   mine: z.stringbool().default(false),
+  /** The calls that this person took or is in charge of. `none`: those that nobody took. */
+  who: z.union([id, z.literal('none')]).optional(),
   search: z.string().trim().max(80).optional(),
   numberId: id.optional(),
   contactId: id.optional(),

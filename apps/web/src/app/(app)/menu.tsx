@@ -35,7 +35,8 @@ interface Entry {
 function useEntries() {
   const t = useT();
   const supervisor = useCan('supervisor');
-  const active = useActiveCalls().data?.length ?? 0;
+  // Whoever leaves a message asks for nobody now.
+  const active = useActiveCalls().data?.filter((c) => c.status !== 'voicemail').length ?? 0;
   // Written by a person. Private advice is never counted here: nobody asked for it.
   const unread = useMyReviews().data?.filter((r) => !r.readAt).length ?? 0;
   const entry = {

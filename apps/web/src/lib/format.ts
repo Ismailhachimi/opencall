@@ -118,6 +118,9 @@ export function outcomeLabel(call: CallView, t: T): string {
       if (call.missedReason === 'out_of_hours') return t('Missed, closed', 'Manqué, fermé');
       if (call.missedReason === 'no_agent')
         return t('Missed, nobody was available', 'Manqué, personne n’était disponible');
+      if (call.missedReason === 'abandoned') return t('Missed, they hung up', 'Manqué, a raccroché');
+      if (call.missedReason === 'timeout')
+        return t('Missed, nobody answered', 'Manqué, personne n’a répondu');
       return t('Missed', 'Manqué');
     case 'voicemail':
       return t('Voicemail', 'Message vocal');
@@ -135,5 +138,13 @@ export function outcomeLabel(call: CallView, t: T): string {
       return t('In progress', 'En cours');
   }
 }
-export const needsAttention = (call: CallView) =>
+export const needsAttention = (call: Pick<CallView, 'direction' | 'outcome'>) =>
   call.direction === 'inbound' && (call.outcome === 'missed' || call.outcome === 'voicemail');
+/** We had this conversation, and nobody has said why the person called. */
+export const asksWhy = (call: CallView, me: string | undefined) =>
+  !!call.endedAt &&
+  call.outcome === 'answered' &&
+  !call.why &&
+  !call.archivedAt &&
+  !!me &&
+  call.agent?.id === me;

@@ -89,6 +89,11 @@ export class CallViews {
         neverRecord: agent.neverRecord,
         assignee: { id: assignee.id, name: assigneeUser.name },
         noteCount: sql<number>`(select count(*)::int from ${notes} where ${notes.callId} = ${calls.id})`,
+        voicemail: sql<{
+          at: string;
+          ms: number;
+        } | null>`(select json_build_object('at', coalesce(${recordings.speechAt}, ${recordings.startedAt}, ${recordings.createdAt}), 'ms', ${recordings.durationMs})
+          from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.kind} = 'voicemail' order by ${recordings.id} limit 1)`,
         hasRecording: sql<boolean>`exists (select 1 from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.status} = 'ready' and (${recordings.kind} = 'voicemail' or ${calls.capture} <> 'refused'))`,
       })
       .from(calls)
@@ -135,7 +140,11 @@ export class CallViews {
       endedAt: call.endedAt?.toISOString() ?? null,
       archivedAt: call.archivedAt?.toISOString() ?? null,
       talkSec: seconds(call.answeredAt, call.endedAt),
-      waitSec: seconds(call.startedAt, call.answeredAt ?? call.endedAt),
+      waitSec: seconds(
+        call.startedAt,
+        call.answeredAt ?? (r.voicemail ? new Date(r.voicemail.at) : call.endedAt),
+      ),
+      voicemailSec: Math.floor((r.voicemail?.ms ?? 0) / 1000),
       hasRecording: r.hasRecording,
       capture:
         call.status === 'ended'

@@ -19,6 +19,7 @@ import {
   type CallDetailView,
   type CallView,
   dialInput,
+  fileCallsInput,
   holdCallInput,
   holdInput,
   type JoinView,
@@ -40,6 +41,7 @@ import { namedOrNumbered } from '../contacts/search.js';
 import { forReader, withoutWords } from '../conversation/insights/reader.js';
 import { AccessLog } from '../privacy/access-log.js';
 import { Realtime } from '../realtime/realtime.js';
+import { callable, ended, reached, readWeeks } from '../reports/sets.js';
 import { Directory } from '../workspace/directory.js';
 import { CallEngine } from './engine.js';
 import { CallViews } from './views.js';
@@ -92,7 +94,7 @@ export class CallsController {
     const unanswered = inArray(calls.outcome, ['missed', 'voicemail']);
     const byView: Record<typeof q.view, SQL | undefined> = {
       all: undefined,
-      todo: isNull(calls.archivedAt),
+      todo: and(isNull(calls.archivedAt), q.view === 'todo' ? await this.leftToFile(ctx) : undefined),
       missed: and(eq(calls.direction, 'inbound'), unanswered),
       voicemail: eq(calls.outcome, 'voicemail'),
       archived: isNotNull(calls.archivedAt),
@@ -103,6 +105,11 @@ export class CallsController {
         eq(calls.status, 'ended'),
         byView[q.view],
         q.mine ? or(eq(calls.agentId, ctx.memberId), eq(calls.assigneeId, ctx.memberId)) : undefined,
+        q.who === 'none'
+          ? and(isNull(calls.agentId), isNull(calls.assigneeId))
+          : q.who
+            ? or(eq(calls.agentId, q.who), eq(calls.assigneeId, q.who))
+            : undefined,
         q.numberId ? eq(calls.numberId, q.numberId) : undefined,
         q.contactId ? eq(calls.contactId, q.contactId) : undefined,
         q.before ? lt(calls.id, q.before) : undefined,
@@ -115,6 +122,17 @@ export class CallsController {
     if (!asked || !list.length) return list;
     const sentences = await this.sentences(ctx, asked, list);
     return list.map((c) => ({ ...c, found: sentences.get(c.id) }));
+  }
+
+  /**
+   * A call that nobody picked up has nothing to file. Nor has a call we missed, once we have spoken with that person
+   * since: see `reached` in the reports, which keeps the same people in the list of those to call back.
+   */
+  private async leftToFile(ctx: Context): Promise<SQL> {
+    const { scope } = await readWeeks(this.db, ctx.workspaceId, {}, new Date());
+    return sql`(${calls.outcome} = 'answered' or (${calls.direction} = 'inbound' and not exists (
+      select 1 from calls c where ${ended(scope)} and c.remote = ${calls.remote} and ${callable}
+        and c.id > ${calls.id} and ${reached(scope)})))`;
   }
 
   private matches(ctx: Context, search: string, spoken: boolean) {
@@ -289,6 +307,17 @@ export class CallsController {
   }
 
   // --- After the call ---
+
+  @Post('done')
+  async file(@Ctx() ctx: Context, @Body(valid(fileCallsInput)) input: z.infer<typeof fileCallsInput>) {
+    await this.db
+      .update(calls)
+      .set({ archivedAt: input.done ? new Date() : null })
+      .where(
+        and(eq(calls.workspaceId, ctx.workspaceId), eq(calls.status, 'ended'), inArray(calls.id, input.ids)),
+      );
+    this.realtime.changed(ctx.workspaceId, 'calls');
+  }
 
   @Patch(':id')
   async update(

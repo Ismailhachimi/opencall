@@ -120,9 +120,11 @@ export function Notes({ markers }: { markers: Marker[] }) {
                 : t('At this second of the call', 'À cette seconde de l’appel')}
             </label>
           )}
-          <Button type="submit" size="sm" busy={add.isPending} disabled={!body.trim()}>
-            {t('Save note', 'Enregistrer la note')}
-          </Button>
+          {body.trim() && (
+            <Button type="submit" size="sm" busy={add.isPending}>
+              {t('Save note', 'Enregistrer la note')}
+            </Button>
+          )}
         </span>
       </form>
     </section>

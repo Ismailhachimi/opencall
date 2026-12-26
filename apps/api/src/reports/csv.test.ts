@@ -12,6 +12,7 @@ const call = {
   number: { id: '1', e164: '+33199001234', label: 'Accueil' },
   agent: { id: '1', name: 'Emma' },
   waitSec: 30,
+  voicemailSec: 0,
   talkSec: 0,
   tags: [{ name: 'Devis' }, { name: 'Urgent' }],
   why: 'words from a model',
