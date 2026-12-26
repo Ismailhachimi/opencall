@@ -1,7 +1,7 @@
 import type { WeeklyReport } from '@opencall/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { french } from '@/lib/french';
-import type { T } from '@/lib/i18n';
+import { hourName, localeOf, type T } from '@/lib/i18n';
 import { answer } from './answer';
 import { peakDay, peakOf } from './peak';
 
@@ -34,7 +34,12 @@ function report({
     from: '',
     to: '',
     running,
-    lost: { ...l, people: { value: l.sameDay + l.later + l.tried + l.untried, previous: 0 }, oldest: [] },
+    lost: {
+      ...l,
+      people: { value: l.sameDay + l.later + l.tried + l.untried, previous: 0 },
+      toCallBack: 0,
+      oldest: [],
+    },
     answered: {
       weeks: open.map(([answered, missed], i) => ({ week: `2026-W5${i}`, answered, missed })),
       grid,
@@ -48,6 +53,9 @@ function report({
     toHear: [],
   };
 }
+/** The language and the clock of the browser. */
+const browser = (...languages: string[]) => vi.stubGlobal('navigator', { languages, language: languages[0] });
+afterEach(() => vi.unstubAllGlobals());
 /** No-break spaces read as spaces here. */
 const say = (r: WeeklyReport, language: 'fr' | 'en' = 'fr') =>
   answer(r, language === 'fr' ? fr : en, language).replaceAll(/\s/g, ' ');
@@ -60,8 +68,8 @@ const cell = (weekday: number, hour: number, missed: number) => ({
 
 describe('the first sentence, about the people we missed', () => {
   it.each([
-    [{ untried: 1, sameDay: 3 }, '1 personne attend encore un rappel.'],
-    [{ untried: 3 }, '3 personnes attendent encore un rappel.'],
+    [{ untried: 1, sameDay: 3 }, '1 personne n’a jamais été rappelée.'],
+    [{ untried: 3 }, '3 personnes n’ont jamais été rappelées.'],
     [{ tried: 1 }, 'La seule personne manquée a été rappelée, sans succès pour l’instant.'],
     [{ tried: 1, later: 2 }, 'Personne n’a été oublié, mais 1 personne n’a pas encore été jointe.'],
     [{ tried: 2 }, 'Personne n’a été oublié, mais 2 personnes n’ont pas encore été jointes.'],
@@ -88,8 +96,8 @@ describe('the first sentence, about the people we missed', () => {
 
   it('says it in English, with the same care for one and two', () => {
     const first = (lost: object) => say(report({ lost }), 'en').split('. ')[0];
-    expect(first({ untried: 1 })).toBe('1 person is still waiting for a call back');
-    expect(first({ untried: 2 })).toBe('2 people are still waiting for a call back');
+    expect(first({ untried: 1 })).toBe('1 person was never called back');
+    expect(first({ untried: 2 })).toBe('2 people were never called back');
     expect(first({ sameDay: 2 })).toBe('Both people you missed were reached the same day');
     expect(first({ sameDay: 1, later: 2 })).toBe(
       'All 3 people you missed were reached, 1 of them the same day',
@@ -122,7 +130,7 @@ describe('weeks that look alike', () => {
   });
   it('with calls outside opening hours only', () => {
     expect(say(report({ lost: { untried: 2 } }))).toBe(
-      '2 personnes attendent encore un rappel. Les appels sont arrivés en dehors des heures d’ouverture.',
+      '2 personnes n’ont jamais été rappelées. Les appels sont arrivés en dehors des heures d’ouverture.',
     );
   });
 });
@@ -145,6 +153,7 @@ describe('the second sentence, about what to change', () => {
     );
   });
   it('names the day when one stands apart', () => {
+    browser('en-GB');
     const grid = [...noon, cell(2, 12, 12), cell(2, 13, 9)];
     expect(
       second({
@@ -228,5 +237,30 @@ describe('the second sentence, about what to change', () => {
     const flat = [1, 2, 3, 4, 5].flatMap((d) => [9, 10, 11, 12, 13, 14, 15, 16].map((h) => cell(d, h, 1)));
     expect(peakOf(flat)).toBeNull();
     expect(peakDay(flat)).toBeNull();
+  });
+});
+
+describe('hours in English', () => {
+  it.each([
+    [['en-US'], '9 AM', '12 PM', '12 AM', '1pm'],
+    [['en-GB', 'fr'], '9:00', '12:00', '24:00', '13:00'],
+    // English on a French browser: its fields show 13:00, and so do we.
+    [['fr-FR', 'fr'], '9:00', '12:00', '24:00', '13:00'],
+    [['es-US'], '9 AM', '12 PM', '12 AM', '1pm'],
+  ])('%o', (languages, morning, noon, midnight, narrow) => {
+    browser(...languages);
+    const spoken = (hour: number) => hourName(hour, 'en').replace('\u00a0', ' ');
+    expect([spoken(9), spoken(12), spoken(24), hourName(13, 'en', true)]).toEqual([
+      morning,
+      noon,
+      midnight,
+      narrow,
+    ]);
+    const five = new Date(2026, 11, 26, 17, 32).toLocaleTimeString(localeOf('en'), {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    expect(five.replace(/\s/, ' ')).toBe(morning === '9 AM' ? '5:32 PM' : '17:32');
+    expect(hourName(13, 'fr')).toBe('13\u00a0h');
   });
 });

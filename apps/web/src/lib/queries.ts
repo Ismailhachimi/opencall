@@ -60,8 +60,8 @@ export const useMembers = () =>
   useQuery({ queryKey: ['members'], queryFn: () => api<MemberView[]>('/members') });
 export const useTeams = () =>
   useQuery({ queryKey: ['members', 'teams'], queryFn: () => api<TeamView[]>('/teams') });
-export const useNumbers = () =>
-  useQuery({ queryKey: ['numbers'], queryFn: () => api<NumberView[]>('/numbers') });
+export const useNumbers = (refetchInterval?: number) =>
+  useQuery({ queryKey: ['numbers'], queryFn: () => api<NumberView[]>('/numbers'), refetchInterval });
 /** What is recorded, analysed and kept. Only admins may read it. */
 export const usePrivacy = () => {
   const admin = useCan('admin');

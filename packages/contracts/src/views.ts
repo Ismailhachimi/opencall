@@ -137,6 +137,8 @@ export interface NumberView {
   teamIds: string[];
   prompts: PromptView[];
   openNow: boolean;
+  /** When it is closed: the next opening. Null if it never opens. */
+  opensAt: string | null;
   /** Set when it was bought here, so it can also be given back here. */
   purchase: { price: string | null; currency: string; managed: boolean } | null;
 }

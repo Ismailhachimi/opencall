@@ -59,8 +59,8 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
         <Field
           label={t('Company', 'Entreprise')}
           hint={t(
-            'Callers hear this name in your default greeting.',
-            'Les appelants entendent ce nom dans votre accueil par défaut.',
+            'Callers hear this name in your voicemail greeting.',
+            'Les appelants entendent ce nom dans votre messagerie.',
           )}
         >
           {(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}

@@ -1,13 +1,21 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { BusinessHours, Evidence, InsightContent, TranscriptSegment, Voice } from '@opencall/contracts';
+import {
+  type BusinessHours,
+  type Evidence,
+  type InsightContent,
+  incomingNotice,
+  type TranscriptSegment,
+  type Voice,
+} from '@opencall/contracts';
 import { createDb, type Db, schema } from '@opencall/db';
 import { hashPassword } from 'better-auth/crypto';
 import { eq, like, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { loadConfig } from '../common/config.js';
 import { seal } from '../common/crypto.js';
+import { Storage } from '../common/storage.js';
 import { refreshWords } from '../knowledge/pages.js';
 import { TEXTS } from './texts.js';
 
@@ -25,6 +33,7 @@ const KEEP_VOICEMAIL = 90 * DAY;
 /** The most recent recordings have a file, all the same hum. */
 const FILES = 150;
 const FOLDER = 'recordings/demo';
+const PROMPTS = 'prompts/demo';
 const HOURS: BusinessHours = Object.fromEntries(
   ['1', '2', '3', '4', '5'].map((day) => [day, [['09:00', '18:00']]]),
 );
@@ -87,7 +96,8 @@ try {
 async function remove(db: Db) {
   await db.delete(schema.workspaces).where(eq(schema.workspaces.id, WORKSPACE));
   await db.delete(schema.user).where(like(schema.user.id, 'demo-%'));
-  await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+  for (const path of [folder, join(config.STORAGE_DIR, PROMPTS)])
+    await rm(path, { recursive: true, force: true }).catch(() => undefined);
 }
 
 async function fill(db: Db) {
@@ -757,12 +767,43 @@ async function fill(db: Db) {
     insert(schema.callReviews, rows.reviews),
   ]);
   await db.execute(sql`analyze`);
-  const files = await hum(rows.recordings);
+  const [files] = await Promise.all([hum(rows.recordings), notices(db, lines)]);
   console.log(`${TEXT.company} is ready: ${rows.calls.length} calls, ${rows.transcripts.length} transcripts, ${files} sound files, in ${((performance.now() - started) / 1000).toFixed(1)} s.
 Sign in at ${config.APP_URL} with the password ${password}
 ${people.map((p) => `  ${`${p.key}@demo.example`.padEnd(22)}${p.role}`).join('\n')}
 To place calls from its two numbers: docker compose restart api
 ${language === 'en' ? 'In French: DEMO_LANGUAGE=fr make demo' : 'In English: make demo'}`);
+}
+
+/** What callers hear before a recording. Without it, a number does not record who calls. */
+async function notices(db: Db, lines: { id: string }[]) {
+  const text = incomingNotice(language, {
+    company: TEXT.company,
+    transcribed: true,
+    site: null,
+    greeting: true,
+  });
+  try {
+    const voice = language === 'fr' ? 'fr_FR-siwis-medium' : 'en_US-ljspeech-medium';
+    const response = await fetch(config.TTS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error(`the voice service answered ${response.status}`);
+    const audio = Buffer.from(await response.arrayBuffer());
+    const storage = new Storage(config);
+    for (const { id } of lines) {
+      const file = `${PROMPTS}/${id}.wav`;
+      const { durationMs } = await storage.savePrompt(audio, file);
+      await db
+        .insert(schema.prompts)
+        .values({ numberId: id, kind: 'notice', source: 'tts', text, file, durationMs });
+    }
+  } catch (error) {
+    console.warn(`The numbers have no notice, so they do not record who calls: ${(error as Error).message}`);
+  }
 }
 
 /** A soft hum in place of voices, cut to the length of each recording. */

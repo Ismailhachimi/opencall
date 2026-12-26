@@ -40,6 +40,8 @@ Code: `apps/web/src/app/(app)/report`. It draws what `GET /api/reports/weekly` g
 
 `GET /api/callbacks` is computed from the calls, there is no table to keep in line. A person leaves by themselves once we have spoken. `done` archives their unanswered calls: if they call again, they come back. The wait counts only the opening hours of the number they called.
 
+The report says two things about them, with two different words. **Never called back** (`missed.untried`): missed that week, and nobody tried. **To call back** (`lost.toCallBack`): everybody we owe a call today, whatever the week. It is the count of `/api/callbacks` itself, so the report and the page of calls always agree.
+
 Everybody sees the people. An agent sees their own promises, supervisors see all of them.
 
 ## What stays hidden
@@ -47,7 +49,7 @@ Everybody sees the people. An agent sees their own promises, supervisors see all
 - What a model found (topics, next steps, sentiment) is for the team. Under 4 people or 20 analysed conversations, neither the figure nor the list is given.
 - It is never cut by person. Next steps and sentiment are not cut by team or number either: two cuts that differ by one person would describe that person. These lists and files carry no name of the staff.
 - The summary's line in the list of calls (`why`) and the search in what was said follow the rule of recordings: for those who had the conversation, and supervisors.
-- Calls to hear are drawn at random, one for each past day of the week.
+- Calls to hear are drawn at random, one for each past day of the week, among the calls of other people than the reader.
 - The export holds facts only, and is written in `access_log`. Texts that a spreadsheet would run as a formula get a quote in front.
 
 ## Speed

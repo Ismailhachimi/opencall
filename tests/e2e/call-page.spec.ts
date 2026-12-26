@@ -152,11 +152,15 @@ test('one call: hear it, read it, correct it, and learn from it', async ({ world
     await manager.getByRole('button', { name: 'Send the review' }).click();
     await expect(manager.getByText('not read yet')).toBeVisible();
     await expect(manager.locator('main')).not.toContainText(/advice/i);
+    // The menu counts what a person wrote, never the advice, which was there before.
+    const progress = page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: /Progress/ });
+    await expect(progress).toHaveAccessibleName('1 review to read, Progress');
     expect(answers.join('\n')).not.toMatch(/SECRET-ADVICE|coaching\/|usShare/);
 
     await expect(page.getByText('Calm and clear.')).toBeVisible();
     await page.getByRole('button', { name: 'I have read it' }).click();
     await expect(manager.getByText(/, read on/)).toBeVisible();
+    await expect(progress).toHaveAccessibleName('Progress');
 
     await manager.getByRole('button', { name: 'Keep this call for a dispute' }).click();
     const until = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);

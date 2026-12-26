@@ -11,7 +11,7 @@ import { run } from '@/phone/run';
 import { Button, Dialog, Failure, Skeleton } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { ListHead, Page } from '../parts';
-import { modeName } from '../privacy/recorded';
+import { modeName, noticeMissing, noticeMissingText } from '../privacy/recorded';
 import { AddNumber } from './add-number';
 import { Carriers } from './carriers';
 import { ConnectCarrier } from './connect-carrier';
@@ -203,9 +203,10 @@ function NumberRow({ number: n, simulated }: { number: NumberView; simulated: bo
         <span className="block truncate font-semibold" title={n.label}>
           {n.label}
         </span>
-        <span className="block truncate text-sm text-soft">
+        <span className="block text-sm text-soft">
           {t('Recorded: ', 'Enregistré : ')}
           {modeName(n, t, language).toLowerCase()}
+          {noticeMissing(n) && <span className="text-wait">, {noticeMissingText(t)}</span>}
         </span>
       </span>
       <span className="num sm:w-36">{formatPhone(n.e164, country)}</span>

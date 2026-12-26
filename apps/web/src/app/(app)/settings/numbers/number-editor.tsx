@@ -100,8 +100,8 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
         <Section
           title={t('Who answers', 'Qui répond')}
           intro={t(
-            'People ring only when they are online and available.',
-            'On ne sonne que si on est connecté et disponible.',
+            'Only people who are online and available ring.',
+            'Seules les personnes connectées et disponibles sont appelées.',
           )}
         >
           <Field label={t('Name', 'Nom')}>
@@ -183,8 +183,8 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
         <Section
           title={t('Messages', 'Messages')}
           intro={t(
-            'Type a text and it is read aloud, or upload your own recording. Changes apply at once.',
-            'Tapez un texte, il est lu à voix haute, ou importez votre enregistrement. Effet immédiat.',
+            'Type a text and it is read aloud, or upload your own recording. Each message is saved on its own: callers hear it at once.',
+            'Tapez un texte, il est lu à voix haute, ou importez votre enregistrement. Chaque message s’enregistre à part : l’appelant l’entend aussitôt.',
           )}
         >
           <div className="flex items-center justify-between gap-3 border-b border-rule pb-4">

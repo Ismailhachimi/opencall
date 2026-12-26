@@ -2,6 +2,7 @@
 import type { WeeklyReport } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { Suspense, useEffect, useRef } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useLanguage, useT } from '@/lib/i18n';
@@ -227,6 +228,8 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
         <h2 data-testid="answer" className="mt-1 max-w-[32em] text-2xl">
           {answer(data, t, language)}
         </h2>
+        {/* One number or one team is not the whole of that page. */}
+        {!address.numberId && !address.teamId && <ToCallBack people={data.lost.toCallBack} />}
         {empty && data.running && !never && (
           <Button variant="secondary" onClick={lastWeek} className="mt-4 print:hidden">
             {t('Open last week', 'Ouvrir la semaine dernière')}
@@ -265,6 +268,20 @@ function Sheets({ data, address, busy }: { data: WeeklyReport; address: Address;
         </div>
       )}
     </article>
+  );
+}
+
+/** The list that opens on the page of calls, under the same name and with the same count. */
+function ToCallBack({ people }: { people: number }) {
+  const t = useT();
+  if (!people) return null;
+  return (
+    <p className="mt-2 text-soft">
+      {t('To call back today, whatever the week: ', 'À rappeler à ce jour, toutes semaines confondues : ')}
+      <Link href="/inbox" className="link num text-ink max-lg:inline-block max-lg:py-3">
+        {people === 1 ? t('1 person', '1 personne') : t(`${people} people`, `${people} personnes`)}
+      </Link>
+    </p>
   );
 }
 

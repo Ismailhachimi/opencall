@@ -130,7 +130,7 @@ function Editor({
           busy={save.isPending}
           onClick={() => save.mutate({ text: text.trim(), voice })}
         >
-          {t('Read this text', 'Lire ce texte')}
+          {t('Save this message', 'Enregistrer ce message')}
         </Button>
         <UploadSound
           busy={save.isPending}
@@ -161,8 +161,8 @@ function Editor({
         <Notice role="status">
           <p>
             {t(
-              'No notice yet, so nothing can be recorded. This one is added when you save.',
-              'Pas encore d’annonce, donc rien ne peut être enregistré. Celle-ci s’ajoute quand vous enregistrez les réglages.',
+              'The notice is missing, so incoming calls are not recorded. This one is added when you save.',
+              'L’annonce manque, donc les appels reçus ne sont pas enregistrés. Celle-ci s’ajoute quand vous enregistrez les réglages.',
             )}
           </p>
         </Notice>

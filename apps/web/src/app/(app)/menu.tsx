@@ -13,6 +13,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
+import { useMyReviews } from '@/lib/conversation';
 import { useT } from '@/lib/i18n';
 import { useActiveCalls, useCan, useMe } from '@/lib/queries';
 import { Tooltip } from '@/ui/kit';
@@ -26,18 +27,34 @@ interface Entry {
   /** Other addresses of the same part of the application. */
   also?: string[];
   count?: number;
+  /** What the count says, read aloud. */
+  counted?: string;
 }
 
 /** What this person can open, and nothing else. */
 function useEntries() {
   const t = useT();
   const supervisor = useCan('supervisor');
-  const active = useActiveCalls().data?.length;
+  const active = useActiveCalls().data?.length ?? 0;
+  // Written by a person. Private advice is never counted here: nobody asked for it.
+  const unread = useMyReviews().data?.filter((r) => !r.readAt).length ?? 0;
   const entry = {
     calls: { href: '/inbox', label: t('Calls', 'Appels'), icon: PhoneCall, also: ['/calls'] },
-    live: { href: '/live', label: t('Live', 'Direct'), icon: Radio, count: active },
+    live: {
+      href: '/live',
+      label: t('Live', 'Direct'),
+      icon: Radio,
+      count: active,
+      counted: t(`${active} in progress`, `${active} en cours`),
+    },
     contacts: { href: '/contacts', label: t('Contacts', 'Contacts'), icon: BookUser },
-    progress: { href: '/progress', label: t('Progress', 'Progrès'), icon: Target },
+    progress: {
+      href: '/progress',
+      label: t('Progress', 'Progrès'),
+      icon: Target,
+      count: unread,
+      counted: t(unread === 1 ? '1 review to read' : `${unread} reviews to read`, `${unread} avis à lire`),
+    },
     report: { href: '/report', label: t('Report', 'Rapport'), icon: ChartColumn },
     knowledge: { href: '/knowledge', label: t('Knowledge', 'Savoir'), icon: Folder },
     settings: { href: '/settings', label: t('Settings', 'Réglages'), icon: SlidersHorizontal },
@@ -52,19 +69,23 @@ const ITEM =
 const look = (current: boolean) =>
   current ? 'bg-ink font-semibold text-paper [--focus:var(--paper)]' : 'text-soft hover:bg-well';
 
+function Count({ entry, current }: { entry: Entry; current: boolean }) {
+  if (!entry.count) return null;
+  return (
+    <span className={`num text-sm font-semibold ${current ? '' : 'text-ink'}`}>
+      <span aria-hidden>{entry.count}</span>
+      <span className="sr-only">{entry.counted}, </span>
+    </span>
+  );
+}
+
 function MenuLink({ entry, current }: { entry: Entry; current: boolean }) {
-  const t = useT();
-  const { href, label, icon: Icon, count } = entry;
+  const { href, label, icon: Icon } = entry;
   return (
     <Link href={href} aria-current={current ? 'page' : undefined} className={`${ITEM} ${look(current)}`}>
       <span className="flex items-center gap-1">
         <Icon size={20} />
-        {!!count && (
-          <span className={`num text-sm font-semibold ${current ? '' : 'text-ink'}`}>
-            <span aria-hidden>{count}</span>
-            <span className="sr-only">{t(`${count} in progress,`, `${count} en cours,`)}</span>
-          </span>
-        )}
+        <Count entry={entry} current={current} />
       </span>
       {label}
     </Link>
@@ -148,20 +169,27 @@ export function PocketMenu() {
         <MenuLink key={item.href} entry={item} current={isCurrent(path, item)} />
       ))}
       <button type="button" onClick={() => setOpen(true)} className={`${ITEM} ${look(inMore)}`}>
-        <Ellipsis size={20} />
+        <span className="flex items-center gap-1">
+          <Ellipsis size={20} />
+          <Count entry={entry.progress} current={inMore} />
+        </span>
         {t('More', 'Plus')}
       </button>
       <AccountDialog open={open} onClose={() => setOpen(false)}>
         <ul className="-mx-6 -mt-4 border-b border-rule">
-          {more.map(
-            ({ href, label, icon: Icon }): ReactNode => (
+          {more.map((item): ReactNode => {
+            const { href, label, icon: Icon, counted } = item;
+            return (
               <li key={href} className="border-t border-rule first:border-0">
                 <Link href={href} className="flex h-12 items-center gap-3 px-6 font-semibold hover:bg-well">
                   <Icon size={20} /> {label}
+                  {!!item.count && (
+                    <span className="num ml-auto text-sm font-normal text-soft">{counted}</span>
+                  )}
                 </Link>
               </li>
-            ),
-          )}
+            );
+          })}
         </ul>
         <AvailabilityToggle className="min-h-11 flex-row-reverse justify-between font-semibold" />
         <OrganizationSwitcher className="h-11 w-full justify-between" />
