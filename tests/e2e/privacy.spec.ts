@@ -24,7 +24,8 @@ const answer = async (page: Page) => {
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
 };
 const hangUp = (world: World, id: string) => ok(world.owner.api.post(`/api/calls/${id}/hangup`));
-const files = (id: string) => sql(`select file from recordings where call_id = '${id}'`).split('\n');
+const files = (id: string) =>
+  sql(`select file from recordings where call_id = '${id}' order by id`).split('\n');
 const settled = (c: CallDetailView) => c.recordings.every((r) => r.status !== 'recording');
 
 /** A question of this customer that no page answers, as the work after a call notes it. */
