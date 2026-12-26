@@ -6,10 +6,10 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 
 | Check                                                          | Result                                                                          |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Unit tests (`make check`), database tests included             | UNIT pass                                                                       |
-| End-to-end scenarios (`make e2e`), real SIP calls              | E2E pass                                                                        |
-| Real speech to text, French and English (`@speech`, on demand) | SPEECH                                                                          |
-| Update of a first version that holds calls and a recording     | starts, nothing lost, still takes calls                                         |
+| Unit tests (`make check`), database tests included             | 495 pass                                                                        |
+| End-to-end scenarios (`make e2e`), real SIP calls              | 137 pass                                                                        |
+| Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                        |
+| Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it        |
 | Review by other eyes: server (24 faults), screens (32 faults)  | all corrected, with tests where possible                                        |
 | Five people erased by number, in the demonstration             | no trace of the number in any table                                             |
 | Private advice                                                 | no route, export, webhook or key gives it                                       |

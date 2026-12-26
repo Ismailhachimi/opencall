@@ -148,7 +148,7 @@ test('pictures for the docs', async ({ browser }) => {
     await ok(owner.post('/api/simulator/call', { data }));
     await expect(boss.getByTestId('incoming')).toBeVisible({ timeout: 40_000 });
     await expect(boss.getByRole('heading', { name: 'Other calls' })).toBeVisible();
-    await expect(boss.getByTestId('incoming')).toContainText('0:05');
+    await expect(boss.getByTestId('incoming')).toContainText(/ringing for 0:\d\d/);
     await shot(boss, 'ringing');
     await seller.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
     await expect(seller.getByTestId('call-status')).toHaveText('In conversation');

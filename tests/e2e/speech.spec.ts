@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +60,7 @@ for (const language of ['fr', 'en'] as const) {
   test(`what was said is written on the right side (${language}) @speech`, async () => {
     test.setTimeout(180_000);
     const { caller, agent } = CALLS[language];
-    const microphone = join(tmpdir(), `opencall-agent-${language}.wav`);
+    const microphone = join(tmpdir(), `opencall-agent-${randomUUID()}.wav`);
     writeFileSync(microphone, speak(agent, VOICES[language], 8, 48_000, 'wav'));
     // The microphone is chosen when the browser starts, so each language has its own.
     const browser = await chromium.launch({
@@ -105,9 +106,9 @@ for (const language of ['fr', 'en'] as const) {
       // Words are where they are heard: the sound is there, and it starts there.
       const sides = await channelsOf(world, call);
       for (const { voice, words } of transcript!.segments) {
-        for (const [from, to] of words!) {
-          const around = sides[voice === 'them' ? 0 : 1].slice(from * 8 - 800, to * 8 + 800);
-          expect(loudness(around)).toBeGreaterThan(0.002);
+        for (const [from, to, word] of words!) {
+          const around = sides[voice === 'them' ? 0 : 1].slice(Math.max(0, from * 8 - 800), to * 8 + 800);
+          expect(loudness(around), `${voice}, "${word}" from ${from} to ${to} ms`).toBeGreaterThan(0.002);
         }
       }
     } finally {
