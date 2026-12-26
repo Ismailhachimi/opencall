@@ -16,6 +16,8 @@ flowchart LR
   redis --> media
   api --> postgres[(Postgres)]
   api --> tts[Piper TTS]
+  egress -->|MP3| disk[(Disk)]
+  disk -->|"api, if configured"| s3[(S3 or Garage)]
 ```
 
 | Part                 | Job                                                                 | If it stops                                            |
@@ -30,6 +32,7 @@ flowchart LR
 | LiveKit Egress       | Records to MP3                                                      | Calls go on without recording                          |
 | Postgres             | The truth                                                           | Nothing works                                          |
 | Redis                | Timers, queues, presence, LiveKit's own state                       | Same                                                   |
+| S3 or Garage         | Keeps recordings, if you choose it. Otherwise the disk does         | New ones wait on the disk, older ones do not play      |
 | Piper                | Reads greetings aloud when an admin types them. Never during a call | Typed greetings cannot be changed                      |
 
 ## Three ideas that explain the rest

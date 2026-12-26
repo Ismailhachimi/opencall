@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -171,7 +171,12 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     const clean = redactSegments(segments);
     if (clean.cut.length) {
       // First the sound: if this fails, everything is done again and nothing was stored.
-      await this.storage.rewrite(file, (from, to) => silenceMoments(from, to, clean.cut));
+      let sizeBytes = 0;
+      await this.storage.rewrite(file, async (from, to) => {
+        await silenceMoments(from, to, clean.cut);
+        sizeBytes = (await stat(to)).size;
+      });
+      await this.db.update(recordings).set({ sizeBytes }).where(eq(recordings.id, id));
     }
     // An erased recording has no row left, and nothing is written.
     await this.db

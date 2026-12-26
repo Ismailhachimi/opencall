@@ -11,6 +11,7 @@ import {
   transcribeCalls,
   transcriptsOf,
 } from './helpers';
+import { voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -74,4 +75,25 @@ test('the speech service is down and the queue is lost: calls are written down l
     .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
     .toBe(200);
   expect(await transcriptsOf(world, callId)).toMatchObject([{ status: 'done', reason: null }]);
+});
+
+test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await world.addNumber();
+  docker('stop', '-t', '5', 'opencall-e2e-garage-1');
+  try {
+    const message = await voicemail(world);
+    // Long enough for the API to have tried.
+    await wait(12_000);
+    expect(message.onDisk()).toBe(true);
+    expect((await message.play('bytes=0-99')).status()).toBe(206);
+    docker('start', 'opencall-e2e-garage-1');
+    await expect.poll(message.onDisk, { timeout: 40_000 }).toBe(false);
+    expect(message.inGarage()).toBe(true);
+    expect((await message.play('bytes=0-99')).status()).toBe(206);
+  } finally {
+    docker('start', 'opencall-e2e-garage-1');
+  }
 });

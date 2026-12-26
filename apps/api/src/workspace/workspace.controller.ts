@@ -173,7 +173,7 @@ export class WorkspaceController {
       .from(members)
       .where(eq(members.workspaceId, here));
     await this.db.delete(workspaces).where(eq(workspaces.id, here));
-    await Promise.all(files.map((f) => this.storage.remove(f.file)));
+    await this.storage.remove(files.map((f) => f.file));
     for (const { id } of people) this.realtime.disconnect(id);
   }
 
