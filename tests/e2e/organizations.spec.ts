@@ -97,7 +97,7 @@ test('a lost invitation gets a new link, and who joins rings like the others', a
 
   // Nobody chose the numbers of Bob: he rings where everybody rings.
   await ok(join(link));
-  await expect(page.getByText(bob.email)).toBeVisible();
+  await expect(page.getByText(bob.email, { exact: true })).toBeVisible();
   await expect(page.getByText('Rings on no number.')).toHaveCount(0);
   const his = await world.sit(bob);
   await world.ring();

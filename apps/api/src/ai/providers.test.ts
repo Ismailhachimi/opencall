@@ -245,6 +245,21 @@ describe('an address chosen by an organization', () => {
 });
 
 describe('the time given to a request', () => {
+  it('counts no money when no address of the provider accepted a connection', async () => {
+    // What Node says when the first address is slow, and the container has no IPv6 for the second.
+    const refused = Object.assign(new AggregateError([new Error('connect ETIMEDOUT 192.0.2.1:443')]), {
+      code: 'ETIMEDOUT',
+    });
+    const unreachable = async () => {
+      throw refused;
+    };
+    for (const provider of [anthropic, openai]) {
+      await expect(provider('k', 'https://slow.test', unreachable)(request)).rejects.toMatchObject({
+        again: true,
+        maybeBilled: false,
+      });
+    }
+  }, 15_000);
   it('counts for all the tries together, and stops an answer that never ends', async () => {
     for (const listener of [
       () => {},

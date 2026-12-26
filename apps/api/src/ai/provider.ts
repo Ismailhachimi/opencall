@@ -67,13 +67,16 @@ export function fromStatus(status: number, detail: string): ProviderError {
 const NEVER_SENT = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|connect ETIMEDOUT|CERT|SSL/;
 export function fromNetwork(error: unknown): ProviderError {
   const chain: string[] = [];
+  let connected = true;
   for (let e = error as Error & { code?: string }; e; e = e.cause as typeof e) {
     if (e instanceof ProviderError) return e;
     if (e instanceof PrivateAddressError) return new ProviderError(e.message, 'address', false);
+    // Node gives one of these when no address of the name accepted a connection.
+    if ((e as unknown) instanceof AggregateError) connected = false;
     chain.push(`${e.code ?? ''} ${e.message ?? e}`.trim());
   }
   const message = chain.join(' < ');
-  return new ProviderError(message, null, true, !NEVER_SENT.test(message));
+  return new ProviderError(message, null, true, connected && !NEVER_SENT.test(message));
 }
 
 /** Twice what the longest answer takes when it comes word by word. */

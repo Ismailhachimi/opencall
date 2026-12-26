@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { toNodeHandler } from 'better-auth/node';
@@ -7,6 +8,10 @@ import { AppModule } from './app.module.js';
 import { AUTH, type Auth } from './auth/auth.js';
 import { CONFIG, type Config } from './common/config.js';
 import { Realtime } from './realtime/realtime.js';
+
+// By default Node leaves an address after half a second for the next one of the same name. In a container without IPv6
+// the next one never answers, so a slow line to a language model or to Twilio would fail for no reason.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
 const config = app.get<Config>(CONFIG);
