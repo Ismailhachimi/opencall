@@ -428,16 +428,19 @@ async function fill(db: Db) {
     const script = pick(SCRIPTS);
     const say = filled();
     const brief = roll() < 0.22;
-    const said = script.lines.map(([voice, text]) => ({ voice, text: say(text) }));
-    // Positions in the script, once the asides are in.
-    const places = said.map((_, i) => i);
+    // A few words about something else, when the subject changes. `places` finds the lines of the script again.
+    const breaks = script.chapters.map(([, line]) => line).filter((line) => line > 0);
     const left = [...ASIDES];
-    for (let i = below(9); i > 0; i--) {
-      const after = 2 + below(said.length - 3);
-      const aside = left.splice(below(left.length), 1)[0]!.map(([voice, text]) => ({ voice, text }));
-      said.splice(after, 0, ...aside);
-      for (const [k, p] of places.entries()) if (p >= after) places[k] = p + aside.length;
-    }
+    const asides = Array.from({ length: below(8) }, () => ({
+      before: pick(breaks),
+      lines: left.splice(below(left.length), 1)[0]!,
+    }));
+    const said: { voice: Voice; text: string }[] = [];
+    const places = script.lines.map(([voice, text], line) => {
+      for (const aside of asides)
+        if (aside.before === line) said.push(...aside.lines.map(([voice, text]) => ({ voice, text })));
+      return said.push({ voice, text: say(text) }) - 1;
+    });
     const segments = speak(said);
     const talkMs = brief ? Math.round(between(8, 50) * SECOND) : segments.at(-1)!.endMs + 900;
     const waitMs = Math.round(between(4, 22) * SECOND);
