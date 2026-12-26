@@ -90,7 +90,7 @@ export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; 
                   <span className="num block truncate text-sm text-soft">{c.detail}</span>
                   {c.numberFormat && (
                     <span className="num block text-sm text-soft">
-                      {t('Writes', 'Écrit')} {NUMBER_FORMATS[c.numberFormat]}
+                      {t('Numbers written', 'Numéros écrits')} {NUMBER_FORMATS[c.numberFormat]}
                     </span>
                   )}
                 </span>
