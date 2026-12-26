@@ -82,7 +82,7 @@ function Row({ service, view }: { service: ModelService; view?: ServiceView | un
           <p>{does.map((d, i) => (i ? d.toLowerCase() : d)).join(', ')}</p>
           <p className="text-sm text-soft">{where[service]}</p>
           {view?.baseUrl && <p className="break-all text-sm text-soft">{view.baseUrl}</p>}
-          <State view={view} />
+          {view && <State view={view} />}
         </div>
         <div className="flex items-center gap-1">
           {view?.problem && (
@@ -150,11 +150,10 @@ function Row({ service, view }: { service: ModelService; view?: ServiceView | un
   );
 }
 
-function State({ view }: { view?: ServiceView | undefined }) {
+function State({ view }: { view: ServiceView }) {
   const t = useT();
   const problem = useProblem();
   const { language } = useLanguage();
-  if (!view) return <p className="mt-1 text-sm text-soft">{t('Not connected', 'Pas de clé')}</p>;
   if (view.problem) {
     return (
       <p role="status" className="mt-1 font-semibold text-stop">

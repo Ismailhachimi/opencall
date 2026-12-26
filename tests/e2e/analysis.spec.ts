@@ -570,7 +570,7 @@ test('an owner repairs a refused key on the page, and never sees it again', asyn
   await expect(page.getByText('Limit: $5.00')).toBeVisible();
   await claude.getByRole('button', { name: 'Remove the key' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove the key' }).click();
-  await expect(claude.getByText('Not connected')).toBeVisible();
+  await expect(claude.getByRole('button', { name: 'Add a key' })).toBeVisible();
   await expect(page.getByTestId('task-summary').getByText('Nobody yet.')).toBeVisible();
 });
 
