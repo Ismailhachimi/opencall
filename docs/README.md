@@ -8,6 +8,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Follow a call from ring to hang-up                   | [architecture/call-engine.md](architecture/call-engine.md) |
 | Understand audio, networking and ports               | [architecture/media.md](architecture/media.md)             |
 | Know what is computed after a call, and who reads it | [architecture/analysis.md](architecture/analysis.md)       |
+| Know which service does what, or use a model in code | [architecture/models.md](architecture/models.md)           |
 | Know where data lives                                | [architecture/data-model.md](architecture/data-model.md)   |
 | Know what a figure counts                            | [architecture/reports.md](architecture/reports.md)         |
 | Know how access and secrets work                     | [architecture/security.md](architecture/security.md)       |
@@ -27,7 +28,7 @@ One page, one subject, short enough to read whole. If a page grows past about 15
 | Back up, and restore                                 | [runbooks/backup.md](runbooks/backup.md)                   |
 | Connect Twilio or another carrier                    | [runbooks/carriers.md](runbooks/carriers.md)               |
 | Turn calls and voicemails into text                  | [runbooks/speech.md](runbooks/speech.md)                   |
-| Plug a language model, and know its cost             | [runbooks/analysis.md](runbooks/analysis.md)               |
+| Connect keys, choose models, and know their cost     | [runbooks/analysis.md](runbooks/analysis.md)               |
 | Know what is done and what is next                   | [progress/STATUS.md](progress/STATUS.md)                   |
 
 ## Where new documentation goes

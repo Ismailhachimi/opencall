@@ -21,7 +21,8 @@ Updated 2026-12-26. **The second version works on one machine, against a simulat
 ## Not checked
 
 - A real Twilio account, a real SIP trunk, a real flat-rate line (OVH). The registration gateway only met Asterisk.
-- **A real language model.** The answers in the tests are imitations. Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
+- **Real keys of Claude, OpenAI, Mistral and ElevenLabs**: texts, transcription, voices, and the free check of a key. The answers in the tests are imitations, written from their documentation. To look at first: whether Mistral takes FLAC sound, and how OpenAI and ElevenLabs name a missing right.
+- **The quality of a real language model.** Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
 - Transcription of real telephone calls, with noise and accents. Its speed on a small server.
 - A real Dokploy, a public server, a real mail server.
 - Safari, Firefox, screen readers. Real microphones and headsets.
