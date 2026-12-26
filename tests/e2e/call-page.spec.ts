@@ -119,7 +119,7 @@ test('one call: hear it, read it, correct it, and learn from it', async ({ world
     await page.getByRole('button', { name: 'Correct' }).click();
     await page.getByLabel('Summary', { exact: true }).last().fill('They want Saturday.');
     await page.getByRole('button', { name: 'Save and mark as reviewed' }).click();
-    await expect(page.getByText('Automatic summary, read again by Ada Agent.')).toBeVisible();
+    await expect(page.getByText('Automatic summary, reviewed by Ada Agent.')).toBeVisible();
     await expect(page.getByText('They want Saturday.')).toBeVisible();
     await page.getByRole('checkbox', { name: 'Send the new day' }).click();
     await expect(page.getByText('Done', { exact: true })).toBeVisible();

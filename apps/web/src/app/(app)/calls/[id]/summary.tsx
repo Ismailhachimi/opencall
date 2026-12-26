@@ -61,7 +61,7 @@ function Origin({ insight }: { insight: InsightView }) {
     <p className="mt-1 text-sm text-soft">
       {by
         ? insight.generatedBy
-          ? t(`Automatic summary, read again by ${by}.`, `Résumé automatique, relu par ${by}.`)
+          ? t(`Automatic summary, reviewed by ${by}.`, `Résumé automatique, relu par ${by}.`)
           : t(`Written by ${by}.`, `Écrit par ${by}.`)
         : t('Automatic summary, not reviewed yet.', 'Résumé automatique, pas encore relu.')}
       {insight.reason === 'first_part' &&

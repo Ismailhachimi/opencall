@@ -1,5 +1,6 @@
 'use client';
 import type { CallDetailView } from '@opencall/contracts';
+import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef } from 'react';
 import { ApiError } from '@/lib/api';
@@ -37,7 +38,13 @@ export default function CallPage() {
   if (!(error instanceof ApiError && [400, 404].includes(error.status))) {
     return <Failure onRetry={refetch} />;
   }
-  return <Empty title={t('This call no longer exists', 'Cet appel n’existe plus')} />;
+  return (
+    <Empty title={t('This call no longer exists', 'Cet appel n’existe plus')}>
+      <Link href="/inbox" className="link">
+        {t('Back to the calls', 'Revenir aux appels')}
+      </Link>
+    </Empty>
+  );
 }
 
 function Page({ call }: { call: CallDetailView }) {
