@@ -176,7 +176,13 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
         await silenceMoments(from, to, clean.cut);
         sizeBytes = (await stat(to)).size;
       });
-      await this.db.update(recordings).set({ sizeBytes }).where(eq(recordings.id, id));
+      const kept = await this.db
+        .update(recordings)
+        .set({ sizeBytes })
+        .where(eq(recordings.id, id))
+        .returning({ id: recordings.id });
+      // Erased meanwhile: the sound we have just written back goes too.
+      if (!kept.length) return this.storage.remove(file);
     }
     // An erased recording has no row left, and nothing is written.
     await this.db
