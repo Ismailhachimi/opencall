@@ -20,9 +20,9 @@ describe('French spaces', () => {
 it('writes durations that cannot break', () => {
   expect(clock(3804)).toBe('1:03:24');
   expect(duration(125)).toBe('2\u00a0min\u00a005');
-  expect(waiting(39 * 60, en)).toBe('39\u00a0min');
-  expect(waiting(4 * 3600 + 15 * 60, fr)).toBe('4\u00a0h\u00a015');
-  expect(waiting(3 * 86_400, fr)).toBe('3\u00a0j');
+  expect(waiting(39 * 60)).toBe('39\u00a0min');
+  expect(waiting(4 * 3600 + 15 * 60)).toBe('4\u00a0h\u00a015');
+  expect(waiting(41 * 3600 + 16 * 60)).toBe('41\u00a0h');
 });
 
 it('gives a percentage only when there are enough cases', () => {

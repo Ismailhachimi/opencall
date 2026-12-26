@@ -1,15 +1,17 @@
 'use client';
 import type { CallDetailView, CallView, Evidence } from '@opencall/contracts';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { clock, dayName, daysUntil, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCall, useCallbacks } from '@/lib/queries';
-import { SectionTitle } from '@/ui/kit';
+import { Button, SectionTitle } from '@/ui/kit';
+import { useKeepPromise } from './actions';
 
 interface Line {
   id: string;
-  text: ReactNode;
+  text: string;
+  /** Something we owe, until somebody says it is done. */
+  owed?: boolean;
   due?: string | null;
   call: CallView;
   proof?: Evidence | null;
@@ -35,17 +37,17 @@ export function WhereItStands({ call, earlier }: { call: CallDetailView; earlier
     }
     if (nextStep && !nextStep.doneAt) {
       const proof = content?.nextSteps.find((s) => s.ours)?.evidence;
-      lines.push({ id: `${one.id}n`, text: nextStep.text, due: nextStep.due, call: one, proof });
+      lines.push({ id: `${one.id}n`, text: nextStep.text, owed: true, due: nextStep.due, call: one, proof });
     }
   }
   for (const p of callbacks?.promises ?? []) {
-    const from = earlier.find((c) => c.id === p.callId);
+    const from = [call, ...earlier].find((c) => c.id === p.callId);
     if (from && !lines.some((l) => l.text === p.text)) {
-      lines.push({ id: p.callId, text: p.text, due: p.due, call: from });
+      lines.push({ id: p.callId, text: p.text, owed: true, due: p.due, call: from });
     }
   }
   const known = earlier.find((c) => c.why);
-  if (!lines.length && known) lines.push({ id: known.id, text: known.why, call: known });
+  if (!lines.length && known?.why) lines.push({ id: known.id, text: known.why, call: known });
   if (!lines.length) return null;
   return (
     <section className="mt-6">
@@ -59,29 +61,37 @@ export function WhereItStands({ call, earlier }: { call: CallDetailView; earlier
   );
 }
 
-function Standing({ text, due, call, proof }: Line) {
+function Standing({ text, owed, due, call, proof }: Line) {
   const t = useT();
+  const keep = useKeepPromise();
   const { language } = useLanguage();
   const left = due ? daysUntil(due) : 1;
   const at = when(call.startedAt, language);
   return (
-    <li className="num border-b border-rule py-2">
-      {text}
-      {due && (
-        <span className={left < 0 ? 'text-stop' : left === 0 ? 'text-wait' : 'text-soft'}>
-          {left < 0
-            ? t(`, was due ${dayName(due, language, t)}`, `, attendu ${dayName(due, language, t)}`)
-            : t(`, due ${dayName(due, language, t)}`, `, pour ${dayName(due, language, t)}`)}
-        </span>
+    <li className="num flex items-center justify-between gap-4 border-b border-rule py-2">
+      <span>
+        {text.replace(/[.\s]+$/, '')}
+        {due && (
+          <span className={left < 0 ? 'text-stop' : left === 0 ? 'text-wait' : 'text-soft'}>
+            {left < 0
+              ? t(`, was due ${dayName(due, language, t)}`, `, attendu ${dayName(due, language, t)}`)
+              : t(`, due ${dayName(due, language, t)}`, `, pour ${dayName(due, language, t)}`)}
+          </span>
+        )}
+        .{' '}
+        <Link
+          href={`/calls/${call.id}${proof ? `?at=${proof.atMs}` : ''}`}
+          title={proof?.quote}
+          className="link whitespace-nowrap"
+        >
+          {proof ? t(`${at}, at ${clock(proof.atMs / 1000)}`, `${at}, à ${clock(proof.atMs / 1000)}`) : at}
+        </Link>
+      </span>
+      {owed && (
+        <Button variant="secondary" busy={keep.isPending} onClick={() => keep.mutate(call.id)}>
+          {t('It is done', 'C’est fait')}
+        </Button>
       )}
-      .{' '}
-      <Link
-        href={`/calls/${call.id}${proof ? `?at=${proof.atMs}` : ''}`}
-        title={proof?.quote}
-        className="link whitespace-nowrap"
-      >
-        {proof ? t(`${at}, at ${clock(proof.atMs / 1000)}`, `${at}, à ${clock(proof.atMs / 1000)}`) : at}
-      </Link>
     </li>
   );
 }

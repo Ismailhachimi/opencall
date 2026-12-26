@@ -32,6 +32,10 @@ export function useMarkDone() {
 export const isWaiting = (callbacks: CallbacksView | null | undefined, remote: string) =>
   !!callbacks?.people.some((p) => p.remote === remote);
 
+/** What we promised in this call is done: it leaves the list. */
+export const useKeepPromise = () =>
+  useCallAction((id: string) => patch(`/calls/${id}/insight`, { nextStepDone: true }));
+
 /** Keeps why the person called, with a day to call back if there is one, and files the call. */
 export async function fileCall(id: string, why: string, due: string | null, t: T) {
   const step = why ? t(`Call back: ${why}`, `Rappeler : ${why}`) : t('Call back', 'Rappeler');
