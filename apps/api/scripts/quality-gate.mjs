@@ -7,9 +7,12 @@
 // The folder holds one JSON file per call. How to write one: docs/runbooks/analysis.md
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { knownModel } from '@opencall/contracts';
 import { read } from '../dist/ai/ai.js';
 import { anthropic } from '../dist/ai/anthropic.js';
-import { cost, priceOf } from '../dist/ai/prices.js';
+import { cost } from '../dist/ai/prices.js';
+import { safeFetch } from '../dist/ai/provider.js';
+import { anywhere } from '../dist/common/private-address.js';
 import { adviceRequest } from '../dist/conversation/coaching/advice.js';
 import { recordRequest, sentimentRequest, toContent } from '../dist/conversation/insights/analysis.js';
 import { locate, toLines } from '../dist/conversation/lines.js';
@@ -28,7 +31,8 @@ const topics = [...new Set(calls.map((c) => c.expected.topic).filter(Boolean))].
   name,
   description: '',
 }));
-const provider = anthropic(process.env.AI_API_KEY, process.env.AI_BASE_URL || null);
+const address = process.env.AI_BASE_URL || 'https://api.anthropic.com';
+const provider = anthropic(process.env.AI_API_KEY, address, safeFetch(anywhere));
 const nothing = { text: '', pages: [] };
 
 async function gate(model) {
@@ -47,7 +51,7 @@ async function gate(model) {
   };
   const ask = async (request) => {
     const reply = await provider({ effort: 'medium', timeoutMs: 300_000, ...request, model });
-    seen.micros += cost(priceOf('anthropic', model, null), reply.usage);
+    seen.micros += cost(knownModel('anthropic', 'summary', model).price, reply.usage);
     const value = reply.stop === 'done' ? read(request.schema, reply.text) : undefined;
     if (!value) throw new Error(reply.stop);
     return value;

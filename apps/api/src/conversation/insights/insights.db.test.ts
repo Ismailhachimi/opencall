@@ -3,6 +3,7 @@ import { createDb, schema } from '@opencall/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Ai, AiRequest, AiResult } from '../../ai/ai.js';
+import type { ModelRouter } from '../../ai/router.js';
 import type { AiSettings } from '../../ai/settings.js';
 import type { Knowledge } from '../../knowledge/knowledge.js';
 import type { Realtime } from '../../realtime/realtime.js';
@@ -52,15 +53,15 @@ describe.skipIf(!url)('work after a call, on a real database', () => {
     },
   } as unknown as Ai;
   const settings = {
-    setup: async () => ({ provider: 'anthropic', models: { insight: 'test', coaching: 'test' } }),
     preferences: async () => ({ language: 'en', coachingPerWeek: 4 }),
   } as unknown as AiSettings;
+  const router = { route: async () => ({ service: 'anthropic' }) } as unknown as ModelRouter;
   const knowledge = { context: async () => ({ text: '', pages: [] }) } as unknown as Knowledge;
   const pipeline = { add: async () => {} } as unknown as Pipeline;
   const realtime = { changed: () => {}, changedFor: () => {} } as unknown as Realtime;
   const spoken = new SpokenCalls(db);
-  const insights = new Insights(db, ai, settings, knowledge, pipeline, spoken, null!, realtime);
-  const coaching = new Coaching(db, ai, settings, knowledge, pipeline, spoken, realtime);
+  const insights = new Insights(db, ai, router, settings, knowledge, pipeline, spoken, null!, realtime);
+  const coaching = new Coaching(db, ai, router, settings, knowledge, pipeline, spoken, realtime);
 
   beforeAll(async () => {
     const [workspace] = await db.insert(schema.workspaces).values({ name: 'Test' }).returning();

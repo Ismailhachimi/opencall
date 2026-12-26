@@ -14,7 +14,11 @@ import { sql } from 'drizzle-orm';
 import { AiController } from './ai/ai.controller.js';
 import { Ai } from './ai/ai.js';
 import { Budget } from './ai/budget.js';
+import { Models } from './ai/models.js';
+import { ModelRouter } from './ai/router.js';
 import { AiSettings } from './ai/settings.js';
+import { Speech } from './ai/speech.js';
+import { Voices } from './ai/voices.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
 import { CallsController } from './calls/calls.controller.js';
@@ -38,7 +42,6 @@ import { Pipeline } from './conversation/pipeline.js';
 import { Recovery } from './conversation/recovery.js';
 import { ReviewsController } from './conversation/reviews/reviews.controller.js';
 import { SpokenCalls } from './conversation/spoken.js';
-import { Speech } from './conversation/transcripts/speech.js';
 import { TranscriptsController } from './conversation/transcripts/transcripts.controller.js';
 import { Transcripts } from './conversation/transcripts/transcripts.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
@@ -185,7 +188,10 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     WebhookDispatcher,
     Pipeline,
     Budget,
+    ModelRouter,
     AiSettings,
+    Voices,
+    Models,
     Speech,
     Transcripts,
     AccessLog,

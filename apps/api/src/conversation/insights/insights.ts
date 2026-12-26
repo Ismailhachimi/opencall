@@ -10,6 +10,7 @@ import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { Ai } from '../../ai/ai.js';
+import { ModelRouter } from '../../ai/router.js';
 import { AiSettings } from '../../ai/settings.js';
 import type { Context } from '../../auth/context.js';
 import { CallViews } from '../../calls/views.js';
@@ -69,6 +70,7 @@ export class Insights implements OnApplicationBootstrap {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly ai: Ai,
+    private readonly router: ModelRouter,
     private readonly settings: AiSettings,
     private readonly knowledge: Knowledge,
     private readonly pipeline: Pipeline,
@@ -139,8 +141,8 @@ export class Insights implements OnApplicationBootstrap {
 
   private async analyse(s: Spoken): Promise<Result | string> {
     const { workspaceId, id: callId } = s.call;
-    const setup = await this.settings.setup(workspaceId);
-    if (!setup) return 'no_provider';
+    const route = await this.router.route(workspaceId, 'summary');
+    if (!route) return 'no_provider';
     const { language } = await this.settings.preferences(workspaceId);
     const facts: CallFacts = {
       direction: s.call.direction,
@@ -148,9 +150,9 @@ export class Insights implements OnApplicationBootstrap {
       date: s.date,
       minutes: minutesOf(s),
     };
-    const about = { workspaceId, callId, purpose: 'insight', model: 'insight' } as const;
+    const about = { workspaceId, callId, purpose: 'insight', task: 'summary' } as const;
 
-    if (setup.provider === 'ollama') {
+    if (route.service === 'ollama') {
       if (facts.minutes > LOCAL_MAX_MINUTES) return 'too_long';
       const draft = await this.ai.ask({ ...about, ...draftRequest(s.lines, facts, language) });
       if (!draft.ok) return draft.skipped;

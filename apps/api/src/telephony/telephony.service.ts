@@ -21,11 +21,13 @@ import {
   type PromptKind,
   phoneCountry,
   type RegistrationView,
+  type RereadView,
   toE164,
   type UpdateNumberInput,
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
+import { Voices } from '../ai/voices.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { open, seal } from '../common/crypto.js';
 import { DB } from '../common/infra.module.js';
@@ -93,6 +95,7 @@ export class Telephony {
     private readonly directory: Directory,
     private readonly realtime: Realtime,
     private readonly gateway: SipGateway,
+    private readonly voices: Voices,
   ) {}
 
   // ================================================================ Connections
@@ -345,7 +348,7 @@ export class Telephony {
       language === 'fr'
         ? `Bonjour, vous êtes bien chez ${workspace!.name}. Nous ne pouvons pas vous répondre pour le moment. Laissez-nous un message après le bip, nous vous rappellerons.`
         : `Hello, you have reached ${workspace!.name}. We cannot take your call right now. Please leave a message after the tone and we will call you back.`;
-    await this.setPromptText(workspaceId, row.id, 'voicemail', greeting, language).catch((e) =>
+    await this.setPromptText(workspaceId, row.id, 'voicemail', greeting, language, true).catch((e) =>
       this.log.warn(`No default greeting for ${e164}: ${e.message}`),
     );
     this.realtime.changed(workspaceId, 'numbers');
@@ -424,16 +427,42 @@ export class Telephony {
     numberId: string,
     kind: PromptKind,
     text: string,
-    voice: 'fr' | 'en',
+    language: 'fr' | 'en',
+    /** Our own sentence: it must be there, even in the voice of this server. */
+    ours = false,
   ) {
-    const response = await fetch(this.config.TTS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: voice === 'fr' ? 'fr_FR-siwis-medium' : 'en_US-ljspeech-medium' }),
-      signal: AbortSignal.timeout(30_000),
-    }).catch(() => null);
-    if (!response?.ok) throw new BadRequestException('The voice service is not available');
-    await this.setPrompt(workspaceId, numberId, kind, Buffer.from(await response.arrayBuffer()), text);
+    const said = await (ours
+      ? this.voices.sayAnyway(workspaceId, text, language)
+      : this.voices.say(workspaceId, text, language));
+    await this.setPrompt(workspaceId, numberId, kind, said.audio, { text, language, voice: said.voice });
+  }
+
+  /** Every typed message of every number, with the voice of today. One that fails keeps its present sound. */
+  async rereadPrompts(workspaceId: string): Promise<RereadView> {
+    const rows = await this.db
+      .select({
+        numberId: prompts.numberId,
+        kind: prompts.kind,
+        text: prompts.text,
+        language: prompts.language,
+      })
+      .from(prompts)
+      .innerJoin(numbers, eq(numbers.id, prompts.numberId))
+      .where(and(eq(numbers.workspaceId, workspaceId), eq(prompts.source, 'tts')))
+      .orderBy(asc(prompts.id));
+    let read = 0;
+    for (const { numberId, kind, text, language } of rows) {
+      try {
+        await this.setPromptText(workspaceId, numberId, kind, text!, language ?? 'en');
+        read++;
+      } catch (error) {
+        const { reason } = ((error as ConflictException).getResponse?.() ?? {}) as { reason?: string };
+        this.log.warn(`Messages read again: ${read} of ${rows.length}, ${(error as Error).message}`);
+        // The next one would meet the same trouble.
+        return { read, left: rows.length - read, reason: reason ?? 'unavailable' };
+      }
+    }
+    return { read, left: 0, reason: null };
   }
 
   async setPrompt(
@@ -441,7 +470,8 @@ export class Telephony {
     numberId: string,
     kind: PromptKind,
     audio: Buffer,
-    text: string | null = null,
+    /** Absent: somebody recorded it. */
+    typed: { text: string; language: 'fr' | 'en'; voice: string | null } | null = null,
   ) {
     await this.number(workspaceId, numberId);
     const [previous] = await this.db
@@ -452,8 +482,10 @@ export class Telephony {
     const file = `prompts/${numberId}/${kind}-${randomUUID().slice(0, 8)}.wav`;
     const { durationMs } = await this.storage.savePrompt(audio, file);
     const values = {
-      source: text ? ('tts' as const) : ('upload' as const),
-      text,
+      source: typed ? ('tts' as const) : ('upload' as const),
+      text: typed?.text ?? null,
+      language: typed?.language ?? null,
+      voice: typed?.voice ?? null,
       file,
       durationMs,
       updatedAt: new Date(),

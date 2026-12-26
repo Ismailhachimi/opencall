@@ -5,6 +5,7 @@ export * from './hours.js';
 export * from './inputs.js';
 export * from './knowledge.js';
 export * from './media.js';
+export * from './models.js';
 export * from './notice.js';
 export * from './phone.js';
 export * from './recording.js';

@@ -28,6 +28,7 @@ import {
   type PromptKind,
   phoneCountry,
   promptTextInput,
+  type RereadView,
   removeNumberInput,
   type SearchNumbersInput,
   searchNumbersInput,
@@ -147,7 +148,14 @@ export class TelephonyController {
     res.sendFile(await this.telephony.promptFile(ctx.workspaceId, id, kind), { cacheControl: false });
   }
 
-  /** Typed text, read by the built-in voice. */
+  /** Every typed message of every number, with the voice chosen today. */
+  @Post('prompts/reread')
+  @AdminOnly()
+  reread(@Ctx() ctx: Context): Promise<RereadView> {
+    return this.telephony.rereadPrompts(ctx.workspaceId);
+  }
+
+  /** Typed text, read by the voice of the organization. */
   @Put('numbers/:id/prompts/:kind/text')
   @AdminOnly()
   async promptText(

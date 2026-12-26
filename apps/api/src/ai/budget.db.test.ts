@@ -21,14 +21,15 @@ describe.skipIf(!url)('the key of the server', () => {
   };
   const MICROS = 1_000_000;
   const spend = (budget: Budget, workspaceId: string, usd: number, paidByServer = true) =>
-    budget.reserve(20 * MICROS, usd * MICROS, {
-      workspaceId,
-      paidByServer,
-      callId: null,
-      purpose: 'answer',
-      provider: 'anthropic',
-      model: MODEL,
-    });
+    budget.reserve(
+      {
+        service: 'anthropic',
+        model: MODEL,
+        paidBy: paidByServer ? 'server' : 'workspace',
+        limitMicros: 20 * MICROS,
+      },
+      { workspaceId, callId: null, purpose: 'answer', costMicros: usd * MICROS },
+    );
   const forget = () => db.delete(schema.aiUsage).where(mine);
   afterAll(async () => {
     await forget();
@@ -52,6 +53,21 @@ describe.skipIf(!url)('the key of the server', () => {
 
     await db.update(schema.aiUsage).set({ createdAt: sql`now() - interval '32 days'` }).where(mine);
     expect(await budget.serverLimitReached(), 'another month').toBe(false);
+    await forget();
+  });
+
+  it('counts what each payer spent apart, by task', async () => {
+    const budget = limited(50);
+    const id = await organization();
+    expect(await spend(budget, id, 15, false)).toBeTruthy();
+    expect(await spend(budget, id, 15, true), 'its own money is not the one of the server').toBeTruthy();
+    expect(await spend(budget, id, 6, false)).toBeNull();
+    expect(await budget.byTask(id, 'workspace')).toEqual({
+      speech: 0,
+      summary: 15 * MICROS,
+      advice: 0,
+      voice: 0,
+    });
     await forget();
   });
 

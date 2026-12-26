@@ -6,7 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { type Db, schema } from '@opencall/db';
-import { and, eq, inArray, isNull, ne, notInArray, or, type SQLWrapper, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, type SQLWrapper, sql } from 'drizzle-orm';
 import { AiSettings } from '../ai/settings.js';
 import { DB } from '../common/infra.module.js';
 import { Pipeline } from './pipeline.js';
@@ -46,10 +46,9 @@ export class Recovery implements OnApplicationBootstrap, OnApplicationShutdown {
   async sweep(workspaceId?: string) {
     const old = (column: SQLWrapper, minutes: number) =>
       sql`${column} < now() - make_interval(mins => ${minutes})`;
-    const paused = this.db
-      .select({ id: aiSettings.workspaceId })
-      .from(aiSettings)
-      .where(sql`${aiSettings.pausedReason} is not null`);
+    // Waiting for a person. Without this, they would take every place of the batch, again and again.
+    const paused = (reason: SQLWrapper, workspace: SQLWrapper) =>
+      sql`(${reason} = 'paused' and exists (select from ${aiSettings} where ${aiSettings.workspaceId} = ${workspace} and ${aiSettings.pauses} <> '{}'))`;
     const open = ['pending', 'running'] as const;
 
     const [insights, unseen, coaching] = await Promise.all([
@@ -66,7 +65,7 @@ export class Recovery implements OnApplicationBootstrap, OnApplicationShutdown {
                   // Other parts of the recording were still being turned into text.
                   and(eq(callInsights.reason, 'waiting'), old(callInsights.updatedAt, 1)),
                 ),
-                notInArray(callInsights.workspaceId, paused),
+                sql`not coalesce(${paused(callInsights.reason, callInsights.workspaceId)}, false)`,
               ),
         )
         .limit(BATCH),
@@ -94,7 +93,10 @@ export class Recovery implements OnApplicationBootstrap, OnApplicationShutdown {
             inArray(coachingNotes.status, workspaceId ? ['pending'] : [...open]),
             workspaceId
               ? eq(coachingNotes.workspaceId, workspaceId)
-              : and(old(coachingNotes.updatedAt, 15), notInArray(coachingNotes.workspaceId, paused)),
+              : and(
+                  old(coachingNotes.updatedAt, 15),
+                  sql`not coalesce(${paused(coachingNotes.reason, coachingNotes.workspaceId)}, false)`,
+                ),
           ),
         )
         .limit(BATCH),
