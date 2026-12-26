@@ -9,6 +9,8 @@ import {
 } from 'livekit-server-sdk';
 import { CONFIG, type Config } from './config.js';
 
+/** Rooms opened by LiveKit for people who call us. */
+export const INBOUND_PREFIX = 'in-';
 export const agentIdentity = (memberId: string) => `agent:${memberId}`;
 export const memberOf = (identity: string) => (identity.startsWith('agent:') ? identity.slice(6) : null);
 
