@@ -39,6 +39,9 @@ import { Pipeline } from './conversation/pipeline.js';
 import { Recovery } from './conversation/recovery.js';
 import { ReviewsController } from './conversation/reviews/reviews.controller.js';
 import { SpokenCalls } from './conversation/spoken.js';
+import { Speech } from './conversation/transcripts/speech.js';
+import { TranscriptsController } from './conversation/transcripts/transcripts.controller.js';
+import { Transcripts } from './conversation/transcripts/transcripts.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Gaps } from './knowledge/gaps.js';
@@ -46,6 +49,7 @@ import { Imports } from './knowledge/imports.js';
 import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
 import { Pages } from './knowledge/pages.js';
+import { AccessLog } from './privacy/access-log.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Callbacks } from './reports/callbacks.js';
@@ -126,6 +130,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     TagsController,
     TelephonyController,
     CallsController,
+    TranscriptsController,
     LiveKitController,
     ContactsController,
     AnalyticsController,
@@ -164,6 +169,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Pipeline,
     Budget,
     AiSettings,
+    Speech,
+    Transcripts,
+    AccessLog,
     Ai,
     Knowledge,
     SpokenCalls,

@@ -12,7 +12,7 @@ Both are steps of `apps/api/src/conversation/pipeline.ts`. Why it is built this 
 | `conversation/lines.ts`    | Numbers the lines of a transcript, and checks the quotes                          |
 | `conversation/insights/`   | The record, its corrections, the topics                                           |
 | `conversation/coaching/`   | Private advice and personal progress                                              |
-| `conversation/metrics.ts`  | Speaking time, interruptions, silences: computed, no model                        |
+| `transcripts/metrics.ts`   | Speaking time, interruptions, silences: computed, no model                        |
 | `conversation/reviews/`    | Reviews written by supervisors                                                    |
 | `conversation/recovery.ts` | Puts back in the queue what was left behind                                       |
 

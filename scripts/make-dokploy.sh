@@ -6,7 +6,7 @@ out=compose.dokploy.yaml
 {
   echo "# Made by \`make dokploy\` from compose.yaml and infra/dokploy/override.yaml: do not edit."
   echo "# How to use it: docs/runbooks/dokploy.md"
-  COMPOSE_PROFILES=garage,register docker compose --env-file /dev/null -f compose.yaml -f infra/dokploy/override.yaml \
+  COMPOSE_PROFILES="*" docker compose --env-file /dev/null -f compose.yaml -f infra/dokploy/override.yaml \
     config --no-interpolate --no-path-resolution --no-normalize |
     # Five variables are enough: the others follow from the domain and the address of the server.
     sed -e '/^name: /d' -e '/^x-/,$d' \

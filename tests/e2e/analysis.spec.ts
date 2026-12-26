@@ -58,6 +58,7 @@ async function plug(world: World, fault: Fault = 'ok', settings: object = {}) {
   };
   const view: AiSettingsView = await ok(world.owner.api.patch('/api/ai/settings', { data }));
   expect(JSON.stringify(view), 'the key never comes back').not.toContain(key);
+  expect(view.speech).toBe(true);
   return { key, workspaceId: id, view };
 }
 
@@ -300,7 +301,10 @@ test('advice comes on a few calls a week, or when the person asks', async ({ wor
   transcribe(passed);
   await wake(world.owner);
   await analysed(world.owner, passed);
-  expect(await ok(agent.api.post(`/api/me/coaching/${passed}`))).toMatchObject({ reason: 'transferred' });
+  expect(await ok(agent.api.post(`/api/me/coaching/${passed}`))).toMatchObject({
+    reason: 'transferred',
+    metrics: null,
+  });
 });
 
 test('what a call says is never obeyed, and what cannot be quoted is dropped', async ({ world }) => {

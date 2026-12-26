@@ -1,14 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
+import {
+  AudioChannel,
+  AudioConfig,
+  AudioRoute,
+  FileOutput,
+  MediaSource,
+  Output,
+  ParticipantInfo_Kind,
+  StartEgressRequest,
+} from '@livekit/protocol';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { MEDIA_IDENTITY } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, eq } from 'drizzle-orm';
 import { type EgressInfo, EgressStatus, EncodedFileOutput, EncodedFileType } from 'livekit-server-sdk';
 import { DB } from '../common/infra.module.js';
 import { LiveKit } from '../common/livekit.js';
+import { listen, toPeaks } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
+import { Pipeline } from '../conversation/pipeline.js';
 
-const { recordings } = schema;
+const { calls, recordings, transcripts } = schema;
+type Recording = typeof recordings.$inferSelect;
 /** Shorter than this, a voicemail is somebody hanging up after the beep. */
 export const MIN_VOICEMAIL_MS = 1500;
 
@@ -20,23 +34,54 @@ export class Recorder {
     @Inject(DB) private readonly db: Db,
     private readonly livekit: LiveKit,
     private readonly storage: Storage,
+    private readonly pipeline: Pipeline,
   ) {}
 
   async start(call: { id: string; workspaceId: string; room: string }, kind: 'call' | 'voicemail') {
     const file = `recordings/${call.workspaceId}/${call.id}-${randomUUID().slice(0, 8)}.mp3`;
-    const [row] = await this.db.insert(recordings).values({ callId: call.id, kind, file }).returning();
+    const separated = kind === 'call';
+    const [row] = await this.db
+      .insert(recordings)
+      .values({ callId: call.id, kind, file, separated })
+      .returning();
     try {
-      const output = new EncodedFileOutput({
-        fileType: EncodedFileType.MP3,
-        filepath: this.storage.path(file),
-        disableManifest: true,
-      });
-      const info = await this.livekit.egress.startRoomCompositeEgress(call.room, output, { audioOnly: true });
+      const path = this.storage.path(file);
+      const info = await (separated
+        ? this.recordBothSides(call.room, path)
+        : this.recordAll(call.room, path));
       await this.db.update(recordings).set({ egressId: info.egressId }).where(eq(recordings.id, row!.id));
     } catch (error) {
       this.log.error(`Recording of call ${call.id} did not start: ${error}`);
       await this.db.update(recordings).set({ status: 'failed' }).where(eq(recordings.id, row!.id));
     }
+  }
+
+  /**
+   * The person on the phone on the left, our side on the right, without the hold music. The rules are about kinds of
+   * participants, so they also catch the colleague who takes the call over later.
+   */
+  private recordBothSides(roomName: string, filepath: string) {
+    const route = (match: AudioRoute['match'], channel: AudioChannel, exclude = false) =>
+      new AudioRoute({ match, channel, exclude });
+    const routes = [
+      route({ case: 'participantIdentity', value: MEDIA_IDENTITY }, AudioChannel.BOTH, true),
+      route({ case: 'participantKind', value: ParticipantInfo_Kind.SIP }, AudioChannel.LEFT),
+      route({ case: 'participantKind', value: ParticipantInfo_Kind.STANDARD }, AudioChannel.RIGHT),
+    ];
+    const file = new FileOutput({ fileType: EncodedFileType.MP3, filepath, disableManifest: true });
+    return this.livekit.egress.startEgress(
+      new StartEgressRequest({
+        roomName,
+        source: { case: 'media', value: new MediaSource({ audio: new AudioConfig({ routes }) }) },
+        outputs: [new Output({ config: { case: 'file', value: file } })],
+      }),
+    );
+  }
+
+  /** For voicemails: only one person speaks, and the other request loses the last second of the message. */
+  private recordAll(room: string, filepath: string) {
+    const output = new EncodedFileOutput({ fileType: EncodedFileType.MP3, filepath, disableManifest: true });
+    return this.livekit.egress.startRoomCompositeEgress(room, output, { audioOnly: true });
   }
 
   async markSpeech(callId: string) {
@@ -54,22 +99,18 @@ export class Recorder {
     if (row?.status !== 'recording') return null;
     const file = info.fileResults[0];
     const done = [EgressStatus.EGRESS_COMPLETE, EgressStatus.EGRESS_LIMIT_REACHED].includes(info.status);
-    const exists = await stat(this.storage.path(row.file)).then(
-      (s) => s.size > 0,
-      () => false,
-    );
-    let status: 'ready' | 'failed' = done && file && exists ? 'ready' : 'failed';
+    let status: 'ready' | 'failed' = done && file && (await this.sizeOf(row.file)) ? 'ready' : 'failed';
     let durationMs = file ? Number(file.duration / 1_000_000n) : 0;
+    let startedMs = file ? Number(file.startedAt / 1_000_000n) : 0;
 
     if (row.kind === 'voicemail' && status === 'ready') {
-      const skip = row.speechAt
-        ? Math.max(0, row.speechAt.getTime() - Number(file!.startedAt / 1_000_000n))
-        : Infinity;
+      const skip = row.speechAt ? Math.max(0, row.speechAt.getTime() - startedMs) : Infinity;
       if (durationMs - skip < MIN_VOICEMAIL_MS) status = 'failed';
       else {
         try {
           await this.storage.trimStart(row.file, skip);
           durationMs -= skip;
+          startedMs += skip;
         } catch (error) {
           // Better a message that starts with our greeting than no message.
           this.log.error(`Could not trim the voicemail of call ${row.callId}: ${error}`);
@@ -82,10 +123,65 @@ export class Recorder {
       );
       await this.storage.remove(row.file);
     }
-    await this.db
-      .update(recordings)
-      .set({ status, durationMs: Math.max(0, Math.round(durationMs)) })
-      .where(eq(recordings.id, row.id));
+    const known = await this.save(row, {
+      status,
+      durationMs: Math.max(0, Math.round(durationMs)),
+      startedAt: startedMs ? new Date(startedMs) : null,
+      sizeBytes: status === 'ready' ? await this.sizeOf(row.file) : 0,
+      peaks: status === 'ready' ? await this.peaksOf(row) : null,
+    });
+    if (!known) {
+      // Erased while we were busy with it.
+      await this.storage.remove(row.file);
+      return null;
+    }
+    await this.transcribe(row.callId);
     return { callId: row.callId, kind: row.kind, ready: status === 'ready' };
+  }
+
+  /** What is left to write down is saved together with the recording, so it cannot be forgotten. */
+  private save(row: Recording, values: Partial<Recording>): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [saved] = await tx
+        .update(recordings)
+        .set(values)
+        .from(calls)
+        .where(
+          and(eq(recordings.id, row.id), eq(recordings.status, 'recording'), eq(calls.id, recordings.callId)),
+        )
+        .returning({ workspaceId: calls.workspaceId });
+      if (saved && values.status === 'ready') {
+        await tx.insert(transcripts).values({ recordingId: row.id, callId: row.callId, ...saved });
+      }
+      return !!saved;
+    });
+  }
+
+  /** Every part of the call: the ones made before a pause were waiting for the last one. */
+  private async transcribe(callId: string) {
+    const waiting = await this.db
+      .select({ id: transcripts.recordingId })
+      .from(transcripts)
+      .where(and(eq(transcripts.callId, callId), eq(transcripts.status, 'pending')));
+    for (const { id } of waiting) {
+      await this.pipeline
+        .add('transcribe', id)
+        .catch((error) => this.log.warn(`Transcription of ${id} will start later: ${error}`));
+    }
+  }
+
+  private sizeOf(file: string): Promise<number> {
+    return this.storage.withLocal(file, async (path) => (await stat(path)).size).catch(() => 0);
+  }
+
+  private async peaksOf({ id, file, separated }: Recording): Promise<Recording['peaks']> {
+    try {
+      const [left, right] = await this.storage.withLocal(file, (path) => listen(path));
+      const them = toPeaks(left);
+      return [them, separated ? toPeaks(right) : them.map(() => 0)];
+    } catch (error) {
+      this.log.warn(`No trace for recording ${id}: ${error}`);
+      return null;
+    }
   }
 }

@@ -7,8 +7,11 @@ import {
   national,
   registeredTrunk,
   ringAccount,
+  sql,
   test,
   toneShare,
+  transcribeCalls,
+  transcriptsOf,
 } from './helpers';
 import { voicemail } from './voicemail';
 
@@ -51,6 +54,31 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await wait(2000);
   expect(music(), 'silence while it is down').toBe(false);
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
+});
+
+test('the speech service is down and the queue is lost: messages are written down later', async ({
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await world.addNumber();
+  await transcribeCalls(world);
+  docker('stop', '-t', '0', 'opencall-e2e-speech-1');
+  // A call without a sound is never sent to the service, so somebody has to speak.
+  await voicemail(world);
+  const { id: callId } = await world.lastCall();
+  const row = () => sql(`select status, reason from transcripts where call_id = '${callId}'`);
+  await expect.poll(row, { timeout: 30_000 }).toBe('pending|unavailable');
+
+  const lua = "for _, k in ipairs(redis.call('keys', 'bull:after-call-*')) do redis.call('del', k) end";
+  docker('exec', 'opencall-e2e-redis-1', 'redis-cli', 'eval', lua, '0');
+  docker('start', 'opencall-e2e-speech-1');
+  docker('restart', '-t', '5', 'opencall-e2e-api-1');
+  await expect
+    .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
+    .toBe(200);
+  const [transcript] = await transcriptsOf(world, callId);
+  expect(transcript).toMatchObject({ status: 'done', reason: null });
+  expect(transcript!.segments[0]!.text).toContain('bonjour');
 });
 
 test('the storage of recordings is down: messages wait on the disk, and leave when it is back', async ({
