@@ -11,7 +11,10 @@ import {
 import { APP_GUARD } from '@nestjs/core';
 import type { Db } from '@opencall/db';
 import { sql } from 'drizzle-orm';
+import { AiController } from './ai/ai.controller.js';
 import { Ai } from './ai/ai.js';
+import { Budget } from './ai/budget.js';
+import { AiSettings } from './ai/settings.js';
 import { AnalyticsController } from './analytics/analytics.controller.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
@@ -28,7 +31,14 @@ import { CONFIG } from './common/config.js';
 import { DB, InfraModule } from './common/infra.module.js';
 import { Mailer } from './common/mailer.js';
 import { ContactsController } from './contacts/contacts.controller.js';
+import { CoachingController } from './conversation/coaching/coaching.controller.js';
+import { Coaching } from './conversation/coaching/coaching.js';
+import { InsightsController } from './conversation/insights/insights.controller.js';
+import { Insights } from './conversation/insights/insights.js';
 import { Pipeline } from './conversation/pipeline.js';
+import { Recovery } from './conversation/recovery.js';
+import { ReviewsController } from './conversation/reviews/reviews.controller.js';
+import { SpokenCalls } from './conversation/spoken.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Knowledge } from './knowledge/knowledge.js';
@@ -104,6 +114,10 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     ContactsController,
     AnalyticsController,
     IntegrationsController,
+    AiController,
+    InsightsController,
+    CoachingController,
+    ReviewsController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -125,8 +139,14 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
+    Budget,
+    AiSettings,
     Ai,
     Knowledge,
+    SpokenCalls,
+    Insights,
+    Coaching,
+    Recovery,
     CallEngine,
     Housekeeping,
   ],

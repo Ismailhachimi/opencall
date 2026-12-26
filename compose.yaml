@@ -71,6 +71,13 @@ services:
       S3_REGION: ${S3_REGION:-}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_INSIGHT_MODEL: ${AI_INSIGHT_MODEL:-}
+      AI_COACHING_MODEL: ${AI_COACHING_MODEL:-}
+      AI_PRICES: ${AI_PRICES:-}
+      AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-}
     user: "1001:0"
     volumes: [storage:/storage]
     healthcheck:
@@ -225,6 +232,20 @@ services:
     image: opencall/tts
     build: infra/tts
 
+  # A small language model on this server, for draft summaries only. Off by default: it needs about 4 GB of memory.
+  # See docs/runbooks/analysis.md
+  ollama:
+    <<: *restart
+    image: ollama/ollama:0.40.26
+    profiles: [local-model]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "0"
+    volumes: [ollama:/root/.ollama]
+    mem_limit: 5g
+    cpus: 2
+
   # A phone network in a box. See docs/decisions/0004-carrier-simulator.md
   carrier-sim:
     <<: *restart
@@ -241,6 +262,7 @@ volumes:
   storage:
   garage:
   caddy:
+  ollama:
 
 configs:
   garage:

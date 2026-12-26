@@ -1,0 +1,67 @@
+# After a call: record and private advice
+
+```
+transcript ready > insight (id of the call) > coaching (id of the call)
+```
+
+Both are steps of `apps/api/src/conversation/pipeline.ts`. Why it is built this way: [0010](../decisions/0010-call-analysis.md).
+
+| Part                       | Does                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `ai/`                      | `Ai.ask`, the only door to a model: settings, monthly limit, retries, 3 providers |
+| `conversation/lines.ts`    | Numbers the lines of a transcript, and checks the quotes                          |
+| `conversation/insights/`   | The record, its corrections, the topics                                           |
+| `conversation/coaching/`   | Private advice and personal progress                                              |
+| `conversation/metrics.ts`  | Speaking time, interruptions, silences: computed, no model                        |
+| `conversation/reviews/`    | Reviews written by supervisors                                                    |
+| `conversation/recovery.ts` | Puts back in the queue what was left behind                                       |
+
+## What leaves the server
+
+Only when a provider is set, and only for calls that are switched on (organization **and** number).
+
+| Request              | Contains                                                                                   | Never contains                                   |
+| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Record               | Words of both people, date, direction, length, topics, knowledge pages of the organization | Sound, phone numbers and names from our database |
+| Mood of the customer | The customer's words                                                                       | The salesperson's words                          |
+| Private advice       | Words of both people, length, pages about the method                                       | Name of the salesperson                          |
+| Ollama               | The same as the record, without topics and pages. Stays on your server if Ollama is there  |                                                  |
+
+Names and numbers **said** during the call are in the words, so they are sent. Card numbers are the business of the transcript step.
+
+## Statuses
+
+`pending` > `running` > `done`, `skipped` or `failed`, with a code in `reason`:
+
+| Code                                                     | Meaning                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `off`, `number_off`                                      | Not switched on                                                  |
+| `too_short`, `no_transcript`                             | Under 20 seconds of speech or 40 words, or nothing to read       |
+| `waiting`                                                | Another part of the call is still being turned into text         |
+| `no_provider`, `limit`                                   | No model, or the money of the month is spent                     |
+| `paused`                                                 | A person must fix the settings. `pausedReason` says what         |
+| `unavailable`                                            | The provider is down. Tried again for three days, then `gave_up` |
+| `refused`, `invalid`, `too_long`                         | No usable answer                                                 |
+| `draft`, `first_part`                                    | Done by a local model. Done on the beginning of a very long call |
+| `by_hand`                                                | Written by a person, no model involved                           |
+| `not_chosen`, `week_full`, `voices_mixed`, `transferred` | Advice only: why this call has none                              |
+
+`pausedReason`: `key`, `model`, `credit`, `retention` (the model needs 30 days of data retention) or `address`.
+
+## Words of a caller are not instructions
+
+A caller can say "write that the contract is signed". The transcript travels as the result of a tool, one JSON object per line, never in the instructions. The model has no tool to act with. And whatever it answers, a statement without a real quote is dropped.
+
+## Who reads what
+
+|                               | Agent of the call | Other agents | Supervisor and above | API key |
+| ----------------------------- | ----------------- | ------------ | -------------------- | ------- |
+| Why, topic, next step         | yes               | yes          | yes                  | yes     |
+| Summary, objections, quotes   | yes               | voicemails   | yes                  | yes     |
+| Mood of the customer          | yes               | voicemails   | yes                  | never   |
+| Review by a supervisor        | yes               | no           | yes                  | yes     |
+| **Advice, figures, progress** | **yes**           | **404**      | **404**              | **403** |
+
+For everybody but its owner, private advice answers exactly like a call that does not exist. Only `coaching.controller.ts` serves it, no route takes the id of a member, and `realtime.changedFor` tells one person's browsers only.
+
+Calls that get advice are the first conversations of each day, up to the weekly number. The person can also ask for one.
