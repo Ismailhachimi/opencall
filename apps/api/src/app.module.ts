@@ -34,6 +34,10 @@ import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
 import { Knowledge } from './knowledge/knowledge.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
+import { Callbacks } from './reports/callbacks.js';
+import { Lists } from './reports/lists.js';
+import { CallbacksController, ReportsController } from './reports/reports.controller.js';
+import { Weekly } from './reports/weekly.js';
 import { Allowance } from './telephony/allowance.js';
 import { NumberShop } from './telephony/number-shop.js';
 import { TelephonyController } from './telephony/telephony.controller.js';
@@ -103,6 +107,8 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     LiveKitController,
     ContactsController,
     AnalyticsController,
+    ReportsController,
+    CallbacksController,
     IntegrationsController,
   ],
   providers: [
@@ -118,6 +124,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Allowance,
     NumberShop,
     CallViews,
+    Callbacks,
+    Lists,
+    Weekly,
     Timers,
     Media,
     Recorder,
