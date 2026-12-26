@@ -32,5 +32,5 @@ One search takes 4 ms with 41 pages, about 16 ms with 300 and 70 to 90 ms with 2
 
 - An answer needs a quote, and the server looks for it in the page. No true quote, no answer.
 - Without a language model, only search is left: good for keywords and typing mistakes, weak on paraphrases.
-- **When to change our mind:** if more than 20% of the missing answers closed in a month are "already there", search or model misses what is written. Then add embeddings, kept in a plain array and compared in the API.
+- **When to change our mind:** if more than 20% of the missing answers closed in a month are "already there", the search or the model misses what is written. Then add embeddings, kept in a plain array and compared in the API.
 - An import accepts 2,000 pages, not 200 as first planned: a base that can leave must be able to come back.
