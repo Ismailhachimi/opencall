@@ -542,7 +542,7 @@ function Idle() {
         <span className="num block h-6 leading-6">
           {t(
             `${count('available')} available, ${count('on_call')} on a call`,
-            `${count('available')} disponibles, ${count('on_call')} en ligne`,
+            `${count('available')} ${count('available') > 1 ? 'disponibles' : 'disponible'}, ${count('on_call')} en ligne`,
           )}
         </span>
       </p>

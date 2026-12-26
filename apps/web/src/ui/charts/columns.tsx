@@ -12,7 +12,7 @@ const FILLS: Record<Tone, string> = {
 function roundUp(max: number) {
   if (max <= 2) return 2;
   const power = 10 ** Math.floor(Math.log10(max));
-  const step = [1, 2, 4, 5, 6, 8, 10].find((s) => s * power >= max)! * power;
+  const step = [1, 1.5, 2, 3, 4, 5, 6, 8, 10].find((s) => s * power >= max)! * power;
   return step % 2 ? step + 1 : step;
 }
 
@@ -23,13 +23,17 @@ export function Columns({
   series,
   items,
   height = 176,
+  reference,
   onOpen,
 }: {
   title: string;
   note?: string;
   series: { key: string; label: string; tone: Tone }[];
-  items: { key: string; label: string; values: number[] }[];
+  /** `partial`: this period is not over. Its column is lighter. */
+  items: { key: string; label: string; values: number[]; partial?: boolean }[];
   height?: number;
+  /** A usual value to compare with, drawn over the last `span` columns. */
+  reference?: { value: number; label: string; span: number };
   onOpen?: (key: string) => void;
 }) {
   const t = useT();
@@ -37,7 +41,7 @@ export function Columns({
   const [ref, width] = useWidth<HTMLDivElement>();
   const { active, mark, group } = useMarks(items.length);
   const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
-  const max = roundUp(Math.max(1, ...items.map((i) => total(i.values))));
+  const max = roundUp(Math.max(1, reference?.value ?? 0, ...items.map((i) => total(i.values))));
   const number = new Intl.NumberFormat(language);
   const [top, bottom, left] = [8, height - 24, 12 + 7 * number.format(max).length];
   const step = Math.max(0, width - left) / Math.max(1, items.length);
@@ -113,7 +117,7 @@ export function Columns({
                         y={y}
                         width={bar}
                         height={size}
-                        className={FILLS[series[s]!.tone]}
+                        className={FILLS[item.partial ? 'soft' : series[s]!.tone]}
                       />
                     );
                   })}
@@ -125,6 +129,13 @@ export function Columns({
                 </g>
               );
             })}
+            {reference && (
+              <path
+                d={`M${left + (items.length - Math.min(items.length, reference.span)) * step} ${Math.round(bottom - h(reference.value))}H${width}`}
+                strokeWidth={2}
+                className="stroke-ink"
+              />
+            )}
           </svg>
         )}
         {width > 0 &&
@@ -142,6 +153,7 @@ export function Columns({
         {current && active !== null && (
           <Tip x={left + (active + 0.5) * step} y={bottom - h(total(current.values)) - 2}>
             <b>{current.label}</b> {say(current)}
+            {reference && `, ${reference.label}: ${number.format(reference.value)}`}
           </Tip>
         )}
       </div>

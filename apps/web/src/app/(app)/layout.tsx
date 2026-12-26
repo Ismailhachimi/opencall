@@ -27,12 +27,15 @@ function Shell({ children }: { children: ReactNode }) {
   const desk = useDesk();
   useFollowOrganization();
   return (
-    <div className="flex h-dvh flex-col">
+    // Only the page goes on paper.
+    <div className="flex h-dvh flex-col print:block print:h-auto print:[&_nav]:hidden">
       <PhoneConnection />
-      <PhoneBar />
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[72px_minmax(0,1fr)]">
+      <div className="contents print:hidden">
+        <PhoneBar />
+      </div>
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[72px_minmax(0,1fr)] print:block">
         {desk && <Menu />}
-        <main className="min-h-0 min-w-0 overflow-y-auto">{children}</main>
+        <main className="min-h-0 min-w-0 overflow-y-auto print:overflow-visible">{children}</main>
       </div>
       {!desk && <PocketMenu />}
     </div>

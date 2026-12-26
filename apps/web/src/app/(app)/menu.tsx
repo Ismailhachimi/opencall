@@ -38,7 +38,7 @@ function useEntries() {
     live: { href: '/live', label: t('Live', 'Direct'), icon: Radio, count: active },
     contacts: { href: '/contacts', label: t('Contacts', 'Contacts'), icon: BookUser },
     progress: { href: '/progress', label: t('Progress', 'Progrès'), icon: Target },
-    report: { href: '/report', label: t('Report', 'Rapport'), icon: ChartColumn, also: ['/analytics'] },
+    report: { href: '/report', label: t('Report', 'Rapport'), icon: ChartColumn },
     knowledge: { href: '/knowledge', label: t('Knowledge', 'Savoir'), icon: Folder },
     settings: { href: '/settings', label: t('Settings', 'Réglages'), icon: SlidersHorizontal },
   } satisfies Record<string, Entry>;

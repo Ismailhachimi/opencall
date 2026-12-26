@@ -1,4 +1,4 @@
-import type { CallView } from '@opencall/contracts';
+import { type CallView, formatPhone } from '@opencall/contracts';
 import type { Language, T } from './i18n';
 
 /** 65 -> "1:05" */
@@ -28,6 +28,14 @@ export function waiting(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   return hours < 10 ? `${hours}\u00a0h\u00a0${String(minutes % 60).padStart(2, '0')}` : `${hours}\u00a0h`;
 }
+
+/** The number, as people write it here. Some callers hide theirs. */
+export const phoneName = (remote: string, country: string | undefined, t: T) =>
+  remote.startsWith('+') && remote !== '+266696687'
+    ? formatPhone(remote, country)
+    : /^\d+$/.test(remote)
+      ? remote
+      : t('Withheld number', 'Numéro masqué');
 
 /** 0.923 -> "92%" in English, "92 %" in French. */
 export const percent = (share: number, language: Language) =>

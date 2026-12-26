@@ -249,8 +249,8 @@ function Invite() {
       'Gère aussi les numéros, l’équipe, l’enregistrement et les intégrations.',
     ),
     supervisor: t(
-      'Also reports, listening in, every recording and the reasons for calling.',
-      'Accède aussi aux rapports, à l’écoute en direct, à tous les enregistrements et aux motifs d’appel.',
+      'Also the weekly report, listening in, every recording and the reasons for calling.',
+      'Accède aussi au rapport de la semaine, à l’écoute en direct, à tous les enregistrements et aux motifs d’appel.',
     ),
     agent: t('Calls and contacts.', 'Appels et contacts.'),
   };

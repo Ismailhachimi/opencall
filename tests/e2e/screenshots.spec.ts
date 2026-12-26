@@ -74,6 +74,7 @@ test('pictures for the docs', async ({ world }) => {
   const shot = (name: string) => page.screenshot({ path: `${folder}/${name}.png` });
   await world.ring();
   await expect(page.getByTestId('incoming')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Earlier calls' })).toBeVisible();
   await shot('ringing');
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
@@ -98,14 +99,14 @@ test('pictures for the docs', async ({ world }) => {
   for (const [name, path] of [
     ['inbox', `/inbox?call=${call.id}`],
     ['contacts', '/contacts'],
-    ['analytics', '/analytics'],
+    ['report', '/report'],
     ['settings', '/settings/numbers'],
     ['team', '/settings/team'],
     ['integrations', '/settings/integrations'],
   ] as const) {
     await page.goto(path);
     await page.waitForTimeout(1000);
-    if (name === 'analytics') await page.getByRole('button', { name: '30 days' }).click();
+    if (name === 'report') await page.getByRole('button', { name: 'Week before' }).click();
     if (name === 'settings') await page.getByRole('button', { name: 'Set up' }).click();
     await page.waitForTimeout(500);
     await shot(name);

@@ -7,6 +7,8 @@ export interface Point {
   label: string;
   /** `null`: nothing to measure. The line stops. */
   value: number | null;
+  /** The value in words, when `format` would say too much of it: "3 of 8", and not "38%". */
+  text?: string;
   /** What the value is made of, such as "46 of 50 calls". */
   detail?: string;
 }
@@ -33,9 +35,10 @@ export function Line({
   const [ref, width] = useWidth<HTMLDivElement>();
   const { active, mark, group } = useMarks(points.length);
   const HEIGHT = 156;
-  const [top, bottom, left, right] = [10, HEIGHT - 26, 46, width - 54];
+  const [top, bottom, left, right] = [10, HEIGHT - 26, 46, width - (points.at(-1)?.text ? 76 : 54)];
   const x = (i: number) => (points.length < 2 ? left : left + (i * (right - left)) / (points.length - 1));
   const y = (v: number) => bottom - ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * (bottom - top);
+  const say = (p: Point) => (p.value === null ? '–' : (p.text ?? format(p.value)));
   const path = points
     .map((p, i) =>
       p.value === null ? '' : `${i && points[i - 1]!.value !== null ? 'L' : 'M'}${x(i)} ${y(p.value)}`,
@@ -52,7 +55,7 @@ export function Line({
       note={note}
       data={{
         columns: [t('Date', 'Date'), t('Value', 'Valeur'), t('Detail', 'Détail')],
-        rows: points.map((p) => [p.label, p.value === null ? '–' : format(p.value), p.detail ?? '']),
+        rows: points.map((p) => [p.label, say(p), p.detail ?? '']),
       }}
     >
       <div
@@ -108,7 +111,7 @@ export function Line({
                 y={y(points[last]!.value!) + 4}
                 className="num fill-ink text-sm font-semibold"
               >
-                {format(points[last]!.value!)}
+                {say(points[last]!)}
               </text>
             )}
           </svg>
@@ -120,7 +123,7 @@ export function Line({
               type="button"
               {...mark(i)}
               onClick={() => onOpen?.(i)}
-              aria-label={`${p.label}: ${p.value === null ? t('no calls', 'aucun appel') : format(p.value)}${p.detail ? `, ${p.detail}` : ''}`}
+              aria-label={`${p.label}: ${p.value === null ? t('no calls', 'aucun appel') : say(p)}${p.detail ? `, ${p.detail}` : ''}`}
               className={`focus-inset absolute ${onOpen ? '' : 'cursor-default'}`}
               style={{ left: x(i) - step / 2, width: step, top: 0, height: bottom }}
             />
@@ -128,9 +131,7 @@ export function Line({
         {active !== null && points[active] && (
           <Tip x={x(active)} y={points[active].value === null ? top + 20 : y(points[active].value!)}>
             {points[active].label}:{' '}
-            <b>
-              {points[active].value === null ? t('no calls', 'aucun appel') : format(points[active].value!)}
-            </b>
+            <b>{points[active].value === null ? t('no calls', 'aucun appel') : say(points[active])}</b>
             {points[active].detail && `, ${points[active].detail}`}
           </Tip>
         )}

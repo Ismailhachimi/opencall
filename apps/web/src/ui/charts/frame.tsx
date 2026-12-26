@@ -1,7 +1,15 @@
 'use client';
 import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useT } from '@/lib/i18n';
 import { SectionTitle, Table } from '../kit';
+
+const drawings = new Set<() => void>();
+/** Draws every chart at its present width, at once: before it prints, a browser does not wait for the observers. */
+export const measureCharts = () =>
+  flushSync(() => {
+    for (const measure of drawings) measure();
+  });
 
 /** Width of the element that holds the drawing. A chart is drawn at its real size: text never shrinks. */
 export function useWidth<E extends HTMLElement>() {
@@ -10,10 +18,15 @@ export function useWidth<E extends HTMLElement>() {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    setWidth(Math.floor(element.getBoundingClientRect().width));
+    const measure = () => setWidth(Math.floor(element.getBoundingClientRect().width));
+    measure();
     const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry!.contentRect.width)));
     observer.observe(element);
-    return () => observer.disconnect();
+    drawings.add(measure);
+    return () => {
+      observer.disconnect();
+      drawings.delete(measure);
+    };
   }, []);
   return [ref, width] as const;
 }
@@ -84,6 +97,8 @@ export interface ChartData {
   rows: (string | number)[][];
 }
 /** The values of a chart, as a table. The first column names the row. */
+const capital = <V,>(value: V) =>
+  typeof value === 'string' ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 export const ChartTable = ({ caption, columns, rows }: ChartData & { caption: string }) => (
   <Table<(string | number)[]>
     caption={caption}
@@ -91,9 +106,9 @@ export const ChartTable = ({ caption, columns, rows }: ChartData & { caption: st
     rowKey={(row, i) => `${row[0]}-${i}`}
     columns={columns.map((label, i) => ({
       key: String(i),
-      label,
+      label: capital(label),
       figure: i > 0,
-      cell: (row) => row[i],
+      cell: (row) => (i ? row[i] : capital(row[i])),
     }))}
   />
 );
