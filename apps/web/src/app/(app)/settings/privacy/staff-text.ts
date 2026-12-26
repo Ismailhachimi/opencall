@@ -48,7 +48,7 @@ export function staffText(language: 'fr' | 'en', rules: Rules, numbers: Recorded
       s.sentiment &&
         'Il note si le client semble satisfait, à partir de ses mots seulement, jamais de sa voix. Rien n’est noté sur vous.',
       s.coaching &&
-        'Il vous propose des conseils sur vos propres appels. Dans OpenCall, vous seul les voyez, et vous pouvez les couper. Ils ne servent pas à vous évaluer.',
+        'Il vous propose des conseils sur vos propres appels. Dans OpenCall, vous seul les voyez, et vous pouvez les couper. Un service extérieur peut les écrire : la personne qui gère le compte ou l’adresse de ce service pourrait lire les demandes et les réponses. Ils ne servent pas à vous évaluer.',
       'Vos émotions ne sont jamais analysées. Une évaluation est toujours écrite par une personne, et vous pouvez la lire.',
       '',
       `Durées : enregistrements ${s.recordingDays} jours${
@@ -83,7 +83,7 @@ export function staffText(language: 'fr' | 'en', rules: Rules, numbers: Recorded
     s.sentiment &&
       'It notes whether the customer seems satisfied, from their words only, never from their voice. Nothing is noted about you.',
     s.coaching &&
-      'It offers you advice on your own calls. In OpenCall only you can see it, and you can switch it off. It is not used to assess you.',
+      'It offers you advice on your own calls. In OpenCall only you can see it, and you can switch it off. An outside service may write it: whoever controls the account or the address of that service could read the requests and the answers. It is not used to assess you.',
     'Your emotions are never analysed. An assessment is always written by a person, and you can read it.',
     '',
     `Kept for: recordings ${s.recordingDays} days${s.summaries ? `, summaries ${s.insightDays} days` : ''}${

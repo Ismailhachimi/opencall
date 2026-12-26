@@ -303,7 +303,7 @@ export class Erasure {
             t.segments.map(({ voice, startMs, text }) => ({ voice, startMs, text })),
           ),
           summary: insight?.content?.summary ?? null,
-          sentiment: insight?.sentiment ?? null,
+          sentiment: ctx.viaKey ? null : (insight?.sentiment ?? null),
         };
       }),
     };

@@ -201,7 +201,7 @@ async function fill(db: Db) {
         timezone: TIMEZONE,
         businessHours: HOURS,
         recordMode: 'sample' as const,
-        recordPercent: 60,
+        recordPercent: 50,
         analyseCalls: true,
         guidePath: 'methode/appel.md',
       })),

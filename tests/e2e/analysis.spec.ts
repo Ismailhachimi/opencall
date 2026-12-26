@@ -10,6 +10,7 @@ import type {
   InsightView,
   KbAnswer,
   KbGapView,
+  PersonExportView,
   ProgressView,
   ReviewView,
   TopicView,
@@ -248,6 +249,14 @@ test('private advice stays with the person, whoever asks and however', async ({ 
     evidence: null,
   });
   expect((await detail(world.owner, id)).insight!.content!.sentiment.value).toBe('negative');
+  // The copy that a person may ask for is another way out.
+  const copy = async (api: APIRequestContext) => {
+    const data = { e164: seen.remote };
+    const { calls }: PersonExportView = await ok(api.post('/api/privacy/export', { data }));
+    return calls.find((c) => c.id === id)!.sentiment;
+  };
+  expect(await copy(robot)).toBeNull();
+  expect(await copy(world.owner.api)).toBe('negative');
   await robot.dispose();
 
   // The person decides.

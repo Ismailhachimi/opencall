@@ -114,7 +114,8 @@ export const updateNumberInput = z
       .nullable(),
     voicemailEnabled: z.boolean(),
     recordMode: z.enum(RECORD_MODES),
-    recordPercent: z.number().int().min(1).max(100),
+    /** Half at most: more is nearly every call, which only an owner may decide, with a reason. */
+    recordPercent: z.number().int().min(1).max(50),
     /** Needed for the mode `all`. */
     recordReason: z.string().trim().max(400).nullable(),
     analyseCalls: z.boolean(),
