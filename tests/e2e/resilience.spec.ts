@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
+import { callerSays, openAtNight } from './assistant';
+import { FakeModel } from './fake-model';
 import {
   carrier,
   expect,
@@ -232,4 +234,32 @@ test('the registration gateway stops, says so, and gets its accounts back', asyn
   ringAccount(account, national(world.caller));
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect.poll(async () => (await heardByAgent(page)).caller).toBe(true);
+});
+
+test('the voice worker dies in the middle of a conversation: the caller gets the voicemail', async ({
+  world,
+}) => {
+  test.setTimeout(120_000);
+  const model = new FakeModel();
+  await model.start();
+  try {
+    await openAtNight(world, 'talks');
+    callerSays(world, [
+      'Bonjour, j’ai une fuite sur ma chaudière, est-ce que vous pouvez passer jeudi matin ?',
+    ]);
+    await world.ring('converse');
+    const phase = () => sql(`select media_phase from calls where remote = '${world.caller}'`);
+    await expect.poll(() => model.asked.length, { timeout: 60_000 }).toBeGreaterThan(0);
+    await wait(2000);
+    docker('kill', 'opencall-e2e-voice-1');
+    const killed = Date.now();
+    await expect.poll(phase, { timeout: 15_000, intervals: [200] }).toBe('voicemail');
+    console.log(`Voicemail ${Date.now() - killed} ms after the worker died`);
+    await wait(8000);
+    world.hangUpPhone();
+    expect(await world.lastCall()).toMatchObject({ outcome: 'voicemail' });
+  } finally {
+    model.stop();
+    docker('start', 'opencall-e2e-voice-1');
+  }
 });
