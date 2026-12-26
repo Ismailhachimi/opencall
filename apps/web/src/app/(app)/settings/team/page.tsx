@@ -1,11 +1,13 @@
 'use client';
 import { type InvitationView, ROLES, type Role, type TeamView } from '@opencall/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { api, post } from '@/lib/api';
-import { useT } from '@/lib/i18n';
-import { useCan, useMe, useMembers, useRoleNames, useTeams } from '@/lib/queries';
+import { dayName } from '@/lib/format';
+import { useLanguage, useT } from '@/lib/i18n';
+import { useCan, useMe, useMembers, useNumbers, useRoleNames, useTeams } from '@/lib/queries';
 import { Button, Dialog, Failure, Field, IconButton, Input, PresenceDot, Select, Skeleton } from '@/ui/kit';
 import { Secret } from '@/ui/secret';
 import { Confirm, ListHead, Page, Picker, Refusal } from '../parts';
@@ -15,12 +17,14 @@ export default function TeamPage() {
   const queries = useQueryClient();
   const { data: me } = useMe();
   const { data: members, isError, refetch } = useMembers();
-  const { data: teams = [] } = useTeams();
+  const { data: teams = [], isSuccess: teamsKnown } = useTeams();
+  const { data: numbers = [] } = useNumbers();
   const { data: invitations = [] } = useQuery({
     queryKey: ['members', 'invitations'],
     queryFn: () => api<InvitationView[]>('/invitations'),
   });
   const [inviting, setInviting] = useState(false);
+  const [renewed, setRenewed] = useState<InvitationView | null>(null);
   const [team, setTeam] = useState<TeamView | 'new' | null>(null);
   const [leaving, setLeaving] = useState<{
     path: string;
@@ -41,8 +45,20 @@ export default function TeamPage() {
     change.reset();
     setLeaving(question);
   };
+  const renew = useInvite();
   const roles = useRoleNames();
+  const { language } = useLanguage();
   const owner = useCan('owner');
+  const until = (day: string) => t(day, `${/^\d/.test(day) ? 'jusqu’au' : 'jusqu’à'} ${day}`);
+  /** By name, through a team, or through a key of a menu. */
+  const ringsSomewhere = (id: string) =>
+    numbers.some(
+      (n) =>
+        n.memberIds.includes(id) ||
+        [...n.teamIds, ...(n.menu ?? []).map((o) => o.teamId)].some((teamId) =>
+          teams.find((x) => x.id === teamId)?.memberIds.includes(id),
+        ),
+    );
   if (isError || !members) {
     return (
       <Page title={t('Team', 'Équipe')}>
@@ -75,20 +91,35 @@ export default function TeamPage() {
               <Plus size={16} /> {t('Invite', 'Inviter')}
             </Button>
           </ListHead>
-          {!leaving && change.error && (
+          {((!leaving && change.error) || renew.error) && (
             <div className="py-2">
-              <Refusal error={change.error} />
+              <Refusal error={change.error ?? renew.error} />
             </div>
           )}
           <ul>
             {members.map((m) => {
               const fixed = (m.role === 'owner' && !owner) || m.id === me?.member?.id;
               return (
-                <li key={m.id} className="flex min-h-14 items-center gap-3 border-b border-rule">
+                <li key={m.id} className="flex min-h-14 items-center gap-3 border-b border-rule py-1.5">
                   <PresenceDot presence={m.presence} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{m.name}</span>
                     <span className="block truncate text-sm text-soft">{m.email}</span>
+                    {teamsKnown && numbers.length > 0 && !ringsSomewhere(m.id) && (
+                      <span className="block text-sm text-wait">
+                        {t('Rings on no number. ', 'Ne sonne sur aucun numéro. ')}
+                        <Link
+                          href={`/settings/numbers${numbers.length === 1 ? `?number=${numbers[0]!.id}` : ''}`}
+                          aria-label={t(
+                            `Choose the numbers of ${m.name}`,
+                            `Choisir les numéros de ${m.name}`,
+                          )}
+                          className="link inline-flex items-center max-lg:-my-3 max-lg:min-h-11"
+                        >
+                          {t('Choose', 'Choisir')}
+                        </Link>
+                      </span>
+                    )}
                   </span>
                   {fixed ? (
                     <span className="text-soft">{roles[m.role]}</span>
@@ -130,9 +161,28 @@ export default function TeamPage() {
               );
             })}
             {invitations.map((i) => (
-              <li key={i.id} className="flex min-h-14 items-center gap-3 border-b border-rule text-soft">
-                <span className="min-w-0 flex-1 truncate">{i.email}</span>
-                {roles[i.role]} · {t('invited', 'invitation envoyée')}
+              <li
+                key={i.id}
+                className="flex min-h-14 flex-wrap items-center gap-x-3 border-b border-rule py-1.5 sm:flex-nowrap"
+              >
+                <span className="min-w-0 flex-1 basis-full sm:basis-0">
+                  <span className="block truncate">{i.email}</span>
+                  <span className="block text-sm text-soft">
+                    {roles[i.role]}, {t('waiting. The link works until ', 'en attente. Lien valable ')}
+                    {until(dayName(i.expiresAt, language, t))}
+                  </span>
+                </span>
+                {(i.role !== 'owner' || owner) && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={t(`New link for ${i.email}`, `Nouveau lien pour ${i.email}`)}
+                    busy={renew.isPending && renew.variables.email === i.email}
+                    onClick={() => renew.mutate(i, { onSuccess: () => setRenewed(i) })}
+                  >
+                    <Link2 size={16} /> {t('New link', 'Nouveau lien')}
+                  </Button>
+                )}
                 <IconButton
                   label={t(`Cancel the invitation of ${i.email}`, `Annuler l’invitation de ${i.email}`)}
                   onClick={() => change.mutate({ path: `/invitations/${i.id}`, method: 'DELETE' })}
@@ -201,6 +251,13 @@ export default function TeamPage() {
       >
         <Invite />
       </Dialog>
+      <Dialog
+        open={!!renewed}
+        onClose={() => setRenewed(null)}
+        title={t('New invitation link', 'Nouveau lien d’invitation')}
+      >
+        {renewed && renew.data && <InvitationLink invitation={renew.data} email={renewed.email} replaces />}
+      </Dialog>
       <Confirm
         open={!!leaving}
         onClose={() => setLeaving(null)}
@@ -234,9 +291,52 @@ function RoleOptions() {
   ));
 }
 
+interface Sent {
+  url: string;
+  emailed: boolean;
+}
+/** Inviting an address again replaces its link. */
+function useInvite() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, role }: { email: string; role: Role }) =>
+      post<Sent>('/invitations', { email, role }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: ['members', 'invitations'] }),
+    meta: { shown: true },
+  });
+}
+
+function InvitationLink({
+  invitation: { url, emailed },
+  email,
+  replaces,
+}: {
+  invitation: Sent;
+  email: string;
+  replaces?: boolean;
+}) {
+  const t = useT();
+  const note = emailed
+    ? t(
+        `The invitation is on its way to ${email}. You can also send this link yourself. It works for 7 days.`,
+        `L’invitation est partie à ${email}. Vous pouvez aussi envoyer ce lien vous-même. Il est valable 7 jours.`,
+      )
+    : t(
+        `Send this link to ${email}. It works for 7 days and is shown only once.`,
+        `Envoyez ce lien à ${email}. Il est valable 7 jours et ne s’affiche qu’une fois.`,
+      );
+  return (
+    <Secret
+      value={url}
+      note={
+        replaces ? `${note} ${t('The old link no longer works.', 'L’ancien lien ne marche plus.')}` : note
+      }
+    />
+  );
+}
+
 function Invite() {
   const t = useT();
-  const queries = useQueryClient();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('agent');
   const mayDo: Record<Role, string> = {
@@ -254,35 +354,14 @@ function Invite() {
     ),
     agent: t('Calls and contacts.', 'Appels et contacts.'),
   };
-  const invite = useMutation({
-    mutationFn: () => post<{ url: string; emailed: boolean }>('/invitations', { email, role }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['members', 'invitations'] }),
-    meta: { shown: true },
-  });
-  if (invite.data) {
-    return (
-      <Secret
-        value={invite.data.url}
-        note={
-          invite.data.emailed
-            ? t(
-                `The invitation is on its way to ${email}. You can also send this link yourself. It works for 7 days.`,
-                `L’invitation est partie à ${email}. Vous pouvez aussi envoyer ce lien vous-même. Il est valable 7 jours.`,
-              )
-            : t(
-                `Send this link to ${email}. It works for 7 days and is shown only once.`,
-                `Envoyez ce lien à ${email}. Il est valable 7 jours et ne s’affiche qu’une fois.`,
-              )
-        }
-      />
-    );
-  }
+  const invite = useInvite();
+  if (invite.data) return <InvitationLink invitation={invite.data} email={email} />;
   return (
     <form
       className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        invite.mutate();
+        invite.mutate({ email, role });
       }}
     >
       <Field label={t('Email', 'E-mail')}>
