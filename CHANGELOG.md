@@ -28,6 +28,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Your messages read by a voice of ElevenLabs or Mistral, that you listen to before choosing. All the messages can be read again at once
 - A pause after each conversation before the next call rings, if you want one: Settings, Organization. Callers wait with music, and anybody can end their own pause
 - The public page about calls names the companies whose software gets them
+- Fixed: a call that arrived at the very moment of the regular check, every 20 seconds, was hung up at once. Rare, but in every version so far
 - Fixed: two people who bought an included number at the same moment could both get an error
 - Fixed: a page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
 - Every message of the server is now in French too

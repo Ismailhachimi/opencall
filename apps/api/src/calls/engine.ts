@@ -1221,11 +1221,10 @@ export class CallEngine implements OnApplicationBootstrap {
         (p) => p.attributes['sip.trunkPhoneNumber'],
       );
       if (!caller) continue;
-      const [ended] = await this.db.select({ id: calls.id }).from(calls).where(eq(calls.room, room));
-      if (ended) await this.livekit.rooms.deleteRoom(room).catch(() => undefined);
-      else {
-        await this.inboundArrived(room, caller.identity, caller.attributes);
-      }
+      const [call] = await this.db.select({ status: calls.status }).from(calls).where(eq(calls.room, room));
+      if (!call) await this.inboundArrived(room, caller.identity, caller.attributes);
+      // Any other call arrived after we read ours: somebody is on the line.
+      else if (call.status === 'ended') await this.livekit.rooms.deleteRoom(room).catch(() => undefined);
     }
   }
 

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Assistant } from '../assistant/assistant.js';
 import type { Context } from '../auth/context.js';
 import type { Config } from '../common/config.js';
-import type { LiveKit } from '../common/livekit.js';
+import { INBOUND_PREFIX, type LiveKit } from '../common/livekit.js';
 import { Storage } from '../common/storage.js';
 import type { Pipeline } from '../conversation/pipeline.js';
 import type { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
@@ -76,6 +76,9 @@ describe.skipIf(!url)('calls, when something is lost', () => {
   const schedule = vi.fn(async () => {});
   const play = vi.fn(async (..._: unknown[]) => {});
   const emit = vi.fn();
+  const deleteRoom = vi.fn(async (_room: string) => {});
+  /** What happens while LiveKit answers. */
+  let meanwhile = async () => {};
   const tester = vi.fn(async (): Promise<string | null> => null);
 
   beforeAll(async () => {
@@ -123,9 +126,16 @@ describe.skipIf(!url)('calls, when something is lost', () => {
     const livekit = {
       egress: { stopEgress, startEgress, startRoomCompositeEgress: startEgress, listEgress },
       rooms: {
-        listRooms: async () => [...rooms.keys()].map((name) => ({ name })),
-        listParticipants: async (room: string) => (rooms.get(room) ?? []).map((identity) => ({ identity })),
-        deleteRoom: async () => {},
+        listRooms: async () => {
+          await meanwhile();
+          return [...rooms.keys()].map((name) => ({ name }));
+        },
+        listParticipants: async (room: string) =>
+          (rooms.get(room) ?? []).map((identity) => ({
+            identity,
+            attributes: { 'sip.trunkPhoneNumber': '+33199000000' },
+          })),
+        deleteRoom,
         removeParticipant: async () => {},
       },
     } as unknown as LiveKit;
@@ -158,6 +168,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
   beforeEach(() => {
     egresses = [];
     rooms = new Map();
+    meanwhile = async () => {};
     vi.clearAllMocks();
   });
   afterAll(async () => {
@@ -214,6 +225,20 @@ describe.skipIf(!url)('calls, when something is lost', () => {
     return { info, read, onDisk: () => existsSync(join(dir, file)) };
   }
   const read = async (id: string) => (await db.select().from(calls).where(eq(calls.id, id)))[0]!;
+
+  // ---------------------------------------------------------------- The regular check
+
+  it('leaves alone a call that arrives during the check, and closes the room of one that is over', async () => {
+    const over = await makeCall({ status: 'ended', room: `${INBOUND_PREFIX}${randomUUID()}` });
+    rooms.set(over.room, ['caller']);
+    let arrived: typeof over | undefined;
+    meanwhile = async () => {
+      arrived = await makeCall({ room: `${INBOUND_PREFIX}${randomUUID()}`, startedAt: new Date() });
+    };
+    await engine.reconcile();
+    expect(deleteRoom.mock.calls).toEqual([[over.room]]);
+    expect((await read(arrived!.id)).status).toBe('ringing');
+  });
 
   // ---------------------------------------------------------------- The end of a file
 
