@@ -1,6 +1,6 @@
 export { type Bar, Bars } from './bars';
 export { Columns } from './columns';
-export { Chart, type ChartData, ChartTable, type Tone, useWidth } from './frame';
+export { Chart, type ChartData, ChartTable, measureCharts, type Tone, useWidth } from './frame';
 export { Heat } from './heat';
 export { Instant } from './instant';
 export { Line, type Point } from './line';

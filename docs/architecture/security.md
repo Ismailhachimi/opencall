@@ -5,7 +5,7 @@
 | Role       | Can                                                                                                                                       |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Agent      | Calls, inbox, contacts, voicemails, recordings of their own conversations                                                                 |
-| Supervisor | Also every recording, analytics, silent listening, withdrawing "do not call"                                                              |
+| Supervisor | Also every recording, the weekly report, silent listening, withdrawing "do not call"                                                      |
 | Admin      | Also numbers (buying included), people, teams, integrations, organization settings, privacy: who listened, export and erasure of a person |
 | Owner      | Also carriers, other owners, recording every call, deleting the organization                                                              |
 

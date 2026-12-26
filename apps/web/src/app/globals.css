@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Paper is white, whatever the screen. */
+@custom-variant dark (@media screen and (prefers-color-scheme: dark));
+
 /*
  * Art direction: a precision instrument. Dense, quiet, and every control has one place.
  * Yellow means "now", and nothing else. See docs/features/design-system.md before adding a colour.
@@ -49,7 +52,7 @@
   --bar-rec: #ff8a77;
   --on-miss: #ffffff;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --sheet: #131816;
@@ -248,6 +251,11 @@
 /* Controls that touch each other show their focus inside themselves. */
 @utility focus-inset {
   --focus-offset: -4px;
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
 }
 
 @media (prefers-reduced-motion: reduce) {
