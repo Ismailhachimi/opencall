@@ -28,7 +28,9 @@ Estimated, not measured: expect up to 50 % of error. Prices read on 2026-12-26 a
 | Record        | $0.0013   | $0.025     | $0.051   |
 | Advice        | $0.0017   | $0.035     | $0.070   |
 
-Five people, 20 calls a day each: about $9 a month with the default models.
+The knowledge base is sent with each record. A large one (60,000 tokens, the limit of `KB_PROMPT_TOKENS`) adds $0.0006 with Haiku when another call was analysed in the last five minutes, $0.0075 otherwise.
+
+Five people, 20 calls a day each: about $9 a month with the default models and a small knowledge base.
 
 ## Where the data goes
 

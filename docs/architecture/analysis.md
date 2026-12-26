@@ -20,14 +20,19 @@ Both are steps of `apps/api/src/conversation/pipeline.ts`. Why it is built this 
 
 Only when a provider is set, and only for calls that are switched on (organization **and** number).
 
-| Request              | Contains                                                                                   | Never contains                                   |
-| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| Record               | Words of both people, date, direction, length, topics, knowledge pages of the organization | Sound, phone numbers and names from our database |
-| Mood of the customer | The customer's words                                                                       | The salesperson's words                          |
-| Private advice       | Words of both people, length, pages about the method                                       | Name of the salesperson                          |
-| Ollama               | The same as the record, without topics and pages. Stays on your server if Ollama is there  |                                                  |
+| Request                   | Contains                                                                                   | Never contains                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Record                    | Words of both people, date, direction, length, topics, knowledge pages of the organization | Sound, phone numbers and names from our database |
+| Mood of the customer      | The customer's words                                                                       | The salesperson's words                          |
+| Private advice            | Words of both people, length, pages about the method                                       | Name of the salesperson                          |
+| Question of a salesperson | The question they typed, pages of the knowledge base                                       | Anything about a call                            |
+| Ollama                    | The same as the record, without topics and pages. Stays on your server if Ollama is there  |                                                  |
 
 Names and numbers **said** during the call are in the words, so they are sent. Card numbers are the business of the transcript step.
+
+Pages marked internal are compared too. The model is told never to repeat them in a record, or in a sentence for a customer.
+
+A question that no page answers is added to the missing answers of the [knowledge base](knowledge.md). For a call of more than about an hour with a large base, the pages are left out and no missing answer is recorded.
 
 ## Statuses
 
