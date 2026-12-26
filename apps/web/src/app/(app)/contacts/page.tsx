@@ -49,7 +49,7 @@ export default function ContactsPage() {
           onChange={setSearch}
           label={t('Search contacts', 'Rechercher un contact')}
           placeholder={t('Name, company, number', 'Nom, entreprise, numéro')}
-          className="w-64!"
+          className="w-64! max-lg:w-auto! max-lg:min-w-0 max-lg:flex-1"
         />
         <Button onClick={() => setEditing('new')}>
           <Plus size={16} /> {t('New contact', 'Nouveau contact')}
@@ -85,7 +85,11 @@ export default function ContactsPage() {
                       <span className="truncate text-soft">{c.company !== listName(c) && c.company}</span>
                     </span>
                     <Tooltip label={t('Put this number on the phone', 'Composer ce numéro')}>
-                      <button type="button" onClick={() => fillDialer(c.phones[0]!)} className="num link">
+                      <button
+                        type="button"
+                        onClick={() => fillDialer(c.phones[0]!)}
+                        className="num link max-lg:h-11"
+                      >
                         {formatPhone(c.phones[0] ?? '', country)}
                       </button>
                     </Tooltip>

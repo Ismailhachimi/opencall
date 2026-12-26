@@ -63,7 +63,9 @@ export function Segments({
                     ? 'text-on-miss [--focus:var(--on-miss)]'
                     : p.tone === 'soft'
                       ? 'text-ink'
-                      : 'text-paper [--focus:var(--paper)]'
+                      : p.tone === 'base'
+                        ? 'text-on-signal [--focus:var(--on-signal)]'
+                        : 'text-paper [--focus:var(--paper)]'
                 } ${onOpen ? '' : 'cursor-default'}`}
               >
                 {p.value}
