@@ -99,14 +99,14 @@ test('pictures for the docs', async ({ world }) => {
   for (const [name, path] of [
     ['inbox', `/inbox?call=${call.id}`],
     ['contacts', '/contacts'],
-    ['analytics', '/analytics'],
+    ['report', '/report'],
     ['settings', '/settings/numbers'],
     ['team', '/settings/team'],
     ['integrations', '/settings/integrations'],
   ] as const) {
     await page.goto(path);
     await page.waitForTimeout(1000);
-    if (name === 'analytics') await page.getByRole('button', { name: '30 days' }).click();
+    if (name === 'report') await page.getByRole('button', { name: 'Week before' }).click();
     if (name === 'settings') await page.getByRole('button', { name: 'Set up' }).click();
     await page.waitForTimeout(500);
     await shot(name);

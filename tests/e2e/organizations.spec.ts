@@ -34,7 +34,6 @@ test('each role opens exactly its own doors', async ({ world }) => {
     'supervisor',
     'bob',
   ]);
-  expect(await reach('get', '/api/analytics')).toEqual(['owner', 'admin', 'supervisor']);
   for (const path of ['weekly', 'calls?set=conversations', 'calls.csv?set=conversations'])
     expect(await reach('get', `/api/reports/${path}`), path).toEqual(['owner', 'admin', 'supervisor']);
   expect(await reach('post', `/api/calls/${call.id}/listen`)).toEqual(['owner', 'admin', 'supervisor']);
