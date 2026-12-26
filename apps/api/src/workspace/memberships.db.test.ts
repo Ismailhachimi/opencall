@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createDb, schema } from '@opencall/db';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Config } from '../common/config.js';
 import type { Directory } from './directory.js';
@@ -132,5 +132,35 @@ describe.skipIf(!url)('somebody joins', () => {
     });
     await expect(failing).rejects.toThrow('stop');
     expect(await db.select().from(members).where(eq(members.userId, userId))).toEqual([]);
+  });
+
+  it('leaves by themselves, except the last owner', async () => {
+    const here = await organization();
+    const mine = { workspaceId: here.workspaceId };
+    const [olivia, omar] = await db
+      .insert(members)
+      .values([
+        { ...mine, userId: await person(), role: 'owner' as const },
+        { ...mine, userId: await person(), role: 'owner' as const },
+      ])
+      .returning();
+    const line = await number('shared', [{ memberId: olivia!.id }, { memberId: omar!.id }], here);
+    // Both at once: one of them stays.
+    const both = await Promise.allSettled(
+      [olivia!, omar!].map(({ id }) => memberships.leave({ ...mine, memberId: id })),
+    );
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const left = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.workspaceId, here.workspaceId), isNull(members.removedAt)));
+    expect(left).toHaveLength(1);
+    const rings = await db.select().from(numberAssignees).where(eq(numberAssignees.numberId, line));
+    expect(rings.map((r) => r.memberId)).toEqual([left[0]!.id]);
+    await expect(memberships.leave({ ...mine, memberId: left[0]!.id })).rejects.toThrow('the only owner');
+    // An agent goes when they want.
+    const agent = await join(await person(), here.workspaceId);
+    await memberships.leave({ ...mine, memberId: agent });
+    expect(await ringing(agent)).toEqual([]);
   });
 });

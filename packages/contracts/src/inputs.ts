@@ -24,6 +24,7 @@ export const updateWorkspaceInput = createWorkspaceInput
   .extend({ conversationSec: z.number().int().min(5).max(600) })
   .partial();
 export const availabilityInput = z.object({ availability: z.enum(AVAILABILITIES) });
+export const personNameInput = z.object({ name });
 export const inviteInput = z.object({ email: z.email().toLowerCase(), role: z.enum(ROLES) });
 export const updateMemberInput = z.object({ role: z.enum(ROLES), neverRecord: z.boolean() }).partial();
 export const switchWorkspaceInput = z.object({ workspaceId: id });
