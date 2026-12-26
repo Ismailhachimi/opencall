@@ -11,6 +11,7 @@ import {
 import { APP_GUARD } from '@nestjs/core';
 import type { Db } from '@opencall/db';
 import { sql } from 'drizzle-orm';
+import { Ai } from './ai/ai.js';
 import { AnalyticsController } from './analytics/analytics.controller.js';
 import { AUTH, createAuth } from './auth/auth.js';
 import { AccessGuard, Identity, Public } from './auth/context.js';
@@ -29,6 +30,7 @@ import { ContactsController } from './contacts/contacts.controller.js';
 import { Pipeline } from './conversation/pipeline.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Knowledge } from './knowledge/knowledge.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Allowance } from './telephony/allowance.js';
@@ -121,6 +123,8 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
+    Ai,
+    Knowledge,
     CallEngine,
     Housekeeping,
   ],

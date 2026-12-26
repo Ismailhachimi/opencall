@@ -121,3 +121,24 @@ export interface WeeklyReport {
     reviewed: boolean;
   }[];
 }
+
+/** The list to work through, opened with GET /api/callbacks. */
+export interface CallbacksView {
+  /** One line per person who called without success, longest wait first. */
+  people: MissedPerson[];
+  /** What we promised on the phone and have not done. */
+  promises: {
+    callId: string;
+    remote: string;
+    who: string;
+    text: string;
+    due: string | null;
+    agent: PersonRef | null;
+  }[];
+}
+/** PATCH /api/callbacks: everything this person left unanswered moves together. */
+export const callbackInput = z.object({
+  remote: z.string().max(40),
+  assigneeId: z.uuid().nullable().optional(),
+  done: z.literal(true).optional(),
+});
