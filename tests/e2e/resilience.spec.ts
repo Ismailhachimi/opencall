@@ -1,5 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { expect, heardByAgent, heardByPhone, loudness, test, toneShare } from './helpers';
+import {
+  expect,
+  heardByAgent,
+  heardByPhone,
+  loudness,
+  ok,
+  sql,
+  test,
+  toneShare,
+  transcribeCalls,
+  transcriptsOf,
+} from './helpers';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -40,4 +51,27 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await wait(2000);
   expect(music(), 'silence while it is down').toBe(false);
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
+});
+
+test('the speech service is down and the queue is lost: calls are written down later', async ({ world }) => {
+  test.setTimeout(120_000);
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  await transcribeCalls(world);
+  docker('stop', '-t', '0', 'opencall-e2e-speech-1');
+  const callId = await (async () => {
+    const data = { numberId: world.number.id, to: '+33199000004' };
+    return (await ok(world.owner.api.post('/api/calls', { data }))).callId as string;
+  })();
+  await world.lastCall((c) => c.recordings[0]?.status === 'ready');
+  const row = () => sql(`select status, reason from transcripts where call_id = '${callId}'`);
+  await expect.poll(row, { timeout: 30_000 }).toBe('pending|unavailable');
+
+  const lua = "for _, k in ipairs(redis.call('keys', 'bull:after-call-*')) do redis.call('del', k) end";
+  docker('exec', 'opencall-e2e-redis-1', 'redis-cli', 'eval', lua, '0');
+  docker('start', 'opencall-e2e-speech-1');
+  docker('restart', '-t', '5', 'opencall-e2e-api-1');
+  await expect
+    .poll(async () => (await world.owner.api.get('/api/health')).status(), { timeout: 20_000 })
+    .toBe(200);
+  expect(await transcriptsOf(world, callId)).toMatchObject([{ status: 'done', reason: null }]);
 });

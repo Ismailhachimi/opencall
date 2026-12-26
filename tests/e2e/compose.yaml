@@ -2,3 +2,10 @@
 services:
   api:
     extra_hosts: ["host.docker.internal:host-gateway"]
+
+  # Stands for a speech service. The real one has its own tests: speech.spec.ts
+  speech:
+    image: opencall/api
+    build: { context: ., target: api }
+    command: ["node", "/fake/fake-speech.ts"]
+    volumes: ["./tests/e2e:/fake:ro"]

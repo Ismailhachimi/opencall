@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
+import { existsSync, renameSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, normalize, sep } from 'node:path';
+import { dirname, extname, join, normalize, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { CONFIG, type Config } from './config.js';
@@ -21,6 +22,19 @@ export class Storage {
   /** Gives a readable path on this machine, wherever the file is kept. It may be gone after `use` ends. */
   async withLocal<T>(file: string, use: (path: string) => Promise<T>): Promise<T> {
     return use(this.path(file));
+  }
+
+  /** Replaces a file by a changed copy. `change` reads the first path and writes the second. */
+  async rewrite(file: string, change: (from: string, to: string) => Promise<unknown>): Promise<void> {
+    const path = this.path(file);
+    const out = `${path}.new${extname(file)}`;
+    try {
+      await change(path, out);
+      // Deleted in the meantime: it must not come back.
+      if (existsSync(path)) renameSync(out, path);
+    } finally {
+      await rm(out, { force: true });
+    }
   }
 
   async remove(file: string) {

@@ -30,6 +30,10 @@ const env = z.object({
   SIP_PUBLIC_HOST: z.string().default('localhost:5060'),
   TTS_URL: z.string().default('http://tts:5000'),
   STORAGE_DIR: z.string().default('/storage'),
+  /** Turns recordings into text. Any service with the requests of OpenAI. Empty: nothing is transcribed. */
+  SPEECH_URL: z.url().optional(),
+  SPEECH_KEY: z.string().optional(),
+  SPEECH_MODEL: z.string().optional(),
   /** After the first account, new people need an invitation unless this is true. */
   OPEN_SIGNUP: flag,
   /** Slows down password guessing. Only the end-to-end tests turn it off. */
@@ -80,6 +84,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   if (!accountSid !== !authToken) {
     throw new Error('Set both MANAGED_TWILIO_ACCOUNT_SID and MANAGED_TWILIO_AUTH_TOKEN, or neither');
   }
+  if (c.SPEECH_URL && !c.SPEECH_MODEL) throw new Error('SPEECH_URL needs SPEECH_MODEL');
   const managedAccount = accountSid && authToken ? { accountSid, authToken } : null;
   if (managedAccount && c.OPEN_SIGNUP && !c.SMTP_URL) {
     // Anybody could then create accounts without end and spend your money.
