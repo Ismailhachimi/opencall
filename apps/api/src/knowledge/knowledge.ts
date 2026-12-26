@@ -53,7 +53,10 @@ export class Knowledge {
   /** A customer asked something that no page answers. Groups it with the same question asked before. */
   async recordGap(
     workspaceId: string,
-    { question, ...heard }: { question: string; callId: string; quote: string; atMs: number },
+    {
+      question,
+      ...heard
+    }: { question: string; callId: string; quote: string; recordingId: string; atMs: number },
   ): Promise<void> {
     await this.gaps.record(workspaceId, question, heard);
   }

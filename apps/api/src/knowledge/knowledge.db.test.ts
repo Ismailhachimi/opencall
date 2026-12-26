@@ -265,6 +265,7 @@ describe.skipIf(!url)('knowledge, on a real database', () => {
           question,
           callId: await call(workspaceId),
           quote: question,
+          recordingId: randomUUID(),
           atMs: 5,
         });
       }
@@ -277,7 +278,13 @@ describe.skipIf(!url)('knowledge, on a real database', () => {
   it('counts a question once per call, and opens it again when the answer did not help', async () => {
     const { workspaceId } = await organization();
     const callId = await call(workspaceId);
-    const gap = { question: 'Livrez-vous en Belgique ?', callId, quote: 'la Belgique', atMs: 5 };
+    const gap = {
+      question: 'Livrez-vous en Belgique ?',
+      callId,
+      quote: 'la Belgique',
+      recordingId: randomUUID(),
+      atMs: 5,
+    };
     // Several calls end at the same moment.
     await Promise.all([1, 2, 3].map(() => knowledge.recordGap(workspaceId, gap)));
     const [line, ...others] = await gaps.list(workspaceId, 'open');

@@ -1,0 +1,2 @@
+ALTER TABLE "kb_gap_calls" ADD COLUMN "recording_id" uuid;--> statement-breakpoint
+ALTER TABLE "kb_gap_calls" ADD CONSTRAINT "kb_gap_calls_recording_id_recordings_id_fk" FOREIGN KEY ("recording_id") REFERENCES "public"."recordings"("id") ON DELETE set null ON UPDATE no action;

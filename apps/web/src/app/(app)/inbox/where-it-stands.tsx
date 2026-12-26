@@ -1,6 +1,7 @@
 'use client';
 import type { CallDetailView, CallView, Evidence } from '@opencall/contracts';
 import Link from 'next/link';
+import { callHref } from '@/lib/call-href';
 import { clock, dayName, daysUntil, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCall, useCallbacks } from '@/lib/queries';
@@ -79,11 +80,7 @@ function Standing({ text, owed, due, call, proof }: Line) {
         )}
         {/* "15 déc." already ends with one. */}
         {day.endsWith('.') ? ' ' : '. '}
-        <Link
-          href={`/calls/${call.id}${proof ? `?at=${proof.atMs}` : ''}`}
-          title={proof?.quote}
-          className="link whitespace-nowrap"
-        >
+        <Link href={callHref(call.id, proof)} title={proof?.quote} className="link whitespace-nowrap">
           {proof ? t(`${at}, at ${clock(proof.atMs / 1000)}`, `${at}, à ${clock(proof.atMs / 1000)}`) : at}
         </Link>
       </span>

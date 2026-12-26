@@ -554,8 +554,15 @@ async function fill(db: Db) {
       updatedAt: at(call.endMs),
     });
     if (question?.gap !== undefined && age < KEEP_SOUND) {
-      const { quote, atMs } = proof(question.line);
-      rows.gapCalls.push({ gapId: gapIds[question.gap]!, callId: id, workspaceId: WORKSPACE, quote, atMs });
+      const { quote, recordingId, atMs } = proof(question.line);
+      rows.gapCalls.push({
+        gapId: gapIds[question.gap]!,
+        callId: id,
+        workspaceId: WORKSPACE,
+        quote,
+        recordingId,
+        atMs,
+      });
     }
     // Two people on our side: neither figures nor advice.
     if (age < KEEP_SOUND && handedOver === agent) {

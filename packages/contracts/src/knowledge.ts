@@ -115,5 +115,5 @@ export interface KbGapView {
   question: string;
   status: GapStatus;
   documentId: string | null;
-  calls: { callId: string; quote: string; atMs: number; at: string }[];
+  calls: { callId: string; quote: string; recordingId: string | null; atMs: number; at: string }[];
 }

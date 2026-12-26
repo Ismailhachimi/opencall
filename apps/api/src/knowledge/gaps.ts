@@ -7,7 +7,7 @@ import { DB } from '../common/infra.module.js';
 import { Realtime } from '../realtime/realtime.js';
 import { clean } from './markdown.js';
 
-const { calls, kbDocuments, kbGapCalls, kbGaps, workspaces } = schema;
+const { calls, kbDocuments, kbGapCalls, kbGaps, recordings, workspaces } = schema;
 
 /** Words that say how a question is asked, not what about. French word stems, and English ones. */
 const FILLER = (
@@ -81,6 +81,7 @@ export class Gaps {
         .map(({ gapCall, at }) => ({
           callId: gapCall.callId,
           quote: gapCall.quote,
+          recordingId: gapCall.recordingId,
           atMs: gapCall.atMs,
           at: at.toISOString(),
         })),
@@ -91,7 +92,7 @@ export class Gaps {
   async record(
     workspaceId: string,
     text: string,
-    heard?: { callId: string; quote: string; atMs: number },
+    heard?: { callId: string; quote: string; recordingId: string; atMs: number },
   ): Promise<void> {
     const question = clean(text).trim().slice(0, 600);
     if (!question) return;
@@ -130,9 +131,18 @@ export class Gaps {
       }
       if (!heard) return;
       const quote = clean(heard.quote).slice(0, 600);
+      // Its time may have run out since: the quote then stands without the sound.
+      const kept = sql`(select ${recordings.id} from ${recordings} where ${recordings.id} = ${heard.recordingId})`;
       await tx
         .insert(kbGapCalls)
-        .values({ gapId: id, callId: heard.callId, workspaceId, quote, atMs: heard.atMs })
+        .values({
+          gapId: id,
+          callId: heard.callId,
+          workspaceId,
+          quote,
+          recordingId: kept,
+          atMs: heard.atMs,
+        })
         .onConflictDoNothing();
     });
     this.realtime.changed(workspaceId, 'knowledge');

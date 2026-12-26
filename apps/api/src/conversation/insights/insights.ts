@@ -205,8 +205,8 @@ export class Insights implements OnApplicationBootstrap {
     });
     if (!saved || !compared) return;
     for (const q of content.questions.filter((q) => !q.documentId)) {
-      const { quote, atMs } = q.evidence;
-      await this.knowledge.recordGap(workspaceId, { question: q.text, callId, quote, atMs });
+      const { quote, recordingId, atMs } = q.evidence;
+      await this.knowledge.recordGap(workspaceId, { question: q.text, callId, quote, recordingId, atMs });
     }
   }
 

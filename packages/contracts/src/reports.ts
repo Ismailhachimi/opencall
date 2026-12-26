@@ -116,7 +116,7 @@ export interface WeeklyReport {
       value: number;
       /** Null: last week had too few calls or people to say. */
       previous: number | null;
-      quotes: { text: string; callId: string; atMs: number }[];
+      quotes: { text: string; callId: string; recordingId: string; atMs: number }[];
     }[];
   } | null;
   /** Null too when the page shows one team or one number: two such pages could be compared to describe one person. */

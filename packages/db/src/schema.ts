@@ -762,6 +762,8 @@ export const kbGapCalls = pgTable(
     callId: callRef(),
     workspaceId: workspaceId(),
     quote: text().notNull(),
+    /** `atMs` counts from the start of this recording. */
+    recordingId: uuid().references(() => recordings.id, { onDelete: 'set null' }),
     atMs: integer().notNull(),
   },
   (t) => [primaryKey({ columns: [t.gapId, t.callId] }), index().on(t.callId)],

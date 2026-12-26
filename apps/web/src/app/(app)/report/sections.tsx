@@ -2,6 +2,7 @@
 import { formatPhone, type MissedPerson, type WeeklyReport } from '@opencall/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { callHref } from '@/lib/call-href';
 import { clock, dayName, duration, percent } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useCan, useMe } from '@/lib/queries';
@@ -442,7 +443,7 @@ export function Topics({ topics, open }: Props & { topics: NonNullable<WeeklyRep
             {quotes.map((q) => (
               <li key={q.callId} className="border-b border-rule py-1.5 last:border-0">
                 {t(`“${q.text}”`, `« ${q.text} »`)}{' '}
-                <Link href={`/calls/${q.callId}?at=${q.atMs}`} className="link num whitespace-nowrap">
+                <Link href={callHref(q.callId, q)} className="link num whitespace-nowrap">
                   {t(`at ${clock(q.atMs / 1000)}`, `à ${clock(q.atMs / 1000)}`)}
                 </Link>
               </li>

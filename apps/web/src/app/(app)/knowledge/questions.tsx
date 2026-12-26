@@ -5,6 +5,7 @@ import { Ban, FileCheck, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { api } from '@/lib/api';
+import { callHref } from '@/lib/call-href';
 import { clock, dayName } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { Button, Dialog, Empty, Failure, Field, Select, Skeleton, Tabs } from '@/ui/kit';
@@ -160,10 +161,7 @@ function Question({
           {gap.calls.slice(0, all ? undefined : QUOTES).map((call) => (
             <li key={call.callId} className="flex items-baseline justify-between gap-4">
               <span className="min-w-0 break-words">{t(`“${call.quote}”`, `« ${call.quote} »`)}</span>
-              <Link
-                href={`/calls/${call.callId}?at=${call.atMs}`}
-                className="num link shrink-0 text-sm max-lg:py-3"
-              >
+              <Link href={callHref(call.callId, call)} className="num link shrink-0 text-sm max-lg:py-3">
                 {t(
                   `${dayName(call.at, language, t)}, at ${clock(call.atMs / 1000)}`,
                   `${dayName(call.at, language, t)}, à ${clock(call.atMs / 1000)}`,

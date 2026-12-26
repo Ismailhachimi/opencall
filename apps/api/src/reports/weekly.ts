@@ -228,7 +228,10 @@ export class Weekly {
         select x.id, x.topic_id, row_number() over (partition by x.topic_id order by x.started_at desc) as place
         from ${source('analyses', scope, week)}
       ) a join call_insights i on i.call_id = a.id where a.place <= 8 and i.content is not null order by a.place`);
-    const quotes = new Map<string | null, { text: string; callId: string; atMs: number }[]>();
+    const quotes = new Map<
+      string | null,
+      { text: string; callId: string; recordingId: string; atMs: number }[]
+    >();
     for (const { callId, topicId, content } of rows) {
       const list = quotes.get(topicId) ?? [];
       quotes.set(topicId, list);
@@ -237,7 +240,8 @@ export class Weekly {
         ...(content.objections ?? []).map((o) => o.evidence),
         content.outcome?.evidence,
       ].find((e): e is Evidence => e?.voice === 'them');
-      if (said && list.length < 3) list.push({ text: said.quote, callId, atMs: said.atMs });
+      if (said && list.length < 3)
+        list.push({ text: said.quote, callId, recordingId: said.recordingId, atMs: said.atMs });
     }
     return quotes;
   }

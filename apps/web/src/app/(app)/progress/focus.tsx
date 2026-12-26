@@ -3,6 +3,7 @@ import { type AroundView, formatPhone, type ProgressMoment, type ProgressView } 
 import { Play, ThumbsDown, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { callHref } from '@/lib/call-href';
 import { skillName, useFeedback, useProse } from '@/lib/conversation';
 import { clock, when } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
@@ -94,7 +95,7 @@ function Moment({ moment: m }: { moment: ProgressMoment }) {
         <p className="break-words font-semibold">{who(m.who)}</p>
         <p className="num text-sm text-soft">{when(m.at, language)}</p>
         <Link
-          href={`/calls/${m.callId}?at=${atMs}&in=${recordingId}`}
+          href={callHref(m.callId, { recordingId, atMs })}
           className="link num mt-1 inline-flex items-center gap-1.5 max-lg:h-11"
         >
           {m.around ? (
