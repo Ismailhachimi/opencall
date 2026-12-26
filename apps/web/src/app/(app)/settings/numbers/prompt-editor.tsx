@@ -23,7 +23,7 @@ export function PromptEditor({
   voice?: Speaker;
 }) {
   const t = useT();
-  const { prompt, saved, text, uploaded } = messageOf(messages, kind);
+  const { saved, text, uploaded } = messageOf(messages, kind);
   return (
     <div
       className="grid gap-2 border-b border-rule pb-5 last:border-0 last:pb-0"
@@ -49,7 +49,10 @@ export function PromptEditor({
           }
           value={text}
           onChange={({ target: { value } }) =>
-            messages.change(kind, value === saved ? undefined : value || !prompt ? { text: value } : null)
+            messages.change(
+              kind,
+              value === saved ? undefined : value.trim() ? { text: value } : saved ? null : undefined,
+            )
           }
         />
       )}

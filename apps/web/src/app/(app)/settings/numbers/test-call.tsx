@@ -22,20 +22,17 @@ export function TestCall({ number: n }: { number: NumberView }) {
   const call = useMutation({
     mutationFn: (ringMe: boolean) => post('/simulator/call', { numberId: n.id, ringMe }),
     onSuccess: (_, ringMe) => {
-      const first = !ringMe && speaksFirst(n);
-      toast(
-        asking && !ringMe
-          ? t('The call is on its way. Find it in Calls.', 'L’appel est parti. Retrouvez-le dans Appels.')
-          : first
-            ? t(
-                'A test call is on its way. It hears your messages first, then your phone rings.',
-                'Un appel test arrive. Il entend d’abord vos messages, puis votre téléphone sonne.',
-              )
-            : t(
-                'A test call is on its way: your phone rings.',
-                'Un appel test arrive : votre téléphone sonne.',
-              ),
-      );
+      // A phone that rings at once speaks for itself, and a message would cover its buttons on a small screen.
+      if (asking && !ringMe) {
+        toast(t('The call is on its way. Find it in Calls.', 'L’appel est parti. Retrouvez-le dans Appels.'));
+      } else if (!ringMe && speaksFirst(n)) {
+        toast(
+          t(
+            'A test call is on its way. It hears your messages first, then your phone rings.',
+            'Un appel test arrive. Il entend d’abord vos messages, puis votre téléphone sonne.',
+          ),
+        );
+      }
       setAsking(false);
     },
     meta: { shown: true },

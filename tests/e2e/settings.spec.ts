@@ -123,6 +123,11 @@ test('a greeting is saved with the page, and never lost without a question', asy
   await save(page);
   expect(await texts()).toEqual({ voicemail: 'Leave us a message.' });
 
+  // A text emptied before it was ever saved leaves nothing to save.
+  await welcome.locator('textarea').fill('Never mind.');
+  await welcome.locator('textarea').fill('');
+  await expect(page.getByText('Not saved yet')).toBeHidden();
+
   // With nothing to save, the button says so.
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Nothing to save: nothing has changed.')).toBeVisible();
@@ -330,7 +335,10 @@ test('a British organization gets its reasons and its summaries in English', asy
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
   // The plan of this server is for France: a carrier comes first, and a pretend call needs nothing.
-  await page.getByRole('link', { name: 'Numbers', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: 'Numbers', exact: true })
+    .click();
   await expect(page.getByText('Your plan does not cover your country (United Kingdom).')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Take the included number (France)' })).toBeVisible();
   await page.getByRole('button', { name: 'Try it with a pretend call' }).click();
