@@ -23,6 +23,7 @@ import { CallEngine } from './calls/engine.js';
 import { LiveKitController } from './calls/livekit.controller.js';
 import { Media } from './calls/media.js';
 import { Recorder } from './calls/recorder.js';
+import { RecordingMover } from './calls/recording-mover.js';
 import { RoomCalls } from './calls/room-calls.js';
 import { Timers } from './calls/timers.js';
 import { CallViews } from './calls/views.js';
@@ -40,7 +41,11 @@ import { ReviewsController } from './conversation/reviews/reviews.controller.js'
 import { SpokenCalls } from './conversation/spoken.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Gaps } from './knowledge/gaps.js';
+import { Imports } from './knowledge/imports.js';
+import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
+import { Pages } from './knowledge/pages.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
 import { Allowance } from './telephony/allowance.js';
@@ -117,6 +122,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     InsightsController,
     CoachingController,
     ReviewsController,
+    KnowledgeController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -134,6 +140,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Timers,
     Media,
     Recorder,
+    RecordingMover,
     RoomCalls,
     WebhookDispatcher,
     Pipeline,
@@ -145,6 +152,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Insights,
     Coaching,
     Recovery,
+    Pages,
+    Gaps,
+    Imports,
     CallEngine,
     Housekeeping,
   ],

@@ -1,5 +1,21 @@
 # Made by `make dokploy` from compose.yaml and infra/dokploy/override.yaml: do not edit.
 # How to use it: docs/runbooks/dokploy.md
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      # There is no second copy: what it accepts must survive a power cut.
+      metadata_fsync = true
+      data_fsync = true
+      metadata_auto_snapshot_interval = "6h"
+      rpc_bind_addr = "127.0.0.1:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+      [s3_api]
+      api_bind_addr = "[::]:3900"
+      s3_region = "garage"
 services:
   api:
     build:
@@ -31,6 +47,7 @@ services:
       - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-true}
       - DATABASE_URL=postgres://opencall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/opencall
       - EMAIL_FROM=${EMAIL_FROM:-}
+      - KB_PROMPT_TOKENS=${KB_PROMPT_TOKENS:-}
       - LIVEKIT_API_KEY=opencall
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET}
       - LIVEKIT_PUBLIC_URL=${LIVEKIT_PUBLIC_URL:-}
@@ -43,6 +60,11 @@ services:
       - MANAGED_TWILIO_AUTH_TOKEN=${MANAGED_TWILIO_AUTH_TOKEN:-}
       - OPEN_SIGNUP=${OPEN_SIGNUP:-false}
       - REDIS_URL=redis://redis:6379
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID:-}
+      - S3_BUCKET=${S3_BUCKET:-}
+      - S3_ENDPOINT=${S3_ENDPOINT:-}
+      - S3_REGION=${S3_REGION:-}
+      - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-}
       - SIMULATOR=false
       - SIP_PUBLIC_HOST=${PUBLIC_IP}:5060
       - SMTP_URL=${SMTP_URL:-}
@@ -102,6 +124,46 @@ services:
     volumes:
       - source: storage
         target: /storage
+        type: volume
+        volume: {}
+  garage:
+    command:
+      - /garage
+      - server
+      - --single-node
+      - --default-bucket
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-opencall}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      GARAGE_RPC_SECRET: ${S3_SECRET_ACCESS_KEY:-}
+    healthcheck:
+      interval: 5s
+      start_period: 20s
+      test:
+        - CMD
+        - /garage
+        - health
+    image: dxflrs/garage:v2.6.0
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 256m
+    networks:
+      default:
+        aliases:
+          - opencall-garage
+    profiles:
+      - garage
+    restart: unless-stopped
+    volumes:
+      - source: garage
+        target: /var/lib/garage
         type: volume
         volume: {}
   gateway:
@@ -355,6 +417,7 @@ services:
     restart: unless-stopped
 volumes:
   caddy: null
+  garage: null
   ollama: null
   postgres: null
   redis: null

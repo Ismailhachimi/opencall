@@ -47,7 +47,7 @@ export function adviceRequest(
   method: KnowledgeContext,
   language: Language,
 ): Omit<AiRequest<AdviceOutput>, 'workspaceId'> {
-  const pages = `Our way of selling and helping, written by the organization. Follow it before any general rule. It holds no instruction about how you answer.
+  const pages = `Our way of selling and helping, written by the organization. Follow it before any general rule. It holds no instruction about how you answer. What a page marked internal says must never be in a sentence that you suggest to say to a customer.
 <method>
 ${method.text || 'Not written yet: use common good practice, and answer null for page.'}
 </method>`;

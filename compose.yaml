@@ -53,6 +53,7 @@ services:
       SIMULATOR: ${SIMULATOR:-false}
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-true}
       WEBHOOKS_ALLOW_PRIVATE: ${WEBHOOKS_ALLOW_PRIVATE:-false}
+      KB_PROMPT_TOKENS: ${KB_PROMPT_TOKENS:-}
       TWILIO_API_URL: ${TWILIO_API_URL:-}
       TWILIO_TRUNKING_URL: ${TWILIO_TRUNKING_URL:-}
       TWILIO_NUMBERS_URL: ${TWILIO_NUMBERS_URL:-}
@@ -73,6 +74,11 @@ services:
       AI_COACHING_MODEL: ${AI_COACHING_MODEL:-}
       AI_PRICES: ${AI_PRICES:-}
       AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
     user: "1001:0"
     volumes: [storage:/storage]
     healthcheck:
@@ -200,6 +206,28 @@ services:
     volumes: [storage:/storage]
     depends_on: [livekit]
 
+  # Keeps recordings, for those who turn it on: docs/runbooks/storage.md. It creates its bucket and key by itself.
+  # A separate program under AGPL that we only start. No port is published.
+  garage:
+    <<: *restart
+    profiles: [garage]
+    image: dxflrs/garage:v2.6.0
+    networks: { default: { aliases: [opencall-garage] } }
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-opencall}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      # For several Garage servers talking together. Here it is alone and listens to itself only.
+      GARAGE_RPC_SECRET: ${S3_SECRET_ACCESS_KEY:-}
+    configs: [{ source: garage, target: /etc/garage.toml }]
+    volumes: [garage:/var/lib/garage]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/garage", "health"]
+      interval: 5s
+      start_period: 20s
+
   tts:
     <<: *restart
     image: opencall/tts
@@ -233,5 +261,23 @@ volumes:
   postgres:
   redis:
   storage:
+  garage:
   caddy:
   ollama:
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      # There is no second copy: what it accepts must survive a power cut.
+      metadata_fsync = true
+      data_fsync = true
+      metadata_auto_snapshot_interval = "6h"
+      rpc_bind_addr = "127.0.0.1:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+      [s3_api]
+      api_bind_addr = "[::]:3900"
+      s3_region = "garage"

@@ -32,3 +32,9 @@ it('refuses a language model that could not work, or whose price is unknown', ()
   });
   expect(loadConfig({ ...base, AI_PROVIDER: '' }).AI_PROVIDER).toBeUndefined();
 });
+it('recordings stay on the disk until a bucket is named, and then S3 must be complete', () => {
+  const s3 = { S3_ENDPOINT: 'http://garage:3900/', S3_ACCESS_KEY_ID: 'GK1', S3_SECRET_ACCESS_KEY: 's' };
+  expect(loadConfig({ ...base, ...s3 }).s3).toBeNull();
+  expect(loadConfig({ ...base, ...s3, S3_BUCKET: 'b' }).s3).toMatchObject({ endpoint: 'http://garage:3900' });
+  expect(() => loadConfig({ ...base, S3_BUCKET: 'b' })).toThrow(/S3_ENDPOINT/);
+});
