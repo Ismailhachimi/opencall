@@ -384,15 +384,19 @@ export function Dialog({
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
-    if (open && !dialog?.open) dialog?.showModal();
+    if (open && dialog && !dialog.open) {
+      dialog.showModal();
+      // Otherwise the focus lands on the button that closes.
+      dialog.querySelector<HTMLElement>('[data-first]')?.focus();
+    }
     if (!open && dialog?.open) dialog.close();
   }, [open]);
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      // Also fires, a moment later, when we close it ourselves: only report what the user did.
-      onClose={() => open && onClose()}
+      // Also fires, a moment later, when we close it ourselves, maybe once it is open again: only report what the user did.
+      onClose={(e) => open && !e.currentTarget.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={() => {}}
       className={`max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded-md border border-field bg-paper text-ink ${large ? 'max-w-2xl' : 'max-w-md'}`}

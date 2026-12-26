@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, eq, inArray, notExists, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, notExists, or, type SQL } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
 import { Storage } from '../common/storage.js';
 
@@ -15,6 +15,9 @@ const {
   kbGaps,
   notes,
 } = schema;
+
+/** Not only written by a person: that is like a note, and stays when recording is refused. */
+export const madeByModel = or(isNull(callInsights.correctedAt), isNotNull(callInsights.model));
 
 /** Deletes what was kept of a conversation. Always the file first: a row without a file can be deleted again. */
 @Injectable()
@@ -59,7 +62,7 @@ export class Eraser {
   /** What was made from the words of these calls. */
   async derived(tx: Tx, callIds: string[]) {
     if (!callIds.length) return;
-    await tx.delete(callInsights).where(inArray(callInsights.callId, callIds));
+    await tx.delete(callInsights).where(and(inArray(callInsights.callId, callIds), madeByModel));
     await tx.delete(coachingNotes).where(inArray(coachingNotes.callId, callIds));
     await tx.delete(callMetrics).where(inArray(callMetrics.callId, callIds));
     await this.gaps(tx, inArray(kbGapCalls.callId, callIds));
@@ -88,6 +91,7 @@ export class Eraser {
   /** What people wrote about them. */
   async written(tx: Tx, callIds: string[]) {
     if (!callIds.length) return;
+    await tx.delete(callInsights).where(inArray(callInsights.callId, callIds));
     await tx.delete(notes).where(inArray(notes.callId, callIds));
     await tx.delete(callReviews).where(inArray(callReviews.callId, callIds));
   }

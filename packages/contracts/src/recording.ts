@@ -13,19 +13,26 @@ export type CallCapture = (typeof CALL_CAPTURES)[number];
 
 export type AccessAction = 'play' | 'download' | 'transcript' | 'listen_live' | 'export';
 
-const days = (max: number) => z.number().int().min(1).max(max);
-/** The upper limits are in docs/decisions/0009. */
+/** How long each thing is kept: what we propose, and the most allowed. Why: docs/decisions/0009. */
+export const KEEP_DAYS = {
+  recordingDays: { usual: 30, max: 180 },
+  insightDays: { usual: 180, max: 365 },
+  coachingDays: { usual: 90, max: 180 },
+  voicemailDays: { usual: 90, max: 365 },
+  callDays: { usual: 365, max: 1095 },
+} as const;
+const days = (key: keyof typeof KEEP_DAYS) => z.number().int().min(1).max(KEEP_DAYS[key].max);
 export const privacyInput = z
   .object({
     transcription: z.boolean(),
     summaries: z.boolean(),
     sentiment: z.boolean(),
     coaching: z.boolean(),
-    recordingDays: days(180),
-    insightDays: days(365),
-    coachingDays: days(180),
-    voicemailDays: days(365),
-    callDays: days(1095),
+    recordingDays: days('recordingDays'),
+    insightDays: days('insightDays'),
+    coachingDays: days('coachingDays'),
+    voicemailDays: days('voicemailDays'),
+    callDays: days('callDays'),
     noticeUrl: z.union([z.url(), z.literal('')]).nullable(),
     privacyContact: z.string().trim().max(200).nullable(),
     /** The person says that the staff has been told in writing. Needed before anything is transcribed. */

@@ -113,7 +113,7 @@ export class AiSettings implements OnApplicationBootstrap {
       spentUsd: spent / MICROS,
       ...preferences,
       pausedReason: setup?.pausedReason ?? null,
-      speech: false,
+      speech: !!this.config.SPEECH_URL,
     };
   }
 

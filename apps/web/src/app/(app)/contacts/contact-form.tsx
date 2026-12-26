@@ -3,10 +3,32 @@ import { type ContactInput, type ContactView, formatPhone } from '@opencall/cont
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '@/lib/api';
-import { useT } from '@/lib/i18n';
+import { ApiError, api } from '@/lib/api';
+import { type T, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, Field, IconButton, Input, Textarea } from '@/ui/kit';
+
+/** What the server refuses, in both languages. */
+export function refusal(error: Error, t: T): string {
+  if (error instanceof ApiError && error.status === 0)
+    return t(
+      'The server cannot be reached. Nothing was saved.',
+      'Le serveur est injoignable. Rien n’a été enregistré.',
+    );
+  if (error instanceof ApiError && error.status === 404)
+    return t('This contact no longer exists.', 'Ce contact n’existe plus.');
+  const invalid = / is not a valid phone number$/.exec(error.message);
+  if (invalid) {
+    const number = error.message.slice(0, invalid.index);
+    return t(`“${number}” is not a valid number.`, `« ${number} » n’est pas un numéro valide.`);
+  }
+  const taken = / already belongs to another contact$/.exec(error.message);
+  if (taken) {
+    const number = formatPhone(error.message.slice(0, taken.index));
+    return t(`${number} is already on another contact.`, `${number} est déjà sur un autre contact.`);
+  }
+  return error.message;
+}
 
 export function ContactForm({
   contact,
@@ -15,7 +37,8 @@ export function ContactForm({
 }: {
   contact?: ContactView;
   phone?: string;
-  onDone: () => void;
+  /** With the id of a contact that was just created. */
+  onDone: (created?: string) => void;
 }) {
   const t = useT();
   const queries = useQueryClient();
@@ -30,17 +53,18 @@ export function ContactForm({
   });
   const set = (patch: Partial<ContactInput>) => setForm((f) => ({ ...f, ...patch }));
   const save = useMutation({
-    mutationFn: () => {
+    meta: { shown: true },
+    mutationFn: async () => {
       const body = { ...form, phones: form.phones.filter((p) => p.trim()) };
-      return contact
-        ? api(`/contacts/${contact.id}`, { method: 'PUT', body })
-        : api('/contacts', { method: 'POST', body });
+      if (contact) await api(`/contacts/${contact.id}`, { method: 'PUT', body });
+      else return (await api<{ id: string }>('/contacts', { method: 'POST', body })).id;
     },
-    onSuccess: async () => {
+    onSuccess: async (created) => {
       await Promise.all(['contacts', 'calls'].map((k) => queries.invalidateQueries({ queryKey: [k] })));
-      onDone();
+      onDone(created);
     },
   });
+  const nameless = ![form.firstName, form.lastName, form.company].some((v) => v.trim());
   return (
     <form
       className="grid gap-4"
@@ -52,17 +76,35 @@ export function ContactForm({
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('First name', 'Prénom')}>
           {(id) => (
-            <Input id={id} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+            <Input
+              id={id}
+              data-first
+              maxLength={80}
+              value={form.firstName}
+              onChange={(e) => set({ firstName: e.target.value })}
+            />
           )}
         </Field>
         <Field label={t('Last name', 'Nom')}>
           {(id) => (
-            <Input id={id} value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} />
+            <Input
+              id={id}
+              maxLength={80}
+              value={form.lastName}
+              onChange={(e) => set({ lastName: e.target.value })}
+            />
           )}
         </Field>
       </div>
       <Field label={t('Company', 'Entreprise')}>
-        {(id) => <Input id={id} value={form.company} onChange={(e) => set({ company: e.target.value })} />}
+        {(id) => (
+          <Input
+            id={id}
+            maxLength={120}
+            value={form.company}
+            onChange={(e) => set({ company: e.target.value })}
+          />
+        )}
       </Field>
       <fieldset className="grid gap-2">
         <legend className="mb-1.5 font-semibold">{t('Phone numbers', 'Numéros')}</legend>
@@ -87,8 +129,9 @@ export function ContactForm({
         ))}
         <button
           type="button"
+          hidden={form.phones.length >= 10}
           onClick={() => set({ phones: [...form.phones, ''] })}
-          className="flex w-fit items-center gap-1.5 text-sm font-semibold"
+          className="flex w-fit items-center gap-1.5 font-semibold max-lg:min-h-11"
         >
           <Plus size={16} /> {t('Another number', 'Un autre numéro')}
         </button>
@@ -100,14 +143,25 @@ export function ContactForm({
       </Field>
       <Field label={t('Notes', 'Notes')}>
         {(id) => (
-          <Textarea id={id} rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <Textarea
+            id={id}
+            rows={3}
+            maxLength={4000}
+            value={form.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+          />
         )}
       </Field>
+      {save.isError && (
+        <p role="alert" className="font-semibold text-stop">
+          {refusal(save.error, t)}
+        </p>
+      )}
       <div className="mt-2 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="ghost" onClick={() => onDone()}>
           {t('Cancel', 'Annuler')}
         </Button>
-        <Button type="submit" busy={save.isPending}>
+        <Button type="submit" busy={save.isPending} disabled={nameless}>
           {t('Save contact', 'Enregistrer')}
         </Button>
       </div>

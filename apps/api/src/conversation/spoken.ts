@@ -1,10 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { TranscriptSegment } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
 import { type Line, toLines } from './lines.js';
 
 const { calls, numbers, privacySettings, recordings, transcripts, workspaces } = schema;
+
+/** A recording that never told us it was finished: nobody waits for it any longer. */
+const LOST_MS = 10 * 60_000;
 
 /** A call and what was said in it. */
 export interface Spoken {
@@ -17,7 +21,13 @@ export interface Spoken {
   date: string;
   /** Some speech is still being turned into text, or the call is not over. */
   waiting: boolean;
-  parts: { recordingId: string; kind: 'call' | 'voicemail'; startedAt: Date | null; durationMs: number }[];
+  parts: {
+    recordingId: string;
+    kind: 'call' | 'voicemail';
+    startedAt: Date | null;
+    durationMs: number;
+    segments: TranscriptSegment[];
+  }[];
   lines: Line[];
 }
 
@@ -58,15 +68,16 @@ export class SpokenCalls {
         row.call.status !== 'ended' ||
         rows.some(
           ({ recording, transcript }) =>
-            recording.status === 'recording' ||
+            (recording.status === 'recording' && Date.now() - row.call.endedAt!.getTime() < LOST_MS) ||
             transcript?.status === 'pending' ||
             transcript?.status === 'running',
         ),
-      parts: spoken.map(({ recording: r }) => ({
+      parts: spoken.map(({ recording: r, transcript }) => ({
         recordingId: r.id,
         kind: r.kind,
         startedAt: r.startedAt,
         durationMs: r.durationMs,
+        segments: transcript!.segments,
       })),
       lines: toLines(spoken.map((r) => ({ recordingId: r.recording.id, segments: r.transcript!.segments }))),
     };

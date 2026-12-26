@@ -18,10 +18,12 @@ import type { Context } from '../../auth/context.js';
 import { DB } from '../../common/infra.module.js';
 import { STEP_MS } from '../../common/sound.js';
 import { Knowledge } from '../../knowledge/knowledge.js';
+import { ifKept } from '../../privacy/kept.js';
 import { Realtime } from '../../realtime/realtime.js';
-import { measure, speechOf } from '../metrics.js';
 import { Pipeline } from '../pipeline.js';
 import { minutesOf, type Spoken, SpokenCalls, tooShort } from '../spoken.js';
+import { asides } from '../transcripts/asides.js';
+import { measure } from '../transcripts/metrics.js';
 import { adviceRequest, PROMPT_VERSION, toAdvice } from './advice.js';
 
 const { calls, callEvents, callMetrics, callTransfers, coachingNotes, contacts, members, privacySettings } =
@@ -60,10 +62,13 @@ export class Coaching implements OnApplicationBootstrap {
   /** The `coaching` step. */
   async run(callId: string) {
     const s = await this.spoken.load(callId);
-    if (!s?.call.agentId || (await this.unsuitable(s))) return this.drop(callId);
+    if (!s?.call.agentId) return this.drop(callId);
     const { workspaceId } = s.call;
     const memberId = s.call.agentId;
-    await this.saveMetrics(s);
+    const reason = await this.unsuitable(s);
+    // Too short for advice, long enough to be measured.
+    if (!reason || reason === 'too_short') await this.saveMetrics(s);
+    if (reason) return this.drop(callId);
 
     const note = (await this.note(callId, memberId)) ?? (await this.choose(s, memberId));
     if (!note || (note.status !== 'pending' && note.status !== 'running')) return;
@@ -105,8 +110,6 @@ export class Coaching implements OnApplicationBootstrap {
     if (!s.analyse) return 'number_off';
     if (s.waiting) return 'waiting';
     if (call.outcome !== 'answered' || !s.lines.length) return 'no_transcript';
-    const seconds = (call.endedAt!.getTime() - (call.answeredAt ?? call.startedAt).getTime()) / 1000;
-    if (seconds < s.conversationSec || tooShort(s.lines)) return 'too_short';
     const voices = new Set(s.lines.map((l) => l.voice));
     if (voices.has('unknown') || !voices.has('us') || !voices.has('them')) return 'voices_mixed';
     // After a transfer, "our side" is two people: one would read advice about the words of the other.
@@ -120,7 +123,10 @@ export class Coaching implements OnApplicationBootstrap {
       .select({ off: members.coachingOff })
       .from(members)
       .where(and(eq(members.id, call.agentId!), isNull(members.removedAt)));
-    return !member || member.off ? 'off' : null;
+    if (!member || member.off) return 'off';
+    const seconds = (call.endedAt!.getTime() - (call.answeredAt ?? call.startedAt).getTime()) / 1000;
+    if (seconds < s.conversationSec || tooShort(s.lines)) return 'too_short';
+    return null;
   }
 
   /** Nothing to do any more for a request that was waiting. */
@@ -140,14 +146,15 @@ export class Coaching implements OnApplicationBootstrap {
     const { coachingPerWeek } = await this.settings.preferences(workspaceId);
     const setup = await this.settings.setup(workspaceId);
     if (!setup?.models.coaching) return null;
-    return this.db.transaction(async (tx) => {
+    let chosen: Note | null = null;
+    await ifKept(this.db, callId, async (tx) => {
       // Two calls ending together cannot both take the last place.
       const [member] = await tx
         .select({ off: members.coachingOff })
         .from(members)
         .where(eq(members.id, memberId))
         .for('update');
-      if (!member || member.off) return null;
+      if (!member || member.off) return;
       const since = (unit: 'week' | 'day') =>
         sql`${coachingNotes.createdAt} >= date_trunc(${sql.raw(`'${unit}'`)}, now() at time zone ${workspaces.timezone}) at time zone ${workspaces.timezone}`;
       const [used] = await tx
@@ -163,15 +170,16 @@ export class Coaching implements OnApplicationBootstrap {
             inArray(coachingNotes.status, ['pending', 'running', 'done']),
           ),
         );
-      if (used!.week >= coachingPerWeek) return null;
-      if (!asked && used!.day >= Math.ceil(coachingPerWeek / 5)) return null;
+      if (used!.week >= coachingPerWeek) return;
+      if (!asked && used!.day >= Math.ceil(coachingPerWeek / 5)) return;
       const [note] = await tx
         .insert(coachingNotes)
         .values({ workspaceId, callId, memberId })
         .onConflictDoNothing()
         .returning();
-      return note ?? null;
+      chosen = note ?? null;
     });
+    return chosen;
   }
 
   /** Only changes a row that still exists: switching the advice off deletes it, even while it is being written. */
@@ -187,18 +195,29 @@ export class Coaching implements OnApplicationBootstrap {
   private async saveMetrics(s: Spoken) {
     const { id: callId, workspaceId } = s.call;
     const events = await this.db
-      .select({ type: callEvents.type, at: callEvents.createdAt })
+      .select()
       .from(callEvents)
-      .where(and(eq(callEvents.callId, callId), inArray(callEvents.type, ['hold', 'resume'])))
+      .where(eq(callEvents.callId, callId))
       .orderBy(asc(callEvents.id));
-    const holds = events.flatMap(({ type, at }, i) =>
-      type === 'hold' ? [{ from: at, to: events[i + 1]?.at ?? s.call.endedAt! }] : [],
+    const parts = s.parts.flatMap((p) =>
+      p.kind === 'call' && p.startedAt ? [{ ...p, startedAt: p.startedAt }] : [],
     );
-    const figures = measure(speechOf(s.lines, s.parts, holds));
-    await this.db
-      .insert(callMetrics)
-      .values({ callId, workspaceId, ...figures })
-      .onConflictDoUpdate({ target: callMetrics.callId, set: figures });
+    const first = Math.min(...parts.map((p) => p.startedAt.getTime()));
+    const figures = measure(
+      parts.map(({ startedAt, durationMs, segments }) => ({
+        offsetMs: startedAt.getTime() - first,
+        durationMs,
+        segments,
+        asides: asides(events, startedAt, durationMs),
+      })),
+    );
+    if (!figures) return;
+    await ifKept(this.db, callId, (tx) =>
+      tx
+        .insert(callMetrics)
+        .values({ callId, workspaceId, ...figures })
+        .onConflictDoUpdate({ target: callMetrics.callId, set: figures }),
+    );
   }
 
   // ================================================================ For the person alone
@@ -282,7 +301,7 @@ export class Coaching implements OnApplicationBootstrap {
             this.took(ctx),
             eq(calls.outcome, 'answered'),
             gte(calls.startedAt, new Date(Date.now() - 30 * DAY)),
-            sql`extract(epoch from ${calls.endedAt} - ${calls.answeredAt}) >= ${workspaces.conversationSec}`,
+            this.longEnough,
           ),
         ),
     ]);
@@ -330,12 +349,15 @@ export class Coaching implements OnApplicationBootstrap {
       .select({ metrics: callMetrics })
       .from(callMetrics)
       .innerJoin(calls, eq(calls.id, callMetrics.callId))
-      .where(this.took(ctx))
+      .innerJoin(workspaces, eq(workspaces.id, calls.workspaceId))
+      .where(and(this.took(ctx), this.longEnough))
       .orderBy(desc(calls.id))
       .limit(20);
     return average(rows.map((r) => toMetricsView(r.metrics)));
   }
 
+  private longEnough =
+    sql`extract(epoch from ${calls.endedAt} - ${calls.answeredAt}) >= ${workspaces.conversationSec}`;
   private mine = (ctx: Context) =>
     and(eq(coachingNotes.memberId, ctx.memberId), eq(coachingNotes.workspaceId, ctx.workspaceId));
   private took = (ctx: Context) =>

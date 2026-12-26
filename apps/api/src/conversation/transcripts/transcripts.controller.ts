@@ -23,8 +23,8 @@ const { calls, recordings, transcripts } = schema;
 export class TranscriptsController {
   constructor(
     @Inject(DB) private readonly db: Db,
-    private readonly views: CallViews,
     private readonly transcripts: Transcripts,
+    private readonly views: CallViews,
     private readonly accessLog: AccessLog,
   ) {}
 

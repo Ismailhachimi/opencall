@@ -42,13 +42,12 @@ const ORDER: (typeof TALK)[number] = [
 
 const workspaceOf = async (p: Person): Promise<string> => (await ok(p.api.get('/api/me'))).workspace.id;
 
-/** Plugs the imitation in, and switches everything on. Whoever builds the privacy page tests its own routes. */
+/** Plugs the imitation in, and switches everything on. */
 async function plug(world: World, fault: Fault = 'ok', settings: object = {}) {
   const key = `${randomBytes(6).toString('hex')}.${fault}`;
   const id = await workspaceOf(world.owner);
-  sql(`insert into privacy_settings (workspace_id, transcription, summaries, sentiment, coaching)
-    values ('${id}', true, true, true, true) on conflict (workspace_id) do update
-    set transcription = true, summaries = true, sentiment = true, coaching = true`);
+  const on = { transcription: true, summaries: true, sentiment: true, coaching: true, staffInformed: true };
+  await ok(world.owner.api.patch('/api/privacy', { data: on }));
   await world.configure({ analyseCalls: true });
   const data = {
     provider: 'anthropic',
@@ -58,6 +57,7 @@ async function plug(world: World, fault: Fault = 'ok', settings: object = {}) {
   };
   const view: AiSettingsView = await ok(world.owner.api.patch('/api/ai/settings', { data }));
   expect(JSON.stringify(view), 'the key never comes back').not.toContain(key);
+  expect(view.speech).toBe(true);
   return { key, workspaceId: id, view };
 }
 
@@ -300,7 +300,10 @@ test('advice comes on a few calls a week, or when the person asks', async ({ wor
   transcribe(passed);
   await wake(world.owner);
   await analysed(world.owner, passed);
-  expect(await ok(agent.api.post(`/api/me/coaching/${passed}`))).toMatchObject({ reason: 'transferred' });
+  expect(await ok(agent.api.post(`/api/me/coaching/${passed}`))).toMatchObject({
+    reason: 'transferred',
+    metrics: null,
+  });
 });
 
 test('what a call says is never obeyed, and what cannot be quoted is dropped', async ({ world }) => {
@@ -441,9 +444,7 @@ test('what is not switched on is not analysed', async ({ world }) => {
   await wake(world.owner);
   expect((await analysed(world.owner, off, 'skipped')).reason).toBe('number_off');
   await world.configure({ analyseCalls: true });
-  sql(
-    `update privacy_settings set sentiment = false, coaching = false where workspace_id = '${workspaceId}'`,
-  );
+  await ok(world.owner.api.patch('/api/privacy', { data: { sentiment: false, coaching: false } }));
   const quiet = pastCall(world, workspaceId, world.owner);
   transcribe(quiet);
   const short = pastCall(world, workspaceId, world.owner);
@@ -453,6 +454,41 @@ test('what is not switched on is not analysed', async ({ world }) => {
   expect((await analysed(world.owner, short, 'skipped')).reason).toBe('too_short');
   expect(ai.of(key, 'sentiment').concat(ai.of(key, 'coaching'))).toHaveLength(0);
   expect(sql(`select sentiment is null from call_insights where call_id = '${quiet}'`)).toBe('t');
+});
+
+test('"do not record this call" also deletes what was made from it', async ({ world }) => {
+  await world.addNumber();
+  const agent = await world.hire('Ada Agent');
+  const { workspaceId, key } = await plug(world);
+  const [read, noted] = [pastCall(world, workspaceId, agent), pastCall(world, workspaceId, agent)];
+  transcribe(read);
+  await wake(world.owner);
+  await advised(agent, read);
+  const log = `select count(*) from access_log where action = 'transcript' and call_id = '${read}'`;
+  expect(sql(log), 'reading the record is reading the conversation').toBe('0');
+  await analysed(world.owner, read);
+  expect(sql(log)).toBe('1');
+  await ok(agent.api.patch(`/api/calls/${noted}/insight`, { data: { why: 'Un devis' } }));
+
+  for (const id of [read, noted]) await ok(world.owner.api.post(`/api/calls/${id}/recording/refuse`));
+  expect((await detail(agent, read)).insight).toBeNull();
+  expect(await ok(agent.api.get(`/api/me/coaching/${read}`))).toMatchObject({ advice: [], metrics: null });
+
+  // Words that arrive late are not read. What a person wrote stays, like a note.
+  const asked = () => ai.of(key).filter((r) => r.kind !== 'test').length;
+  const before = asked();
+  for (const id of [read, noted]) transcribe(id);
+  sql(
+    `update transcripts set updated_at = now() - interval '5 minutes' where workspace_id = '${workspaceId}'`,
+  );
+  await wake(world.owner);
+  await new Promise((r) => setTimeout(r, 25_000));
+  expect(asked()).toBe(before);
+  expect((await detail(agent, read)).insight).toBeNull();
+  expect((await detail(agent, noted)).insight).toMatchObject({
+    status: 'skipped',
+    content: { why: 'Un devis' },
+  });
 });
 
 test('settings are for owners and admins, and a key stays where it was sent', async ({ world }) => {
@@ -480,6 +516,39 @@ test('settings are for owners and admins, and a key stays where it was sent', as
     hasKey: false,
     provider: null,
   });
+});
+
+test('an owner repairs a refused key on the page, and never sees it again', async ({ world }) => {
+  await world.addNumber();
+  await plug(world, 'bad-key');
+  const page = await world.sit(world.owner, '/settings/analysis');
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.getByText('The key is refused. Type it again.').first()).toBeVisible();
+  await expect(page.getByText('Stopped.')).toBeVisible();
+
+  const good = `${randomBytes(6).toString('hex')}.ok`;
+  await page.getByRole('button', { name: 'Replace the key' }).click();
+  await page.getByLabel('Key', { exact: true }).fill(good);
+  await page.getByRole('button', { name: 'Save the provider' }).click();
+  await expect(page.getByText('It is never shown again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.getByText('It works.')).toBeVisible();
+  expect(ai.of(good, 'test').length).toBeGreaterThan(0);
+  expect(await page.content()).not.toContain(good);
+
+  await page.getByLabel('Limit per month, in dollars').fill('5');
+  await page.getByLabel('Advice per person and per week').fill('2');
+  await page.getByRole('button', { name: 'Save the limits' }).click();
+  await expect(page.getByText('Limit: $5.00')).toBeVisible();
+  expect(await ok(world.owner.api.get('/api/ai/settings'))).toMatchObject({
+    monthlyLimitUsd: 5,
+    coachingPerWeek: 2,
+  });
+
+  await page.getByText('Calls, recordings and search work the same.').click();
+  await page.getByRole('button', { name: 'Save the provider' }).click();
+  await expect(page.getByText('Nothing is spent without a provider.')).toBeVisible();
+  expect(await ok(world.owner.api.get('/api/ai/settings'))).toMatchObject({ source: 'none', hasKey: false });
 });
 
 test('people correct the record, and write it when there is no provider', async ({ world }) => {

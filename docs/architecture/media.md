@@ -43,13 +43,13 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 2. The call is over: the sound is cut in pieces of 5 minutes at quiet moments, one side at a time, and quiet voices are made louder.
 3. The speech service answers with words and their times. Text written over silence is dropped.
 4. Card numbers are removed, first from the recording, then from the text. Only then is the text saved.
-5. When every recording of the call is done, `call_metrics` is computed and the next step is called.
+5. When every recording of the call is done, the next step is called: [analysis](analysis.md).
 
 What was said on hold, or between two agents before a transfer, is **never sent nor written**. New recordings hold none of it, except the second it takes to stop.
 
 The rows are the truth, the queue in Redis only makes it quick. Every minute, and when the API starts, forgotten rows are found again. When the service does not answer, the next try comes after 1 minute, then 2, 4... up to 1 hour, for a day.
 
-`call_metrics` stays empty after a transfer: the figures would mix two colleagues.
+Who speaks how long goes in `call_metrics`, only when private advice is on for the organization and for the person who took the call. It stays empty after a transfer: the figures would mix two colleagues.
 
 ## Ports
 

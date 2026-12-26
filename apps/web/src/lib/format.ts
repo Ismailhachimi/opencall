@@ -75,6 +75,15 @@ export function when(iso: string, language: Language): string {
   });
 }
 
+/** Always the day and the hour, for a log. */
+export const dayAndTime = (iso: string, language: Language) =>
+  new Date(iso).toLocaleString(language, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 export const fullDate = (iso: string, language: Language) =>
   new Date(iso).toLocaleString(language, { dateStyle: 'full', timeStyle: 'short' });
 

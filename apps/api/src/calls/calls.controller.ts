@@ -143,7 +143,11 @@ export class CallsController {
       // A review is between the person who wrote it, the one it is about, and supervisors.
       reviews: call.reviews.filter((r) => atLeast(ctx.role, 'supervisor') || r.member?.id === ctx.memberId),
     };
-    if (await this.views.mayHear(ctx, id)) return mine;
+    if (await this.views.mayHear(ctx, id)) {
+      // It quotes the conversation.
+      if (mine.insight?.generatedBy) await this.accessLog.record(ctx, 'transcript', id);
+      return mine;
+    }
     return {
       ...mine,
       insight: withoutWords(mine.insight),

@@ -62,9 +62,16 @@ export class MembersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body(valid(updateMemberInput)) input: z.infer<typeof updateMemberInput>,
   ) {
+    if (!Object.keys(input).length) return;
     await this.db.transaction(async (tx) => {
-      await this.assertMayChange(tx, ctx, id, input.role);
-      await tx.update(members).set(input).where(eq(members.id, id));
+      // Who is never recorded gives no access to anything: any admin decides it, for anybody and for themselves.
+      if (input.role) await this.assertMayChange(tx, ctx, id, input.role);
+      const [changed] = await tx
+        .update(members)
+        .set(input)
+        .where(and(eq(members.id, id), eq(members.workspaceId, ctx.workspaceId), isNull(members.removedAt)))
+        .returning({ id: members.id });
+      if (!changed) throw new NotFoundException();
     });
     // `settings` makes the person's own page show or hide what the new role allows.
     this.realtime.changed(ctx.workspaceId, 'members', 'settings');

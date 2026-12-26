@@ -8,6 +8,7 @@ import { useMe } from '@/lib/queries';
 import { AuthPage } from './auth-page';
 import { Button, Field, Input, Select } from './kit';
 import { openOrganization } from './organizations';
+import { Refusal } from './refusal';
 
 /** Creates an organization. `another`: the person is already in one. */
 export function NewOrganization({ another = false }: { another?: boolean }) {
@@ -24,6 +25,7 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
     mutationFn: () =>
       post('/workspace', { name, country, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     onSuccess: () => openOrganization('/settings/numbers'),
+    meta: { shown: true },
   });
   const names = new Intl.DisplayNames([language], { type: 'region' });
   if (!me || (me.member && !another)) return null;
@@ -77,6 +79,7 @@ export function NewOrganization({ another = false }: { another?: boolean }) {
             </Select>
           )}
         </Field>
+        <Refusal error={create.error} />
         <Button type="submit" busy={create.isPending}>
           {t('Continue', 'Continuer')}
         </Button>

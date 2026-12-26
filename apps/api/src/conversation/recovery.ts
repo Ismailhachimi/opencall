@@ -6,12 +6,12 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { type Db, schema } from '@opencall/db';
-import { and, eq, inArray, isNull, notInArray, or, type SQLWrapper, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, notInArray, or, type SQLWrapper, sql } from 'drizzle-orm';
 import { AiSettings } from '../ai/settings.js';
 import { DB } from '../common/infra.module.js';
 import { Pipeline } from './pipeline.js';
 
-const { aiSettings, callInsights, coachingNotes, transcripts } = schema;
+const { aiSettings, callInsights, calls, coachingNotes, transcripts } = schema;
 const EVERY_MS = 20_000;
 const BATCH = 200;
 
@@ -74,10 +74,12 @@ export class Recovery implements OnApplicationBootstrap, OnApplicationShutdown {
       this.db
         .selectDistinct({ id: transcripts.callId })
         .from(transcripts)
+        .innerJoin(calls, eq(calls.id, transcripts.callId))
         .leftJoin(callInsights, eq(callInsights.callId, transcripts.callId))
         .where(
           and(
             eq(transcripts.status, 'done'),
+            ne(calls.capture, 'refused'),
             or(isNull(callInsights.callId), eq(callInsights.reason, 'by_hand')),
             workspaceId ? eq(transcripts.workspaceId, workspaceId) : old(transcripts.updatedAt, 2),
             sql`${transcripts.updatedAt} > now() - interval '7 days'`,

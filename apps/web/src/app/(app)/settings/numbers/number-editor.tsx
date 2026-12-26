@@ -1,60 +1,73 @@
 'use client';
-import { formatPhone, type NumberView, type PromptKind, type UpdateNumberInput } from '@opencall/contracts';
+import { formatPhone, type NumberView, type UpdateNumberInput } from '@opencall/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { useT } from '@/lib/i18n';
-import { useMe, useMembers, useTeams } from '@/lib/queries';
-import { Button, Check, Dialog, Field, Input, Select, Switch } from '@/ui/kit';
+import { useLanguage, useT } from '@/lib/i18n';
+import { useKnowledge, useMe, useMembers, usePrivacy, useTeams } from '@/lib/queries';
+import { Button, Choice, Dialog, Field, Input, Select, Switch } from '@/ui/kit';
 import { toast } from '@/ui/toast';
+import { Picker, Refusal, Section } from '../parts';
+import { useUnsaved } from '../unsaved';
 import { MenuEditor } from './menu-editor';
+import type { NoticeDraft } from './notice-editor';
 import { OpeningHours } from './opening-hours';
 import { PromptEditor } from './prompt-editor';
+import type { Speaker } from './prompts';
+import { Recording } from './recording';
 import { RemoveNumber } from './remove-number';
 
-const Section = ({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) => (
-  <section className="grid gap-x-10 gap-y-4 border-t border-ink pb-8 pt-2.5 md:grid-cols-[13rem_minmax(0,1fr)]">
-    <div>
-      <h2 className="text-md">{title}</h2>
-      {intro && <p className="mt-1 text-sm text-soft">{intro}</p>}
-    </div>
-    <div className="grid gap-5">{children}</div>
-  </section>
-);
+const settingsOf = (n: NumberView) => ({
+  label: n.label,
+  ringStrategy: n.ringStrategy,
+  ringTimeoutSec: n.ringTimeoutSec,
+  timezone: n.timezone,
+  businessHours: n.businessHours,
+  voicemailEnabled: n.voicemailEnabled,
+  recordMode: n.recordMode,
+  recordPercent: n.recordPercent,
+  recordReason: n.recordReason,
+  analyseCalls: n.analyseCalls,
+  guidePath: n.guidePath,
+  menu: n.menu,
+  // Sorted, so that two lists of the same people are equal.
+  memberIds: [...n.memberIds].sort(),
+  teamIds: [...n.teamIds].sort(),
+});
 
 export function NumberEditor({ number, onClose }: { number: NumberView; onClose: () => void }) {
   const t = useT();
+  const { language } = useLanguage();
   const queries = useQueryClient();
   const country = useMe().data?.workspace?.country;
   const { data: members = [] } = useMembers();
   const { data: teams = [] } = useTeams();
-  const [form, setForm] = useState({
-    label: number.label,
-    ringStrategy: number.ringStrategy,
-    ringTimeoutSec: number.ringTimeoutSec,
-    timezone: number.timezone,
-    businessHours: number.businessHours,
-    voicemailEnabled: number.voicemailEnabled,
-    recordMode: number.recordMode,
-    menu: number.menu,
-    memberIds: number.memberIds,
-    teamIds: number.teamIds,
-  });
+  const { data: privacy } = usePrivacy();
+  const saved = settingsOf(number);
+  const [form, setForm] = useState(saved);
+  const [voice, setVoice] = useState<Speaker>(language);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const toggle = (list: string[], id: string, on: boolean) =>
-    on ? [...list, id] : list.filter((x) => x !== id);
-  const refresh = () => queries.invalidateQueries({ queryKey: ['numbers'] });
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const { leave, question } = useUnsaved(dirty);
+  const notice: NoticeDraft = useRef(null);
   const save = useMutation({
-    mutationFn: () =>
-      api(`/numbers/${number.id}`, { method: 'PATCH', body: form satisfies UpdateNumberInput }),
-    onSuccess: async () => {
-      await refresh();
-      toast(t('Saved', 'Enregistré'));
+    mutationFn: async () => {
+      const recordReason = form.recordMode === 'all' ? form.recordReason : null;
+      const body = { ...form, recordReason } satisfies UpdateNumberInput;
+      if (notice.current) {
+        await api(`/numbers/${number.id}/prompts/notice/text`, { method: 'PUT', body: notice.current });
+      }
+      await api(`/numbers/${number.id}`, { method: 'PATCH', body });
+      setForm((f) => ({ ...f, recordReason }));
     },
+    onSuccess: async () => {
+      await queries.invalidateQueries({ queryKey: ['numbers'] });
+      toast(t('Saved', 'Réglages enregistrés'));
+    },
+    meta: { shown: true },
   });
   const [removing, setRemoving] = useState(false);
-  const prompt = (kind: PromptKind) => number.prompts.find((p) => p.kind === kind);
 
   return (
     <form
@@ -63,187 +76,199 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
         save.mutate();
       }}
     >
-      <button type="button" onClick={onClose} className="mb-4 flex items-center gap-2 font-semibold">
-        <ArrowLeft size={16} /> {t('All numbers', 'Tous les numéros')}
-      </button>
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
-        <div>
-          <h2 className="text-xl">{number.label}</h2>
-          <p className="num mt-1 text-soft">{formatPhone(number.e164, country)}</p>
+      <header className="sticky top-0 z-20 border-b border-rule bg-paper px-8 max-lg:px-4">
+        <div className="flex max-w-[53rem] flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+          <Button variant="ghost" size="sm" className="-ml-2.5" onClick={() => leave(onClose)}>
+            <ArrowLeft size={16} /> {t('All numbers', 'Tous les numéros')}
+          </Button>
+          <span className="flex min-w-0 flex-1 items-baseline gap-3 max-sm:order-last max-sm:basis-full">
+            <h1 className="truncate text-xl">{number.label}</h1>
+            <span className="num shrink-0 text-soft">{formatPhone(number.e164, country)}</span>
+          </span>
+          <Button type="submit" disabled={!dirty} busy={save.isPending} className="max-sm:ml-auto">
+            {t('Save changes', 'Enregistrer les réglages')}
+          </Button>
         </div>
-        <Button type="submit" busy={save.isPending}>
-          {t('Save changes', 'Enregistrer')}
-        </Button>
-      </div>
-
-      <Section
-        title={t('Who answers', 'Qui répond')}
-        intro={t(
-          'People ring only when they are online and available.',
-          'On ne sonne que si on est connecté et disponible.',
-        )}
-      >
-        <Field label={t('Name', 'Nom')}>
-          {(id) => (
-            <Input id={id} required value={form.label} onChange={(e) => set({ label: e.target.value })} />
-          )}
-        </Field>
-        <fieldset>
-          <legend className="mb-1 font-semibold">{t('People', 'Personnes')}</legend>
-          <div className="grid sm:grid-cols-2">
-            {members.map((m) => (
-              <Check
-                key={m.id}
-                checked={form.memberIds.includes(m.id)}
-                onChange={(on) => set({ memberIds: toggle(form.memberIds, m.id, on) })}
-              >
-                {m.name}
-              </Check>
-            ))}
+        {save.error && (
+          <div className="pb-2.5">
+            <Refusal error={save.error} />
           </div>
-        </fieldset>
-        {teams.length > 0 && (
-          <fieldset>
-            <legend className="mb-1 font-semibold">{t('Teams', 'Équipes')}</legend>
-            <div className="grid sm:grid-cols-2">
-              {teams.map((team) => (
-                <Check
-                  key={team.id}
-                  checked={form.teamIds.includes(team.id)}
-                  onChange={(on) => set({ teamIds: toggle(form.teamIds, team.id, on) })}
-                >
-                  {team.name}
-                </Check>
-              ))}
-            </div>
-          </fieldset>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('Ring', 'Sonnerie')}>
-            {(id) => (
-              <Select
-                id={id}
-                value={form.ringStrategy}
-                onChange={(e) => set({ ringStrategy: e.target.value as 'all' })}
-              >
-                <option value="all">{t('Everyone at once', 'Tout le monde à la fois')}</option>
-                <option value="longest_idle">
-                  {t('One by one, longest idle first', 'Un par un, le plus disponible d’abord')}
-                </option>
-              </Select>
-            )}
-          </Field>
-          <Field label={t('Give up after (seconds)', 'Abandonner après (secondes)')}>
+      </header>
+
+      <div className="max-w-[57rem] px-8 pb-20 pt-6 max-lg:px-4">
+        <Section
+          title={t('Who answers', 'Qui répond')}
+          intro={t(
+            'People ring only when they are online and available.',
+            'On ne sonne que si on est connecté et disponible.',
+          )}
+        >
+          <Field label={t('Name', 'Nom')}>
             {(id) => (
               <Input
                 id={id}
-                type="number"
-                min={10}
-                max={120}
                 required
-                value={form.ringTimeoutSec}
-                onChange={(e) => set({ ringTimeoutSec: Number(e.target.value) })}
+                maxLength={80}
+                value={form.label}
+                onChange={(e) => set({ label: e.target.value })}
               />
             )}
           </Field>
-        </div>
-      </Section>
-
-      <Section title={t('Opening hours', 'Horaires')} intro={form.timezone}>
-        <OpeningHours value={form.businessHours} onChange={(businessHours) => set({ businessHours })} />
-      </Section>
-
-      <Section
-        title={t('Menu', 'Menu')}
-        intro={t(
-          '“Press 1 for sales.” Each key rings a team.',
-          '« Tapez 1 pour les ventes. » Chaque touche sonne une équipe.',
-        )}
-      >
-        <MenuEditor number={number} teams={teams} value={form.menu} onChange={(menu) => set({ menu })} />
-      </Section>
-
-      <Section
-        title={t('Messages', 'Messages')}
-        intro={t(
-          'Type a text and it is read aloud, or upload your own recording. Changes apply at once.',
-          'Tapez un texte, il est lu à voix haute, ou importez votre enregistrement. Effet immédiat.',
-        )}
-      >
-        <PromptEditor
-          number={number}
-          kind="welcome"
-          prompt={prompt('welcome')}
-          title={t('Welcome', 'Accueil')}
-          hint={t(
-            'Played before music, while your team rings.',
-            'Joué avant la musique, pendant que l’équipe sonne.',
+          <Picker
+            label={t('People', 'Personnes')}
+            items={members}
+            value={form.memberIds}
+            onChange={(ids) => set({ memberIds: ids.sort() })}
+          />
+          {teams.length > 0 && (
+            <Picker
+              label={t('Teams', 'Équipes')}
+              items={teams}
+              value={form.teamIds}
+              onChange={(ids) => set({ teamIds: ids.sort() })}
+            />
           )}
-          example={t('Welcome. This call may be recorded.', 'Bienvenue. Cet appel peut être enregistré.')}
-        />
-        <PromptEditor
-          number={number}
-          kind="hold"
-          prompt={prompt('hold')}
-          title={t('Hold music', 'Musique d’attente')}
-          hint={t('A soft melody plays by default.', 'Une mélodie douce est jouée par défaut.')}
-          uploadOnly
-        />
-        <PromptEditor
-          number={number}
-          kind="closed"
-          prompt={prompt('closed')}
-          title={t('Outside opening hours', 'Hors horaires')}
-          example={t(
-            'We are closed. Leave a message after the tone.',
-            'Nous sommes fermés. Laissez un message après le bip.',
-          )}
-        />
-        <PromptEditor
-          number={number}
-          kind="voicemail"
-          prompt={prompt('voicemail')}
-          title={t('Voicemail', 'Messagerie')}
-          example={t(
-            'We cannot take your call. Leave a message after the tone.',
-            'Nous ne pouvons pas répondre. Laissez un message après le bip.',
-          )}
-        />
-      </Section>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t('Ring', 'Sonnerie')}>
+              {(id) => (
+                <Select
+                  id={id}
+                  value={form.ringStrategy}
+                  onChange={(e) => set({ ringStrategy: e.target.value as 'all' })}
+                >
+                  <option value="all">{t('Everyone at once', 'Tout le monde à la fois')}</option>
+                  <option value="longest_idle">
+                    {t('One by one, longest idle first', 'Un par un, le plus disponible d’abord')}
+                  </option>
+                </Select>
+              )}
+            </Field>
+            <Field label={t('Give up after (seconds)', 'Abandonner après (secondes)')}>
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={10}
+                  max={120}
+                  required
+                  value={form.ringTimeoutSec || ''}
+                  onChange={(e) => set({ ringTimeoutSec: Number(e.target.value) })}
+                />
+              )}
+            </Field>
+          </div>
+        </Section>
 
-      <Section title={t('Voicemail and recording', 'Messagerie et enregistrement')}>
-        <Switch
-          label={t('Voicemail', 'Messagerie')}
-          hint={t('Otherwise, unanswered calls simply end.', 'Sinon, un appel sans réponse se termine.')}
-          checked={form.voicemailEnabled}
-          onChange={(voicemailEnabled) => set({ voicemailEnabled })}
-        />
-        <Switch
-          label={t('Record calls', 'Enregistrer les appels')}
-          hint={t(
-            'The law usually requires telling callers first. Say so in the welcome message.',
-            'La loi impose en général de prévenir l’appelant. Dites-le dans le message d’accueil.',
+        <Section title={t('Opening hours', 'Horaires')} intro={form.timezone.replaceAll('_', ' ')}>
+          <OpeningHours value={form.businessHours} onChange={(businessHours) => set({ businessHours })} />
+        </Section>
+
+        <Section
+          title={t('Menu', 'Menu')}
+          intro={t(
+            '“Press 1 for sales.” Each key rings a team.',
+            '« Tapez 1 pour les ventes. » Chaque touche sonne une équipe.',
           )}
-          checked={form.recordMode === 'all'}
-          onChange={(on) => set({ recordMode: on ? 'all' : 'off' })}
-        />
-        {form.recordMode !== 'off' && !prompt('welcome') && (
-          <p className="bg-wait-tint px-3 py-2 text-wait">
-            {t(
-              'No welcome message yet: callers are not told they are recorded.',
-              'Pas encore de message d’accueil : l’appelant n’est pas prévenu de l’enregistrement.',
+        >
+          <MenuEditor
+            number={number}
+            teams={teams}
+            value={form.menu}
+            voice={voice}
+            onChange={(menu) => set({ menu })}
+          />
+        </Section>
+
+        <Section
+          title={t('Messages', 'Messages')}
+          intro={t(
+            'Type a text and it is read aloud, or upload your own recording. Changes apply at once.',
+            'Tapez un texte, il est lu à voix haute, ou importez votre enregistrement. Effet immédiat.',
+          )}
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-rule pb-4">
+            <span className="font-semibold">{t('Voice that reads', 'Voix qui lit')}</span>
+            <Choice
+              label={t('Voice that reads', 'Voix qui lit')}
+              value={voice}
+              onChange={setVoice}
+              items={[
+                { key: 'fr', label: 'Français' },
+                { key: 'en', label: 'English' },
+              ]}
+            />
+          </div>
+          <PromptEditor
+            number={number}
+            kind="welcome"
+            voice={voice}
+            title={t('Welcome', 'Accueil')}
+            hint={t(
+              'Played before music, while your team rings.',
+              'Joué avant la musique, pendant que l’équipe sonne.',
             )}
-          </p>
-        )}
-      </Section>
+            example={t(
+              'Welcome, somebody will be with you soon.',
+              'Bienvenue, quelqu’un vous répond bientôt.',
+            )}
+          />
+          <PromptEditor
+            number={number}
+            kind="hold"
+            title={t('Hold music', 'Musique d’attente')}
+            hint={t('A soft melody plays by default.', 'Une mélodie douce est jouée par défaut.')}
+            uploadOnly
+          />
+          <PromptEditor
+            number={number}
+            kind="closed"
+            voice={voice}
+            title={t('Outside opening hours', 'Hors horaires')}
+            example={t(
+              'We are closed. Leave a message after the tone.',
+              'Nous sommes fermés. Laissez un message après le bip.',
+            )}
+          />
+        </Section>
 
-      <div className="flex justify-between border-t border-ink py-4">
-        <Button variant="danger" onClick={() => setRemoving(true)}>
-          {t('Remove this number', 'Retirer ce numéro')}
-        </Button>
-        <Button type="submit" busy={save.isPending}>
-          {t('Save changes', 'Enregistrer')}
-        </Button>
+        <Section title={t('Voicemail', 'Messagerie')}>
+          <Switch
+            label={t('Take messages', 'Prendre des messages')}
+            hint={t('Otherwise, unanswered calls simply end.', 'Sinon, un appel sans réponse se termine.')}
+            checked={form.voicemailEnabled}
+            onChange={(voicemailEnabled) => set({ voicemailEnabled })}
+          />
+          <PromptEditor
+            number={number}
+            kind="voicemail"
+            voice={voice}
+            title={t('Before the tone', 'Avant le bip')}
+            hint={
+              privacy &&
+              t(
+                `Messages are kept for ${privacy.voicemailDays} days.`,
+                `Les messages sont gardés ${privacy.voicemailDays} jours.`,
+              )
+            }
+            example={t(
+              'We cannot take your call. Leave a message after the tone.',
+              'Nous ne pouvons pas répondre. Laissez un message après le bip.',
+            )}
+          />
+        </Section>
+
+        <Recording number={number} form={form} draft={notice} onChange={set} />
+
+        <Section title={t('During calls', 'Pendant les appels')}>
+          <GuidePage value={form.guidePath} onChange={(guidePath) => set({ guidePath })} />
+        </Section>
+
+        <div className="border-t border-ink pt-4">
+          <Button variant="danger" onClick={() => setRemoving(true)}>
+            {t('Remove this number', 'Retirer ce numéro')}
+          </Button>
+        </div>
       </div>
       <Dialog
         open={removing}
@@ -252,6 +277,54 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
       >
         <RemoveNumber number={number} onDone={onClose} />
       </Dialog>
+      {question}
     </form>
+  );
+}
+
+/** The page of the knowledge base that opens next to a call on this number. */
+function GuidePage({ value, onChange }: { value: string | null; onChange: (path: string | null) => void }) {
+  const t = useT();
+  const { data: pages, isError } = useKnowledge();
+  const known = pages?.some((p) => p.path === value);
+  return (
+    <Field
+      label={t('Knowledge page', 'Page du savoir')}
+      hint={
+        isError
+          ? t('The list of pages did not load.', 'La liste des pages ne s’est pas chargée.')
+          : pages && !pages.length
+            ? t('Write a first page in Knowledge.', 'Écrivez une première page dans Savoir.')
+            : t(
+                'It opens next to the call, with what to say on this number.',
+                'Elle s’ouvre à côté de l’appel, avec ce qu’il faut dire sur ce numéro.',
+              )
+      }
+      error={
+        pages && value && !known
+          ? t(
+              'This page no longer exists. Choose another one.',
+              'Cette page n’existe plus. Choisissez-en une autre.',
+            )
+          : undefined
+      }
+    >
+      {(id) => (
+        <Select
+          id={id}
+          value={value ?? ''}
+          disabled={!pages?.length && !value}
+          onChange={(e) => onChange(e.target.value || null)}
+        >
+          <option value="">{t('No page', 'Aucune page')}</option>
+          {value && !known && <option value={value}>{value}</option>}
+          {pages?.map((p) => (
+            <option key={p.id} value={p.path}>
+              {p.path.includes('/') ? `${p.title} (${p.path.slice(0, p.path.lastIndexOf('/'))})` : p.title}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
   );
 }

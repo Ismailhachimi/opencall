@@ -46,6 +46,13 @@ export class Ai {
     private readonly budget: Budget,
   ) {}
 
+  /** Whether a question would be asked now: a provider, nothing to repair, and money left this month. */
+  async available(workspaceId: string): Promise<boolean> {
+    const setup = await this.settings.setup(workspaceId);
+    if (!setup || setup.pausedReason) return false;
+    return (await this.budget.spentMicros(workspaceId)) < setup.limitMicros;
+  }
+
   /** At most two paid answers. Never throws because of the provider. */
   async ask<T>(request: AiRequest<T>): Promise<AiResult<T>> {
     const { workspaceId } = request;

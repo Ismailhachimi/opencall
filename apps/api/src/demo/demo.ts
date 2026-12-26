@@ -8,6 +8,7 @@ import { eq, like, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { loadConfig } from '../common/config.js';
 import { seal } from '../common/crypto.js';
+import { refreshWords } from '../knowledge/pages.js';
 import {
   ASIDES,
   FIRST_NAMES,
@@ -253,6 +254,7 @@ async function fill(db: Db) {
     await tx
       .insert(kbGaps)
       .values(GAPS.map((question, i) => ({ id: gapIds[i]!, workspaceId: WORKSPACE, question })));
+    await refreshWords(tx, WORKSPACE);
   });
 
   // --- The customers. 06 39 98 is kept for fiction by the French regulator ---

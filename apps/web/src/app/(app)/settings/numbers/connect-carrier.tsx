@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
-import { Button, Field, Input, Select } from '@/ui/kit';
+import { Button, Field, Input, Select, Switch } from '@/ui/kit';
+import { ModeRow, Refusal } from '../parts';
+import { NUMBER_FORMATS } from './carriers';
 
 type Kind = 'twilio' | 'sip' | 'simulator';
 
@@ -41,6 +43,7 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
       });
     },
     onSuccess: ({ id }) => onDone(id),
+    meta: { shown: true },
   });
   const choices: [Kind, string, string][] = [
     ...(simulator
@@ -67,25 +70,21 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
         connect.mutate();
       }}
     >
-      <fieldset className="grid gap-2">
+      <fieldset>
         <legend className="sr-only">{t('Carrier', 'Opérateur')}</legend>
         {choices.map(([value, title, detail]) => (
-          <label
+          <ModeRow
             key={value}
-            className={`flex items-center gap-3 rounded-md border px-4 py-3 ${kind === value ? 'border-ink bg-select' : 'border-rule hover:bg-well'}`}
+            name="kind"
+            checked={kind === value}
+            onChange={() => {
+              setKind(value);
+              connect.reset();
+            }}
+            title={title}
           >
-            <input
-              type="radio"
-              name="kind"
-              checked={kind === value}
-              onChange={() => setKind(value)}
-              className="size-4"
-            />
-            <span>
-              <span className="block font-semibold">{title}</span>
-              <span className="block text-sm text-soft">{detail}</span>
-            </span>
-          </label>
+            {detail}
+          </ModeRow>
         ))}
       </fieldset>
       {kind === 'twilio' && (
@@ -138,7 +137,13 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('Username', 'Identifiant')}>
               {(id) => (
-                <Input id={id} autoComplete="off" value={form.username ?? ''} onChange={set('username')} />
+                <Input
+                  id={id}
+                  autoComplete="off"
+                  value={form.username ?? ''}
+                  required={register}
+                  onChange={set('username')}
+                />
               )}
             </Field>
             <Field label={t('Password', 'Mot de passe')}>
@@ -147,36 +152,50 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
                   id={id}
                   type="password"
                   autoComplete="off"
+                  required={register}
                   value={form.password ?? ''}
                   onChange={set('password')}
                 />
               )}
             </Field>
           </div>
-          <label className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              checked={register}
-              onChange={(e) => setRegister(e.target.checked)}
-              className="size-4 accent-ink"
-            />
-            {t(
-              'This carrier wants a registration (OVHcloud and most flat-rate trunks)',
-              'Cet opérateur demande un enregistrement (OVHcloud et la plupart des trunks au forfait)',
+          <Switch
+            label={t('This carrier wants a registration', 'Cet opérateur demande une inscription (REGISTER)')}
+            hint={t(
+              'OVHcloud and most flat-rate trunks. We tell the carrier where to send your calls.',
+              'OVHcloud et la plupart des trunks au forfait. Nous disons à l’opérateur où envoyer vos appels.',
             )}
-          </label>
-          <Field label={t('How this carrier writes numbers', 'Écriture des numéros chez cet opérateur')}>
+            checked={register}
+            onChange={setRegister}
+          />
+          <Field
+            label={t('How this carrier writes numbers', 'Écriture des numéros chez cet opérateur')}
+            hint={t(
+              'If every call is refused, try another one.',
+              'Si tous les appels sont refusés, essayez-en une autre.',
+            )}
+          >
             {(id) => (
               <Select id={id} value={form.numberFormat} onChange={set('numberFormat')}>
-                <option value="e164">+33 6 12 34 56 78</option>
-                <option value="00">00 33 6 12 34 56 78</option>
-                <option value="national">06 12 34 56 78</option>
+                {Object.entries(NUMBER_FORMATS).map(([format, example]) => (
+                  <option key={format} value={format}>
+                    {example}
+                  </option>
+                ))}
               </Select>
             )}
           </Field>
-          <Field label={t('Transport', 'Transport')}>
+          <Field
+            label={t('Transport', 'Transport')}
+            hint={register ? t('A registration goes over UDP.', 'Une inscription passe par UDP.') : undefined}
+          >
             {(id) => (
-              <Select id={id} value={form.transport} onChange={set('transport')}>
+              <Select
+                id={id}
+                disabled={register}
+                value={register ? 'udp' : form.transport}
+                onChange={set('transport')}
+              >
                 <option value="auto">{t('Automatic', 'Automatique')}</option>
                 <option value="udp">UDP</option>
                 <option value="tcp">TCP</option>
@@ -201,6 +220,15 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
             )}
           </Field>
         </>
+      )}
+      <Refusal error={connect.error} />
+      {connect.isPending && kind === 'sip' && register && (
+        <p role="status" className="text-soft">
+          {t(
+            'We are asking the carrier. It may take a few seconds.',
+            'Nous interrogeons l’opérateur. Cela peut prendre quelques secondes.',
+          )}
+        </p>
       )}
       <Button type="submit" busy={connect.isPending}>
         {connect.isPending ? t('Connecting…', 'Connexion…') : t('Connect', 'Connecter')}

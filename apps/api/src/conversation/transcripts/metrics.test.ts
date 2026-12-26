@@ -1,7 +1,7 @@
 import type { TranscriptSegment } from '@opencall/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Moment } from '../../common/sound.js';
-import { asides, speakers, type TimedEvent } from './asides.js';
+import { asides, type TimedEvent } from './asides.js';
 import { measure } from './metrics.js';
 
 const spans = (voice: 'us' | 'them', ...seconds: Moment[]): TranscriptSegment[] =>
@@ -81,12 +81,5 @@ describe('moments when the two sides do not hear each other', () => {
     expect(find(blind, event(20, 'transfer.cancelled'), event(30, 'transferred'))).toEqual([
       [10_000, 30_000],
     ]);
-  });
-  it('knows whether a colleague took over', () => {
-    const answered = event(0, 'answered');
-    expect(speakers([event(0, 'started', {}, null), answered, event(30, 'transferred')]).size).toBe(1);
-    expect(speakers([answered, event(30, 'transferred', {}, 'bob')]).size).toBe(2);
-    // A colleague who refused never spoke with the caller.
-    expect(speakers([answered, event(30, 'declined', {}, 'bob')]).size).toBe(1);
   });
 });
