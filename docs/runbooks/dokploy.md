@@ -35,6 +35,7 @@ Keep a copy in your password manager. Replacing `APP_SECRET` later means connect
 | `SMTP_URL`, `EMAIL_FROM` | You send invitation links yourself. There is then no password reset        |
 | `MANAGED_TWILIO_*`       | Each organization connects its own Twilio. Otherwise **your account pays** |
 | `OPEN_SIGNUP`            | Keep `false`: people come by invitation                                    |
+| `S3_BUCKET`              | Recordings stay on the disk. Otherwise: [storage.md](storage.md)           |
 
 ## 3. Create the application
 
@@ -65,4 +66,4 @@ Keep a copy in your password manager. Replacing `APP_SECRET` later means connect
 
 Deploying again cuts calls if LiveKit or the SIP bridge changed: do it when nobody is on the phone, and leave automatic deployment off.
 
-Backups: [deployment.md](deployment.md#backups). Dokploy prefixes the volumes with the name of the application.
+Backups: [backup.md](backup.md). Dokploy prefixes the volumes with the name of the application.
