@@ -47,6 +47,8 @@ The simulated customer speaks at 440 Hz and the browser's microphone at 1000 Hz.
 
 Twilio and the mail server are played by `fake-twilio.ts` (port 8190) and `fake-mail.ts` (port 8191), started by the tests that need them.
 
+`assistant.spec.ts` talks with the [assistant](../architecture/assistant.md). The callers speak with the voice of Piper, wait and interrupt (`converse` in `infra/carrier-sim`). `fake-model.ts` (port 8193) plays the language model, at the speed of a real one: its answers are written in advance.
+
 Speech to text is played by `fake-speech.ts`, a container of the test stack that writes words where it hears those tones. `speech.spec.ts` uses the real `stt` instead, with sentences read by the voice service. It runs **on demand, not on GitHub**: 650 MB to download at each run and 1.4 GB of memory, for an engine that only changes when we change it. Run it after touching `infra/stt`, the recorder or the transcripts:
 
 ```bash

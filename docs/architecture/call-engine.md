@@ -35,7 +35,7 @@ So two agents who press Answer together are served one after the other. The firs
 2. Opening hours first. Then, if this call may be recorded, the welcome message and the [notice](privacy.md), to the end: nobody rings before. Then the menu if there is one, then the queue.
 3. The queue rings everyone, or the person idle for longest (15 seconds each, then the next).
 4. Everyone busy: the caller waits with music. When someone becomes free, `offerWaitingCalls` rings them.
-5. Nobody online, or time is up: voicemail if enabled, otherwise the call ends as missed.
+5. Nobody online, or time is up: the [assistant](assistant.md) if this number has it, else voicemail if enabled, otherwise the call ends as missed.
 
 A test call of the simulator can ring one person whatever the hours (**Ring me anyway**): `TestCalls` remembers who asked for 20 seconds, and `receive` rings that person only, without notice or recording. Nothing of this exists with `SIMULATOR=false`.
 
@@ -48,6 +48,7 @@ A test call of the simulator can ring one person whatever the hours (**Ring me a
 | API restarts                       | Timers are in Redis. `reconcile` compares open calls with real rooms every 20 seconds             |
 | API dies between commit and effect | A timer or an order to the media worker is never sent. `reconcile` finds what is late and does it |
 | Media worker dies                  | Its lock expires within 15 seconds and another worker takes the room                              |
+| The assistant fails in any way     | The caller gets the voicemail, 6 seconds late at most                                             |
 | The recorder is full or down       | The call goes on. The recording is marked failed                                                  |
 | The notice cannot be played        | The call goes on, 15 seconds late at most, and is not recorded                                    |
 | An order to stop recording is lost | `reconcile` gives it again within 20 seconds                                                      |

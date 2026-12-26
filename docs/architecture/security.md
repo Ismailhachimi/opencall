@@ -27,6 +27,7 @@
 - Carrier credentials and the key of the language model are encrypted with AES-256-GCM, using a key derived from `APP_SECRET`. The API never returns them.
 - `.env` holds the server secrets, readable by its owner only. **Losing `APP_SECRET` means connecting carriers again.**
 
+- The voice worker gets the keys of the services it uses, and the public pages, from the API, once per call and in memory only. It signs its request with the LiveKit secret. Neither passes through Redis, a room or a log.
 - The registration gateway gets the passwords of its carriers from the API, over the Docker network, and keeps them in memory only: not in a file, an image, a log or a variable. Whoever knows `SIPGW_PASSWORD` and is on that network can read them, so its ports 8088 and 5038 are never published.
 
 ## Edges

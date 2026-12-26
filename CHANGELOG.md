@@ -25,6 +25,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Private advice after a call, and a progress page, for the salesperson alone
 - Reviews of a call, written by a manager and read by the person
 - Knowledge base: Markdown pages in folders, import of files and web pages, search, the page of a number opens during its calls, questions that no page answers
+- When nobody can answer, an assistant can talk with the caller, optional and off by default: it says that it is a machine, answers from your public pages only, and writes down the request, which waits in the list to call back. It never confirms anything. If something is wrong, the caller gets the voicemail. Listen to it before you switch it on: `docs/runbooks/assistant.md`
 - Weekly report on two pages, with lists, export and print. Live page redone
 - Recording: told first, by hand, a share, or all calls. Pause, refuse with the star key, people never recorded
 - Privacy: ages, erasure and copy of a person, do not call, hold for a dispute, log of who listened, public page for customers
