@@ -24,7 +24,8 @@ const answer = async (page: Page) => {
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');
 };
 const hangUp = (world: World, id: string) => ok(world.owner.api.post(`/api/calls/${id}/hangup`));
-const files = (id: string) => sql(`select file from recordings where call_id = '${id}'`).split('\n');
+const files = (id: string) =>
+  sql(`select file from recordings where call_id = '${id}' order by id`).split('\n');
 const settled = (c: CallDetailView) => c.recordings.every((r) => r.status !== 'recording');
 
 /** A question of this customer that no page answers, as the work after a call notes it. */
@@ -36,25 +37,46 @@ const asked = (id: string) => {
   return () => sql(`select count(*) from kb_gaps where question = 'Question of ${id}'`);
 };
 
-/** Loudness of each tenth of a second. */
+/** Loudness of a tenth of a second, 40 times per second. */
 const envelope = (samples: Float32Array, rate: number) =>
-  Array.from({ length: Math.floor(samples.length / (rate / 10)) }, (_, i) =>
-    loudness(samples.subarray((i * rate) / 10, ((i + 1) * rate) / 10)),
+  Array.from({ length: Math.floor(samples.length / (rate / 40)) }, (_, i) =>
+    loudness(samples.subarray((i * rate) / 40, (i * rate) / 40 + rate / 10)),
   );
-/** 1: the same sound, 0: nothing to do with it. Looks for `part` anywhere in `whole`. */
-function presence(part: number[], whole: number[]): number {
-  const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
-  const alike = (a: number[], b: number[]) => {
-    const [ma, mb] = [mean(a), mean(b)];
-    const cov = a.reduce((s, x, i) => s + (x - ma) * (b[i]! - mb), 0);
-    const size = (v: number[], m: number) => Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0));
-    return cov / (size(a, ma) * size(b, mb) || 1);
+/** 1: the same rise and fall, 0: nothing to do with each other. */
+function likeness(a: number[], b: number[]): number {
+  const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+  const [ma, mb] = [mean(a), mean(b)];
+  const size = (v: number[], m: number) => Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0));
+  return a.reduce((s, x, i) => s + (x - ma) * (b[i]! - mb), 0) / (size(a, ma) * size(b, mb) || 1);
+}
+/**
+ * Finds a sound in a longer one, three seconds at a time: on a busy machine a tenth of a second is lost or added now
+ * and then. Every part must follow the one before. Gives the likeness of the worst part.
+ */
+function presence(sound: number[], whole: number[]): number {
+  const PART = 120;
+  const parts: number[][] = [];
+  for (let at = 0; at + PART <= sound.length; at += PART) parts.push(sound.slice(at, at + PART));
+  // The last words too.
+  const rest = sound.length % PART;
+  if (rest) parts.push(sound.slice(-PART));
+  const best = (part: number[], from: number, to: number) => {
+    let found = { at: from, likeness: 0 };
+    for (let at = Math.max(0, from); at <= Math.min(to, whole.length - PART); at++) {
+      const l = likeness(part, whole.slice(at, at + PART));
+      if (l > found.likeness) found = { at, likeness: l };
+    }
+    return found;
   };
-  let best = 0;
-  for (let at = 0; at + part.length <= whole.length; at++) {
-    best = Math.max(best, alike(part, whole.slice(at, at + part.length)));
+  const first = best(parts[0]!, 0, whole.length);
+  let [worst, before] = [first.likeness, first.at];
+  for (const [i, part] of parts.slice(1).entries()) {
+    const expected = before + (i === parts.length - 2 && rest ? rest : PART);
+    const next = best(part, expected - 10, expected + 10);
+    worst = Math.min(worst, next.likeness);
+    before = next.at;
   }
-  return best;
+  return worst;
 }
 
 test('the caller hears the whole notice before anybody rings, and before anything is recorded', async ({
@@ -75,7 +97,10 @@ test('the caller hears the whole notice before anybody rings, and before anythin
     return wav.readInt16LE(44 + i * 2) / 32768;
   });
   expect(played.length / 48_000, 'seconds').toBeGreaterThan(6);
-  expect(presence(envelope(played, 48_000), heard)).toBeGreaterThan(0.85);
+  const spoken = envelope(played, 48_000);
+  const end = spoken.findLastIndex((v) => v > 0.005) + 1;
+  // Tried with a notice without its last two seconds: 0.4. With a second missing: 0.15. Whole: 0.6 to 1.
+  expect(presence(spoken.slice(0, end), heard)).toBeGreaterThan(0.55);
 
   const call = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   const steps = call.events.map((e) => e.type);
