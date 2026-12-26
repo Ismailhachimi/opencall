@@ -48,7 +48,6 @@ export const useKeepPromise = () =>
 /** Keeps why the person called, with a day to call back if there is one, and files the call. */
 export function useFile(call: CallView) {
   const t = useT();
-  const { data: callbacks } = useCallbacks();
   return useCallAction(async ({ why, due }: { why: string; due: string | null }) => {
     const step = why ? t(`Call back: ${why}`, `Rappeler : ${why}`) : t('Call back', 'Rappeler');
     const body = { ...(why && { why }), ...(due && { nextStep: step, nextStepDue: due }) };
@@ -59,6 +58,7 @@ export function useFile(call: CallView) {
         return post(`/calls/${call.id}/notes`, { body: due ? `${step} (${due})` : why });
       });
     }
-    await archive(call, callbacks);
+    // Only this call: it may have reached a voicemail box, and the person still waits.
+    await patch(`/calls/${call.id}`, { archived: true });
   });
 }

@@ -69,7 +69,7 @@ for (const width of [1440, 1024]) {
       await note.press('Enter');
       await expect(sheet(page).getByText('Said by the other one')).toBeVisible();
       await page.getByRole('button', { name: 'Hang up' }).click();
-      const call = await world.lastCall((c) => !!c.endedAt);
+      const call = await world.lastCall((c) => c.remote === other && !!c.endedAt);
       expect(call).toMatchObject({ remote: other, notes: [{ body: 'Said by the other one' }] });
       expect((await detail(world, before)).notes).toEqual([]);
       // It stays, with the note that says it all: nothing to ask.

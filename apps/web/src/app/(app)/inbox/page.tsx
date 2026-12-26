@@ -27,6 +27,12 @@ function Inbox() {
   /** What is left to handle, from top to bottom. Kept while the sheet hides the list. */
   const queue = useRef<string[]>([]);
   const [moved, setMoved] = useState<string>();
+  const advanced = !!moved && shown === moved;
+  // The next one may be out of sight. Only then: a call that ends must not move the list somebody reads.
+  useEffect(() => {
+    if (advanced && moved)
+      document.querySelector('[data-row][aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [advanced, moved]);
   const next = (done: string) => {
     const at = queue.current.indexOf(done);
     if (at < 0) return undefined;
@@ -42,7 +48,7 @@ function Inbox() {
           id={shown}
           onClose={wide ? undefined : leave}
           // It has replaced what had the focus. A sheet that the phone opens takes nothing away.
-          focus={shown === moved || (!wide && shown === chosen)}
+          focus={advanced || (!wide && shown === chosen)}
           next={() => next(shown)}
           onNext={(id) => {
             setMoved(id);

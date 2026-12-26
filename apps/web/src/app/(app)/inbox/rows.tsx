@@ -1,6 +1,6 @@
 'use client';
 import type { CallbacksView, CallView, LiveState } from '@opencall/contracts';
-import { type ReactNode, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import {
   clock,
   dayName,
@@ -60,16 +60,10 @@ function Row({
 }) {
   const t = useT();
   const draft = useHasDraft(callId);
-  const button = useRef<HTMLButtonElement>(null);
-  // The next call to handle can be selected by the sheet, out of sight.
-  useEffect(() => {
-    if (selected) button.current?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
   return (
     <li className="relative border-b border-rule">
       {current && <span aria-hidden className="absolute inset-y-0 left-0 z-10 w-1 bg-signal" />}
       <button
-        ref={button}
         type="button"
         data-row
         data-testid={testId}
