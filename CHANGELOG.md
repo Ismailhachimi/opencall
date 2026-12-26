@@ -12,3 +12,4 @@ First public version.
 - Twilio, with numbers bought from the app, and any SIP trunk
 - Docker Compose files for a laptop, a server, and Dokploy
 - A simulated phone network, for trying and testing without a carrier
+- Fixed: after hanging up, the next waiting call could ring without showing on screen

@@ -7,7 +7,7 @@ Updated 2026-12-26. **V1 works on one machine, against a simulated phone network
 | Check                                                  | Result               |
 | ------------------------------------------------------ | -------------------- |
 | Unit tests (`make check`)                              | 43 pass              |
-| End-to-end scenarios (`make e2e`), real SIP calls      | 46 pass              |
+| End-to-end scenarios (`make e2e`), real SIP calls      | 47 pass              |
 | Dokploy file, started locally behind a real Traefik    | site and API answer  |
 | 25 callers hearing a message at once, one media worker | no hole in the sound |
 | 20 voicemails recorded at once                         | 20 of 20             |

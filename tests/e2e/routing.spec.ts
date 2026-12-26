@@ -127,6 +127,36 @@ test('everyone is busy: the caller waits with music and is offered to the first 
   expect(toneShare(heard.slice(4000, 20_000), 8000, 1000), 'not the other conversation').toBeLessThan(0.2);
 });
 
+test('a late answer from the server does not erase a call that has just started to ring', async ({
+  world,
+}) => {
+  await world.addNumber({ ringTimeoutSec: 60 });
+  const page = await world.sit(world.owner);
+  await world.ring();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  const second = '+33700000000'.slice(0, 5) + world.caller.slice(5);
+  await ok(
+    world.owner.api.post('/api/simulator/call', { data: { numberId: world.number.id, from: second } }),
+  );
+  await expect.poll(async () => (await world.active()).length).toBe(2);
+
+  // After hanging up, the browser asks for its state. That answer was written before the second call rang, and
+  // arrives after the WebSocket announced it.
+  let late = 0;
+  await page.route('**/api/calls/live', async (route) => {
+    const ringing = async () => (await (await world.owner.api.get('/api/calls/live')).json()).ringing.length;
+    await expect.poll(ringing).toBe(1);
+    await new Promise((r) => setTimeout(r, 500));
+    late++;
+    await route.fulfill({ json: { current: null, ringing: [] } });
+  });
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  await expect.poll(() => late).toBe(1);
+  await new Promise((r) => setTimeout(r, 500));
+  await expect(page.getByTestId('incoming')).toBeVisible();
+});
+
 test('an unanswered call rings for its full time, then goes to voicemail', async ({ world }) => {
   await world.addNumber({ ringTimeoutSec: 25 });
   const page = await world.sit(world.owner);

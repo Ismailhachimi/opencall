@@ -113,7 +113,10 @@ function leave() {
 
 // ---------------------------------------------------------------- State pushed by the server
 
+let received = 0;
+
 export function receiveLive(live: LiveState) {
+  received++;
   set({ live, online: true });
   const { audioCallId, listening, busy } = get();
   if (audioCallId && !listening && live.current?.id !== audioCallId && !busy) {
@@ -134,8 +137,11 @@ async function act<R>(action: () => Promise<R>): Promise<R> {
     return await action();
   } finally {
     set({ busy: false });
-    // What the server said meanwhile was put aside.
-    receiveLive(await api<LiveState>('/calls/live').catch(() => get().live));
+    // What the server said meanwhile was put aside. If it says more while we ask, its message is the newer one:
+    // our answer would erase a call that has just started to ring.
+    const before = received;
+    const asked = await api<LiveState>('/calls/live').catch(() => null);
+    receiveLive(asked && received === before ? asked : get().live);
   }
 }
 
