@@ -18,13 +18,15 @@ export function duration(seconds: number): string {
   return `${Math.floor(s / 3600)}\u00a0h\u00a0${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
 }
 
-/** How long somebody has been waiting: "39 min", "4 h 15", "2 d". Nobody counts seconds here. */
-export function waiting(seconds: number, t: T): string {
+/**
+ * How long somebody has been waiting: "39 min", "4 h 15", "41 h". Only opening hours count, so there are no days:
+ * nobody could tell whether a day is 9 hours or 24.
+ */
+export function waiting(seconds: number): string {
   const minutes = Math.max(1, Math.floor(seconds / 60));
   if (minutes < 60) return `${minutes}\u00a0min`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}\u00a0h\u00a0${String(minutes % 60).padStart(2, '0')}`;
-  return t(`${Math.floor(hours / 24)}\u00a0d`, `${Math.floor(hours / 24)}\u00a0j`);
+  return hours < 10 ? `${hours}\u00a0h\u00a0${String(minutes % 60).padStart(2, '0')}` : `${hours}\u00a0h`;
 }
 
 /** 0.923 -> "92%" in English, "92 %" in French. */

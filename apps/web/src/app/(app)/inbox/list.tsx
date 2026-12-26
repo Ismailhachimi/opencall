@@ -108,7 +108,11 @@ export function CallList({
           <Group
             title={titled && t('To file', 'À classer')}
             note={
-              rest.length === 1 ? t('1 call', '1 appel') : t(`${rest.length} calls`, `${rest.length} appels`)
+              calls!.length === limit
+                ? t(`the last ${rest.length}`, `les ${rest.length} derniers`)
+                : rest.length === 1
+                  ? t('1 call', '1 appel')
+                  : t(`${rest.length} calls`, `${rest.length} appels`)
             }
           >
             {rest.map((call) => (

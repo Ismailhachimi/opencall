@@ -224,7 +224,11 @@ export function PersonRow({
               act: () => assign.mutate({ remote: person.remote, assigneeId: you.id }),
             }
       }
-      time={waiting(person.waitingSec, t)}
+      time={
+        <span title={t('Counted in opening hours', 'Compté en heures d’ouverture')}>
+          {waiting(person.waitingSec)}
+        </span>
+      }
       tone={person.waitingSec > TOO_LONG ? 'text-stop' : ''}
       reason={
         <>
