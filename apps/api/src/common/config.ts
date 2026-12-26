@@ -1,7 +1,7 @@
 import { AI_PROVIDERS } from '@opencall/contracts';
 import { z } from 'zod';
-import type { S3Options } from './s3.js';
 import { missingForProvider } from '../ai/prices.js';
+import type { S3Options } from './s3.js';
 
 const flagOn = z
   .enum(['true', 'false'])
