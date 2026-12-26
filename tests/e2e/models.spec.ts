@@ -209,7 +209,9 @@ test('the limit of the month stops the spending, and says so on the call', async
   await page.getByRole('button', { name: 'Save the limit' }).click();
   await expect(page.getByText('Limit: $5.00')).toBeVisible();
   await page.goto(`/calls/${callId}`);
+  const started = page.waitForResponse(/transcripts\/retry/);
   await page.getByRole('button', { name: 'Try again' }).click();
+  await started;
   const [transcript] = await transcriptsOf(world, callId);
   expect(transcript).toMatchObject({ status: 'done' });
   expect(transcript!.segments[0]!.text).toBe(HEARD.mistral);
