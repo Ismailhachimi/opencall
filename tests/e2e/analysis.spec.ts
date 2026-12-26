@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type {
   AiSettingsView,
   AiTestView,
+  CallbacksView,
   CallDetailView,
   CallView,
   CoachingView,
@@ -515,6 +516,10 @@ test('people correct the record, and write it when there is no provider', async 
     correctedBy: 'Otto Other',
     generatedBy: null,
   });
+  const list: CallView[] = await ok(agent.api.get('/api/calls?view=all'));
+  expect(list.find((c) => c.id === missed)!.why).toBe('Un devis');
+  const { promises }: CallbacksView = await ok(agent.api.get('/api/callbacks'));
+  expect(promises).toMatchObject([{ callId: missed, text: 'Rappeler', due }]);
   await ok(patch(agent, missed, { nextStepDone: true }));
   expect((await detail(agent, missed)).insight!.nextStep!.doneAt).not.toBeNull();
   await ok(patch(agent, missed, { nextStep: null }));
@@ -532,11 +537,12 @@ test('people correct the record, and write it when there is no provider', async 
   const { content } = await analysed(agent, id);
   expect(content).toMatchObject({ why: 'Livraison du samedi', summary: expect.stringContaining('délai') });
 
-  // Colleagues see why somebody called and what is next. What was said stays with those who were there.
-  const outside = (await detail(other, id)).insight!;
-  expect(outside.content).toMatchObject({ why: 'Livraison du samedi', summary: '', objections: [] });
-  expect(outside.nextStep!.text).toBe('Rappeler le client');
-  expect((await patch(other, id, { summary: 'Faux' })).status()).toBe(403);
+  // Colleagues see the topic. What was said stays with those who were there, in the list as in the call.
+  const why = async (p: Person) =>
+    ((await ok(p.api.get('/api/calls?view=all'))) as CallView[]).find((c) => c.id === id)!.why;
+  expect((await detail(other, id)).insight).toMatchObject({ status: 'done', content: null, nextStep: null });
+  expect([await why(other), await why(agent)]).toEqual([null, 'Livraison du samedi']);
+  expect((await patch(other, id, { why: 'Faux' })).status()).toBe(403);
 
   const stranger = await world.signUp('Eve Elsewhere');
   await ok(

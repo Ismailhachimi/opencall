@@ -37,7 +37,6 @@ import { valid } from '../common/zod.pipe.js';
 import { forReader, withoutWords } from '../conversation/insights/reader.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Directory } from '../workspace/directory.js';
-import { mayHear } from './access.js';
 import { CallEngine } from './engine.js';
 import { CallViews } from './views.js';
 
@@ -76,13 +75,14 @@ export class CallsController {
         q.numberId ? eq(calls.numberId, q.numberId) : undefined,
         q.contactId ? eq(calls.contactId, q.contactId) : undefined,
         q.before ? lt(calls.id, q.before) : undefined,
-        q.search ? this.matches(q.search) : undefined,
+        q.search ? this.matches(ctx, q.search, q.spoken) : undefined,
       ),
       q.limit,
+      ctx,
     );
   }
 
-  private matches(search: string) {
+  private matches(ctx: Context, search: string, spoken: boolean) {
     const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
     // People type local numbers: 06 12 34 matches +33612 34 without its leading zero.
     const digits = search.replace(/\D/g, '').replace(/^0+/, '');
@@ -99,7 +99,19 @@ export class CallsController {
             ),
           ),
       ),
+      spoken ? this.said(ctx, search) : undefined,
     );
+  }
+
+  /** All these words, or their beginnings, were said. People search only what they may read. */
+  private said(ctx: Context, search: string): SQL | undefined {
+    const words = search.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+    if (!words) return undefined;
+    return sql`${calls.id} in (
+      select t.call_id from transcripts t join recordings r on r.id = t.recording_id join calls c on c.id = t.call_id
+      where t.workspace_id = ${ctx.workspaceId}
+        and to_tsvector('simple', t.body) @@ to_tsquery('simple', ${words.map((w) => `${w}:*`).join(' & ')})
+        and (r.kind = 'voicemail' or ${atLeast(ctx.role, 'supervisor') ? sql`true` : this.views.heardBy(ctx.memberId)}))`;
   }
 
   /** The caller's own softphone state. Browsers get it by WebSocket; this is for API clients and tests. */
@@ -111,12 +123,12 @@ export class CallsController {
   /** Every call in progress, for the live board. */
   @Get('active')
   active(@Ctx() ctx: Context): Promise<CallView[]> {
-    return this.views.find(and(eq(calls.workspaceId, ctx.workspaceId), ne(calls.status, 'ended')));
+    return this.views.find(and(eq(calls.workspaceId, ctx.workspaceId), ne(calls.status, 'ended')), 100, ctx);
   }
 
   @Get(':id')
   async detail(@Ctx() ctx: Context, @Param('id', ParseUUIDPipe) id: string): Promise<CallDetailView> {
-    const call = await this.views.detail(ctx.workspaceId, id);
+    const call = await this.views.detail(ctx.workspaceId, id, ctx);
     if (!call) throw new NotFoundException();
     const mine = {
       ...call,
@@ -124,10 +136,10 @@ export class CallsController {
       // A review is between the person who wrote it, the one it is about, and supervisors.
       reviews: call.reviews.filter((r) => atLeast(ctx.role, 'supervisor') || r.member?.id === ctx.memberId),
     };
-    if (await mayHear(this.db, ctx, id)) return mine;
+    if (await this.views.mayHear(ctx, id)) return mine;
     return {
       ...mine,
-      insight: call.outcome === 'voicemail' ? mine.insight : withoutWords(mine.insight),
+      insight: withoutWords(mine.insight),
       recordings: call.recordings.filter((r) => r.kind === 'voicemail'),
     };
   }
@@ -257,7 +269,7 @@ export class CallsController {
       .from(recordings)
       .where(and(eq(recordings.id, recordingId), eq(recordings.callId, id), eq(recordings.status, 'ready')));
     if (!row) throw new NotFoundException();
-    if (row.kind === 'call' && !(await mayHear(this.db, ctx, id))) {
+    if (row.kind === 'call' && !(await this.views.mayHear(ctx, id))) {
       throw new ForbiddenException('Only the people on this call and supervisors can listen to it');
     }
     res.setHeader('Cache-Control', 'private, no-store');
