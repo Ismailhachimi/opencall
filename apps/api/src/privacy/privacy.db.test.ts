@@ -196,7 +196,7 @@ describe.skipIf(!url)('deleting, on a real database', () => {
     // Cut by a crash, and written by a workspace that is gone.
     await appendFile(join(dir, 'erasures.jsonl'), `\n{"id":"\n{"id":"x","workspaceId":"${randomUUID()}"}`);
     await erasure.replay();
-    await retention.run();
+    await retention.sweep(ctx.workspaceId, new Date());
     expect(await tablesWith(back.mark)).toEqual([]);
     expect(await tablesWith(jean)).toEqual([]);
     expect(existsSync(join(dir, back.file))).toBe(false);
@@ -205,7 +205,7 @@ describe.skipIf(!url)('deleting, on a real database', () => {
     // Not a second time: the same person is a customer again.
     const later = await call(jean, new Date());
     await erasure.replay();
-    await retention.run();
+    await retention.sweep(ctx.workspaceId, new Date());
     expect(await tablesWith(later.mark)).toEqual(EVERYWHERE);
   });
 
@@ -220,7 +220,7 @@ describe.skipIf(!url)('deleting, on a real database', () => {
     const old = { createdAt: ago(1) };
     await db.update(schema.recordings).set(old).where(eq(schema.recordings.callId, refused.id));
     await db.update(schema.calls).set({ capture: 'refused' }).where(eq(schema.calls.id, refused.id));
-    await retention.run();
+    await retention.sweep(ctx.workspaceId, new Date());
     // What our own people wrote stays.
     expect(await tablesWith(refused.mark)).toEqual(['call_reviews', 'notes']);
     expect(await gapExists(gapId)).toBe(false);
@@ -233,7 +233,7 @@ describe.skipIf(!url)('deleting, on a real database', () => {
       await call(phone(), ago(366)),
       await call(phone(), ago(366), { holdUntil: new Date(Date.now() + DAY), holdReason: 'Claim' }),
     ];
-    await retention.run();
+    await retention.sweep(ctx.workspaceId, new Date());
     const files = ['recordings', 'transcripts'];
     expect(await tablesWith(month.mark)).toEqual(EVERYWHERE.filter((t) => !files.includes(t)));
     expect(await tablesWith(half.mark)).toEqual(['notes']);

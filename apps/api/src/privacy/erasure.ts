@@ -93,8 +93,16 @@ export class Erasure {
     const asked = await this.journal.read();
     if (!asked.length) return;
     const known = new Set((await this.db.select({ id: erasures.id }).from(erasures)).map((e) => e.id));
-    const alive = new Set((await this.db.select({ id: workspaces.id }).from(workspaces)).map((w) => w.id));
-    const lost = asked.filter((e) => !known.has(e.id) && alive.has(e.workspaceId));
+    const created = new Map(
+      (await this.db.select({ id: workspaces.id, at: workspaces.createdAt }).from(workspaces)).map((w) => [
+        w.id,
+        w.at,
+      ]),
+    );
+    const lost = asked.filter((e) => {
+      const at = created.get(e.workspaceId);
+      return at && at < new Date(e.at) && !known.has(e.id);
+    });
     for (const { id, workspaceId, hash, at, doNotCall, neverRecord } of lost) {
       const createdAt = new Date(at);
       await this.db.transaction(async (tx) => {

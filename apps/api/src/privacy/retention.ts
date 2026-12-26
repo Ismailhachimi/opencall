@@ -72,7 +72,8 @@ export class Retention implements OnApplicationBootstrap, OnApplicationShutdown 
     }
   }
 
-  private async sweep(workspaceId: string, now: Date) {
+  /** One organization. */
+  async sweep(workspaceId: string, now: Date) {
     const days = await this.privacy.settings(workspaceId);
     const free = and(
       eq(calls.workspaceId, workspaceId),
