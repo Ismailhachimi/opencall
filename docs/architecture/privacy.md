@@ -50,7 +50,7 @@ Connected tools receive `contact.erased` with the numbers.
 
 ## Card numbers
 
-`redactSegments` (`packages/contracts/src/cards.ts`) removes card numbers and security codes from a transcript before it is stored, and gives the moments to silence in the sound. It reads digits and numbers in words, French and English, over several sentences and both voices. When unsure it removes: a French company number (SIRET) looks exactly like a card and goes too. It misses digits that were badly heard. How often is not measured. Do not call OpenCall "PCI compliant": pausing the recording is the safer way.
+`redactSegments` (`packages/contracts/src/cards.ts`) removes card numbers and security codes from a transcript before it is stored, and gives the moments to silence in the sound. It reads digits and numbers in words, French and English, over several sentences and both voices. When unsure it removes: a French company number (SIRET) looks exactly like a card and goes too. So do two phone numbers said in one breath, one time in four (measured on random numbers). It misses digits that were badly heard. How often is not measured. Do not call OpenCall "PCI compliant": pausing the recording is the safer way.
 
 ## Who listened
 
