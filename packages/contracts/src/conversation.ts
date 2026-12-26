@@ -196,3 +196,8 @@ export interface AiSettingsView {
   /** This server can turn speech into text. */
   speech: boolean;
 }
+/** POST /api/ai/test. `reason`: key, model, credit, retention, address, limit, unavailable, refused or no_provider. */
+export interface AiTestView {
+  ok: boolean;
+  reason: string | null;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { open, seal } from '../common/crypto.js';
-import { isPrivateAddress, sign } from '../integrations/webhook-dispatcher.js';
+import { isPrivateAddress } from '../common/public-address.js';
+import { sign } from '../integrations/webhook-dispatcher.js';
 import { explainSipFailure } from './engine.js';
 import { pickRings } from './routing.js';
 

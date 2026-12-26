@@ -19,6 +19,13 @@ services:
         condition: service_completed_successfully
         required: true
     environment:
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_BASE_URL=${AI_BASE_URL:-}
+      - AI_COACHING_MODEL=${AI_COACHING_MODEL:-}
+      - AI_INSIGHT_MODEL=${AI_INSIGHT_MODEL:-}
+      - AI_MONTHLY_LIMIT_USD=${AI_MONTHLY_LIMIT_USD:-}
+      - AI_PRICES=${AI_PRICES:-}
+      - AI_PROVIDER=${AI_PROVIDER:-}
       - APP_SECRET=${APP_SECRET:?set APP_SECRET}
       - APP_URL=https://${DOMAIN:?set DOMAIN}
       - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-true}
@@ -207,6 +214,27 @@ services:
     environment:
       DATABASE_URL: postgres://opencall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/opencall
     image: opencall/api
+  ollama:
+    cpus: 2
+    environment:
+      OLLAMA_KEEP_ALIVE: "0"
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    image: ollama/ollama:0.40.26
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 5g
+    profiles:
+      - local-model
+    restart: unless-stopped
+    volumes:
+      - source: ollama
+        target: /root/.ollama
+        type: volume
+        volume: {}
   postgres:
     environment:
       POSTGRES_DB: opencall
@@ -327,6 +355,7 @@ services:
     restart: unless-stopped
 volumes:
   caddy: null
+  ollama: null
   postgres: null
   redis: null
   storage: null
