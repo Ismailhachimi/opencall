@@ -73,9 +73,11 @@ export class Coaching implements OnApplicationBootstrap {
     const note = (await this.note(callId, memberId)) ?? (await this.choose(s, memberId));
     if (!note || (note.status !== 'pending' && note.status !== 'running')) return;
     const end = (status: 'failed' | 'skipped', reason: string) => this.save(note, { status, reason });
-    if (Date.now() - note.createdAt.getTime() > GIVE_UP_MS) return end('failed', 'gave_up');
+    // Waiting for a repaired key is not a try. `createdAt` stays: it says in which week this advice counts.
+    const tryingSince = note.reason === 'paused' ? new Date() : (note.tryingSince ?? note.createdAt);
+    if (Date.now() - tryingSince.getTime() > GIVE_UP_MS) return end('failed', 'gave_up');
 
-    await this.save(note, { status: 'running' });
+    await this.save(note, { status: 'running', tryingSince });
     const [{ language }, method] = await Promise.all([
       this.settings.preferences(workspaceId),
       this.knowledge.context(workspaceId, 'method'),

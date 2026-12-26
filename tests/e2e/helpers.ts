@@ -33,6 +33,8 @@ export interface Person {
 /** A workspace of its own, with one simulated number. */
 export class World {
   number = { id: '', e164: '' };
+  /** The accounts of the simulator are few and always the same: given back at the end, so a test can run again. */
+  private readonly borrowed: string[] = [];
   owner!: Person;
   /** Different for each test: it names the carrier's recordings. */
   caller = `+336${String(randomInt(1e8)).padStart(8, '0')}`;
@@ -139,7 +141,18 @@ export class World {
     const data = { connectionId: connection.id, e164: account.replace(/^0033/, '0'), label: 'Flat rate' };
     const { id } = await ok(this.owner.api.post('/api/numbers', { data }));
     this.number = { id, e164 };
+    this.borrowed.push(`numbers/${id}`, `connections/${connection.id}`);
     return { connectionId: connection.id as string, numberId: id as string };
+  }
+  async giveBack() {
+    if (!this.borrowed.length) return;
+    // A number stays as long as somebody talks on it.
+    for (const { id } of await this.active()) await this.owner.api.post(`/api/calls/${id}/hangup`);
+    await expect.poll(async () => (await this.active()).length).toBe(0);
+    for (const path of this.borrowed) {
+      const status = (await this.owner.api.delete(`/api/${path}`)).status();
+      expect([200, 404], `${path}: 404 when the test has removed it itself`).toContain(status);
+    }
   }
   registration = async (connectionId: string) =>
     ((await ok(this.owner.api.get('/api/connections'))) as ConnectionView[]).find(
@@ -217,6 +230,7 @@ export const test = base.extend<{ world: World }>({
     const world = new World(browser);
     await world.open();
     await use(world);
+    await world.giveBack();
     for (const context of browser.contexts()) await context.close();
   },
 });

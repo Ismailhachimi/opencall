@@ -1,4 +1,4 @@
-import { expect, heardByPhone, loudness, ok, test, toneShare } from './helpers';
+import { channelsOf, expect, heardByPhone, loudness, ok, test, toneShare } from './helpers';
 
 test('everyone rings, the first to answer wins, the others stop ringing', async ({ world }) => {
   await world.addNumber();
@@ -41,10 +41,21 @@ test('nobody online: the caller hears the greeting and leaves a message', async 
   world.hangUpPhone();
   const call = await world.lastCall((c) => c.recordings[0]?.status === 'ready');
   expect(call).toMatchObject({ outcome: 'voicemail', missedReason: 'no_agent', agent: null });
-  // The greeting is cut out: only the caller's own five seconds remain.
-  expect(call.recordings[0]!.durationMs).toBeGreaterThan(4000);
-  expect(call.recordings[0]!.durationMs).toBeLessThan(6500);
-  expect(loudness(heardByPhone(world.caller).slice(8000, 16_000)), 'the greeting').toBeGreaterThan(0.01);
+  // The greeting is cut out: only what the caller said after it remains. The server tells how long that was, because
+  // this test may be slow to see the greeting end, and to hang up.
+  const spoke = Date.parse(call.events.find((e) => e.type === 'voicemail')!.createdAt);
+  const saidMs = Date.parse(call.endedAt!) - spoke;
+  expect(saidMs).toBeGreaterThan(5000);
+  expect(Math.abs(call.recordings[0]!.durationMs - saidMs), 'length of the message').toBeLessThan(1000);
+  const [said] = await channelsOf(world, call);
+  expect(toneShare(said.slice(0, 8000), 8000, 440), 'the message starts with the caller').toBeGreaterThan(
+    0.8,
+  );
+  // Whenever it began. The beep alone lasts much less than that.
+  const heard = heardByPhone(world.caller);
+  const blocks = Array.from({ length: heard.length / 400 }, (_, i) => heard.slice(i * 400, (i + 1) * 400));
+  const loudMs = blocks.filter((b) => loudness(b) > 0.01).length * 50;
+  expect(loudMs, 'the greeting').toBeGreaterThan(700);
   const audio = await world.owner.api.get(`/api/calls/${call.id}/recordings/${call.recordings[0]!.id}`, {
     headers: { Range: 'bytes=0-99' },
   });

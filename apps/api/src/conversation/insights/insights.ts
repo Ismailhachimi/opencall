@@ -5,7 +5,7 @@ import {
   NotFoundException,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
-import type { correctInsightInput, InsightContent, TopicView } from '@opencall/contracts';
+import type { correctInsightInput, InsightContent, Sentiment, TopicView } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -32,10 +32,13 @@ import {
 } from './analysis.js';
 
 const { callInsights, calls, topics } = schema;
+type Mark = 'pending' | 'running' | 'skipped' | 'failed';
 type Correction = z.infer<typeof correctInsightInput>;
 type Result = {
   content: InsightContent;
   topicId: string | null;
+  /** Null: nobody looked for it. `unclear`: the customer did not say. */
+  sentiment: Sentiment | null;
   model: string;
   reason: string | null;
   /** The questions were compared to the pages, so one without a page is really missing from them. */
@@ -44,8 +47,18 @@ type Result = {
 
 /** A server without a graphics card needs many minutes for a longer call. */
 const LOCAL_MAX_MINUTES = 15;
-/** After three days of trying, nobody waits for this summary any more. */
+/** After three days without an answer of the provider, nobody waits for this summary any more. */
 const GIVE_UP_MS = 3 * 86_400_000;
+
+/**
+ * When the present series of tries began. Waiting for a repaired key or for a transcript is not a try, and a call that
+ * was given up starts again when its transcript does.
+ */
+function triedSince(row?: typeof callInsights.$inferSelect): Date {
+  const trying = row?.status === 'pending' || row?.status === 'running';
+  if (!trying || row.reason === 'paused' || row.reason === 'waiting') return new Date();
+  return row.tryingSince ?? row.createdAt;
+}
 
 /** A day has no hour. Kept as noon UTC, so that no timezone moves it to the day before or after. */
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
@@ -82,7 +95,7 @@ export class Insights implements OnApplicationBootstrap {
     }
     const [row] = await this.db.select().from(callInsights).where(eq(callInsights.callId, callId));
     if (row?.status !== 'done') {
-      if (!(await this.work(s, row?.createdAt ?? new Date()))) return;
+      if (!(await this.work(s, triedSince(row)))) return;
       this.realtime.changed(s.call.workspaceId, 'calls');
     }
     // It has its own switch, and decides by itself.
@@ -91,13 +104,14 @@ export class Insights implements OnApplicationBootstrap {
 
   /** False: not finished, somebody or something will come back to it. */
   private async work(s: Spoken, since: Date): Promise<boolean> {
+    const mark = (status: Mark, reason: string | null) => this.mark(s, status, reason, since);
     const end = async (status: 'skipped' | 'failed', reason: string) => {
-      await this.mark(s, status, reason);
+      await mark(status, reason);
       return true;
     };
     if (Date.now() - since.getTime() > GIVE_UP_MS) return end('failed', 'gave_up');
     if (s.waiting) {
-      await this.mark(s, 'pending', 'waiting');
+      await mark('pending', 'waiting');
       return false;
     }
     if (!s.privacy?.summaries) return end('skipped', 'off');
@@ -105,18 +119,18 @@ export class Insights implements OnApplicationBootstrap {
     if (!s.lines.length) return end('skipped', 'no_transcript');
     if (tooShort(s.lines)) return end('skipped', 'too_short');
 
-    await this.mark(s, 'running', null);
+    await mark('running', null);
     const result = await this.analyse(s);
     if (typeof result !== 'string') {
       await this.finish(s, result);
       return true;
     }
     if (result === 'paused') {
-      await this.mark(s, 'pending', 'paused');
+      await mark('pending', 'paused');
       return false;
     }
     if (result === 'unavailable') {
-      await this.mark(s, 'pending', 'unavailable');
+      await mark('pending', 'unavailable');
       // The queue tries again within minutes, then `Recovery` every quarter of an hour.
       throw new Error('The provider is not available');
     }
@@ -142,7 +156,14 @@ export class Insights implements OnApplicationBootstrap {
       if (!draft.ok) return draft.skipped;
       const { summary, why } = draft.value;
       const content = { ...emptyContent(), summary: clip(summary, 1500), why: clip(why, 200) };
-      return { content, topicId: null, model: draft.model, reason: 'draft', compared: false };
+      return {
+        content,
+        topicId: null,
+        sentiment: null,
+        model: draft.model,
+        reason: 'draft',
+        compared: false,
+      };
     }
 
     const said = s.lines.filter((l) => l.voice !== 'us').map((l) => l.words.map((w) => w.text).join(' '));
@@ -168,13 +189,14 @@ export class Insights implements OnApplicationBootstrap {
     return {
       content,
       topicId,
+      sentiment: mood?.ok ? content.sentiment.value : null,
       model: record.model,
       reason: request.cut ? 'first_part' : null,
       compared: request.compared,
     };
   }
 
-  private async finish(s: Spoken, { content, topicId, model, reason, compared }: Result) {
+  private async finish(s: Spoken, { content, topicId, sentiment, model, reason, compared }: Result) {
     const { workspaceId, id: callId } = s.call;
     const saved = await ifKept(this.db, callId, async (tx) => {
       const [row] = await tx.select().from(callInsights).where(eq(callInsights.callId, callId)).for('update');
@@ -192,7 +214,7 @@ export class Insights implements OnApplicationBootstrap {
             why: byHand?.content?.why || content.why,
           },
           topicId: byHand?.topicId ?? topicId,
-          sentiment: content.sentiment.evidence ? content.sentiment.value : null,
+          sentiment,
           ...(!byHand?.nextStep && {
             nextStep: step?.text ?? null,
             nextStepDue: step?.due ? noon(step.due) : null,
@@ -210,9 +232,9 @@ export class Insights implements OnApplicationBootstrap {
     }
   }
 
-  private async mark(s: Spoken, status: 'pending' | 'running' | 'skipped' | 'failed', reason: string | null) {
+  private async mark(s: Spoken, status: Mark, reason: string | null, tryingSince: Date) {
     const { id: callId, workspaceId } = s.call;
-    const set = { status, reason, updatedAt: new Date() };
+    const set = { status, reason, tryingSince, updatedAt: new Date() };
     await ifKept(this.db, callId, (tx) =>
       tx
         .insert(callInsights)

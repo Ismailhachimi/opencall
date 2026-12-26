@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { connect } from 'node:net';
 import { text } from 'node:stream/consumers';
+import { setTimeout as wait } from 'node:timers/promises';
 import { Inject, Injectable } from '@nestjs/common';
 import type { RegistrationView } from '@opencall/contracts';
 import { CONFIG, type Config } from '../common/config.js';
@@ -18,6 +19,8 @@ const HTTP_PORT = 8088;
 const MANAGER_PORT = 5038;
 /** After a refusal. Rare on purpose: carriers ban addresses that insist with a wrong password. */
 const RETRY_REFUSED_SEC = 600;
+/** How long a carrier has to accept that we leave: two lost packets are sent again within it. */
+const LEAVE_MS = 4000;
 
 /** Name of the variable where the gateway keeps the last refusal. See infra/sipgw/answers.awk */
 export const answerVariable = (clientUri: string) =>
@@ -101,8 +104,12 @@ export class SipGateway {
     });
   }
 
-  /** Calls in progress go on. */
+  /**
+   * Calls in progress go on. The carrier is told first, and asks for the password once more. Without it, it would
+   * keep sending us the calls of this number until the registration expires.
+   */
   async remove(id: string) {
+    await this.leave(id);
     const lk = this.trunk(id).username;
     for (const object of [
       `registration/${id}`,
@@ -113,6 +120,17 @@ export class SipGateway {
       `auth/${lk}`,
     ]) {
       await this.ari('DELETE', `config/dynamic/res_pjsip/${object}`);
+    }
+  }
+
+  private async leave(id: string) {
+    const status = async () => (await this.registrations()).find((r) => r.id === id)?.status ?? '';
+    let now = await status();
+    if (now === 'Registered') await this.manager(`Action: PJSIPUnregister\r\nRegistration: ${id}`);
+    // `Stopping`: somebody else may be removing it at the same time.
+    for (const end = Date.now() + LEAVE_MS; /^(Registered|Stopping)$/.test(now) && Date.now() < end; ) {
+      await wait(100);
+      now = await status();
     }
   }
 
@@ -160,13 +178,17 @@ export class SipGateway {
 
   /** The state of a registration is not in the HTTP interface, only in this older one. */
   private async registrations() {
+    return parseRegistrations(await this.manager('Action: PJSIPShowRegistrationsOutbound'));
+  }
+
+  private async manager(action: string) {
     const { SIPGW_HOST: host, SIPGW_PASSWORD: password } = this.config;
     if (!password) throw new Error('SIPGW_PASSWORD is not set');
     const socket = connect({ host, port: MANAGER_PORT, signal: AbortSignal.timeout(3000) });
     const login = `Action: Login\r\nUsername: opencall\r\nSecret: ${password}\r\nEvents: off`;
-    socket.write([login, 'Action: PJSIPShowRegistrationsOutbound', 'Action: Logoff', ''].join('\r\n\r\n'));
+    socket.write([login, action, 'Action: Logoff', ''].join('\r\n\r\n'));
     const answer = await text(socket);
     if (!answer.includes('Goodbye')) throw new Error('The SIP gateway refused SIPGW_PASSWORD');
-    return parseRegistrations(answer);
+    return answer;
   }
 }

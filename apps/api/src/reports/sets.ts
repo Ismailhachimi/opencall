@@ -97,17 +97,21 @@ export const dueDay = sql`(x.next_step_due at time zone 'UTC')::date`;
 /** Days as seen on a calendar of the organization. */
 export const localDay = (s: Scope, at: SQL) => sql`(${at} at time zone ${s.timezone}::text)::date`;
 
+const peopleOf = (teamId: string) =>
+  sql`(select member_id from team_members where team_id = ${teamId}::uuid)`;
+
 /**
- * A team owns the calls its members took. A call that nobody took belongs to the team chosen in the menu, or else to
- * those that the number rings.
+ * A team owns the calls its members took, even if they handed them over: see `holders`. A call that nobody took
+ * belongs to the team chosen in the menu, or else to those that the number rings.
  */
 function inScope({ teamId, numberId }: Scope): SQL {
   const parts = [sql`true`];
   if (numberId) parts.push(sql`c.number_id = ${numberId}::uuid`);
   if (teamId) {
-    const people = sql`(select member_id from team_members where team_id = ${teamId}::uuid)`;
+    const people = peopleOf(teamId);
     parts.push(sql`case
-      when c.agent_id is not null then c.agent_id in ${people}
+      when c.agent_id is not null then c.agent_id in ${people} or exists (
+        select 1 from call_transfers t where t.call_id = c.id and t.status = 'completed' and t.from_id in ${people})
       when c.queue_team_id is not null then c.queue_team_id = ${teamId}::uuid
       else c.number_id in (select number_id from number_assignees where team_id = ${teamId}::uuid or member_id in ${people})
     end`);
@@ -263,10 +267,15 @@ export function idsOf(s: Scope, period: Period, input: CallSetInput): SQL {
   return sql`select x.id from ${source(from, s, period)} where ${sql.join(parts, sql` and `)}`;
 }
 
-/** Whether there are enough conversations and people behind what a model found. */
+/**
+ * Whether there are enough conversations and people behind what a model found. The people of a team are its members
+ * only: colleagues who received its calls would hide how small it is.
+ */
 export async function enough(db: Db, s: Scope, period: Period): Promise<boolean> {
+  const counted = s.teamId ? sql`x.agent_id in ${peopleOf(s.teamId)}` : sql`true`;
   const { rows } = await db.execute<{ calls: number; people: number }>(
-    sql`select count(*)::int as calls, count(distinct x.agent_id)::int as people from ${source('analyses', s, period)}`,
+    sql`select count(*)::int as calls, (count(distinct x.agent_id) filter (where ${counted}))::int as people
+      from ${source('analyses', s, period)}`,
   );
   return rows[0]!.calls >= ENOUGH.calls && rows[0]!.people >= ENOUGH.people;
 }
