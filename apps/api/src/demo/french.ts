@@ -27,7 +27,7 @@ export const french: Texts = {
       ' ',
     ),
   lastNames:
-    'Dupont Benali Lemaire Girard Moreau Bernard Garnier Perrin Amrani Faure Lefèvre Diallo Rousseau Colin Marchand Haddad Renard Caron Nguyen Fabre Roche Barbier Leroux Vidal'.split(
+    'Dupont Benali Lemaire Girard Moreau Bernard Garnier Perrin Amrani Faure Lefèvre Diallo Rousseau Colin Marchand Haddad Renard Caron Nguyen Fabre Roche Barbier Leroux Vidal Blanchard Cordier Delattre Estève Fontanel Guérin Humbert Jacquet Keller Mercier Ollivier Pasquier Rivière Sabatier Traoré Weber'.split(
       ' ',
     ),
   companies: [
@@ -55,7 +55,7 @@ export const french: Texts = {
     ['Devis', '#1762c4'],
     ['Urgent', '#b3261a'],
     ['À relancer', '#7d5300'],
-    ['Professionnel', '#0b7440'],
+    ['Technique', '#0b7440'],
   ],
   gaps: [
     'Louez-vous des luminaires pour un événement ?',
@@ -253,11 +253,11 @@ Cinq ans, pièces et main d’œuvre à l’atelier. Un produit arrivé abîmé 
         },
         {
           kind: 'try',
-          skill: 'objection',
-          title: 'Demander ce que l’autre offre contient',
-          observation: 'L’écart de prix est resté sans réponse.',
-          suggestion: 'Essayez : « Est-ce que la garantie et la livraison sont dans ce prix ? »',
-          line: 5,
+          skill: 'discovery',
+          title: 'Demander ce qui compte, à part le prix',
+          observation: 'On vous a dit la date d’ouverture, et vous êtes passé à la garantie.',
+          suggestion: 'Essayez : « Qu’est-ce qui vous aiderait pour l’ouverture ? »',
+          line: 3,
         },
       ],
     },
@@ -429,18 +429,18 @@ Cinq ans, pièces et main d’œuvre à l’atelier. Un produit arrivé abîmé 
       topic: 4,
       why: 'Compatibilité des {product} avec un variateur',
       summary:
-        'Un électricien demande si les {product} acceptent un variateur, et si elles fonctionnent avec la domotique. La seconde question est restée ouverte.',
+        'La personne fait poser nos {product} dans {site}. Elle demande si elles acceptent un variateur, puis si elles fonctionnent avec la domotique. La seconde question est restée ouverte.',
       lines: [
         ['us', 'Atelier Lumen, {me}, bonjour.'],
-        ['them', 'Bonjour, je suis électricien, je pose vos {product} dans {site}.'],
+        ['them', 'Bonjour, l’électricien est chez nous, il pose vos {product} dans {place}.'],
         ['us', 'Je vous écoute.'],
         ['them', 'Est-ce qu’elles acceptent un variateur classique ?'],
         ['us', 'Oui, tous les modèles depuis 2024, avec un variateur à fin de phase.'],
-        ['them', 'D’accord. Et avec la domotique, le client veut tout commander depuis son téléphone.'],
+        ['them', 'D’accord. Et avec la domotique ? Nous aimerions tout commander depuis un téléphone.'],
         ['us', 'Là, je préfère demander à l’atelier plutôt que de vous dire une bêtise.'],
-        ['them', 'Je comprends. Je suis sur le chantier jusqu’à {later}.'],
+        ['them', 'Je comprends. Il est là jusqu’à {later}.'],
         ['us', 'Je vous rappelle {due}. À quel numéro ?'],
-        ['them', 'Celui-ci, je l’ai toujours sur moi.'],
+        ['them', 'Celui-ci, il y a toujours quelqu’un.'],
       ],
       outcome: ['Attend la réponse de l’atelier', 7],
       next: { text: 'Demander à l’atelier pour la domotique et rappeler', line: 8, days: 2 },
@@ -450,7 +450,7 @@ Cinq ans, pièces et main d’œuvre à l’atelier. Un produit arrivé abîmé 
         ['Variateur', 0],
         ['Domotique', 5],
       ],
-      note: 'Électricien, sur le chantier jusqu’à {later}.',
+      note: 'Leur électricien est là jusqu’à {later}.',
       tag: 3,
       advice: [
         {

@@ -15,11 +15,17 @@ First time: `pnpm install`, and `pnpm --filter @opencall/e2e exec playwright ins
 
 ## Screens with data
 
-`make demo` fills an invented organization, Atelier Lumen: 6 people, 12 weeks of calls, notes, transcripts, summaries and pages, in French. It prints how to sign in. Choose the password with `DEMO_PASSWORD=... make demo`. Run it again to start afresh, `make demo-remove` to delete it.
+`make demo` fills an invented organization: 6 people, 12 weeks of calls, notes, transcripts, summaries and pages. It prints how to sign in. Choose the password with `DEMO_PASSWORD=... make demo`. Run it again to start afresh, `make demo-remove` to delete it.
+
+It speaks English (Penhallow Lighting, London). `DEMO_LANGUAGE=fr make demo` replaces it with a French one (Atelier Lumen, Paris). Each language has its own text file in `apps/api/src/demo/`, of the same shape.
 
 It refuses to run unless `SIMULATOR=true` and `APP_URL` is this machine. Two runs on the same day give the same calls. The recordings are a hum, and only the 150 latest have one.
 
 The report tests need a database of their own, which they fill: `TEST_DATABASE_URL=postgres://... pnpm test`.
+
+## Pictures of the docs
+
+`make screenshots` takes them all again, into `docs/images/`: it starts the test stack, fills it with the English demonstration, and makes one real call. Look at every picture before you commit it. `make e2e-down` deletes the stack.
 
 ## Making test calls
 

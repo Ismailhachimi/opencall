@@ -40,7 +40,7 @@ export const english: Texts = {
       ' ',
     ),
   lastNames:
-    'Ashworth Bennett Coombes Doyle Ellison Farrow Gallagher Hussain Ingram Jarvis Kaur Lowe Mensah Nolan Okoro Patel Quigley Rowe Sharma Thornton Underhill Vaughan Whitaker Yates'.split(
+    'Ashworth Bennett Coombes Doyle Ellison Farrow Gallagher Hussain Ingram Jarvis Kaur Lowe Mensah Nolan Okoro Patel Quigley Rowe Sharma Thornton Underhill Vaughan Whitaker Yates Barlow Chowdhury Dunmore Fenwick Goddard Hartley Iqbal Kendall Langley Marsden Norwood Pemberton Radcliffe Stanhope Tanner Winslow'.split(
       ' ',
     ),
   companies: [
@@ -68,7 +68,7 @@ export const english: Texts = {
     ['Quote', '#1762c4'],
     ['Urgent', '#b3261a'],
     ['Follow up', '#7d5300'],
-    ['Trade', '#0b7440'],
+    ['Technical', '#0b7440'],
   ],
   gaps: [
     'Do you hire out lights for events?',
@@ -266,11 +266,11 @@ Five years, parts and labour, at the workshop. Anything that arrives damaged is 
         },
         {
           kind: 'try',
-          skill: 'objection',
-          title: 'Ask what the other quote covers',
-          observation: 'The gap in price was left without an answer.',
-          suggestion: 'Try: “Does that price include the guarantee and delivery?”',
-          line: 5,
+          skill: 'discovery',
+          title: 'Ask what matters besides the price',
+          observation: 'They told you when they open, and you moved on to the guarantee.',
+          suggestion: 'Try: “What would make the opening easier for you?”',
+          line: 3,
         },
       ],
     },
@@ -440,18 +440,18 @@ Five years, parts and labour, at the workshop. Anything that arrives damaged is 
       topic: 4,
       why: 'Will the {product} work with a dimmer?',
       summary:
-        'An electrician is fitting our {product} in {site} and asked about dimmers, then about smart home systems. We could not answer the second question yet.',
+        'The customer is having our {product} fitted in {site}, and asked about dimmers, then about smart home systems. We could not answer the second question yet.',
       lines: [
         ['us', 'Penhallow Lighting, {me} speaking.'],
-        ['them', 'Hello, I’m an electrician. I’m fitting your {product} in {site}.'],
+        ['them', 'Hello. I’ve got the electrician here, he’s fitting your {product} in {place}.'],
         ['us', 'Right, go ahead.'],
         ['them', 'Will they work with an ordinary dimmer?'],
         ['us', 'Yes, everything we’ve made since 2024 does, as long as it’s a trailing-edge one.'],
-        ['them', 'OK. What about smart home systems? The client wants to run it all from a phone.'],
+        ['them', 'OK. What about smart home systems? We’d love to run it all from a phone.'],
         ['us', 'I’d rather ask the workshop than tell you something wrong.'],
-        ['them', 'Fair enough. I’m on site until {later}.'],
+        ['them', 'Fair enough. He’s here until {later}.'],
         ['us', 'I’ll ring you back on {due}. Which number’s best?'],
-        ['them', 'This one’s fine, it’s always on me.'],
+        ['them', 'This one’s fine, there’s always somebody in.'],
       ],
       outcome: ['Waiting for an answer from the workshop', 7],
       next: { text: 'Ask the workshop about smart home systems, and call back', line: 8, days: 2 },
@@ -461,7 +461,7 @@ Five years, parts and labour, at the workshop. Anything that arrives damaged is 
         ['Dimmers', 0],
         ['Smart home', 5],
       ],
-      note: 'Electrician, on site until {later}.',
+      note: 'Their electrician is there until {later}.',
       tag: 3,
       advice: [
         {

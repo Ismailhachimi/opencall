@@ -2,7 +2,7 @@
 
 A **precision instrument**, for people who are on the phone all day: controls stay where the hand left them, the screen is dense and quiet, and the bar at the top gives the state of the line from across the room. Why: [decision 0007](../decisions/0007-art-direction.md).
 
-![Calls](../images/inbox.png)
+![A known customer calls: the bar is yellow and says who, and why they called last time](../images/ringing.webp)
 
 ## The bar
 
@@ -73,6 +73,4 @@ Plain SVG and HTML that measure their container. The title is the question. The 
 
 ## Screenshots
 
-```bash
-SCREENSHOTS=../../docs/images pnpm --filter @opencall/e2e exec playwright test screenshots --project calls
-```
+`make screenshots` takes the [pictures of the docs](../runbooks/development.md#pictures-of-the-docs) again.

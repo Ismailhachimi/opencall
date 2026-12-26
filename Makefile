@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help demo demo-remove dokploy env up dev down logs ps check e2e e2e-up e2e-down
+.PHONY: help demo demo-remove dokploy env up dev down logs ps check e2e e2e-up e2e-down screenshots
 help:      ## Show this list
 	@grep -E '^[a-z0-9-]+:.*##' Makefile | sed -E 's/^([a-z0-9-]+):.*## /\1\t/' | expand -t 14
 env:       ## Create .env with random secrets
@@ -29,5 +29,11 @@ e2e-up:    ## Start the isolated test stack
 	$(E2E) up -d --build --wait
 e2e: e2e-up ## Real calls through the carrier simulator
 	pnpm e2e
+screenshots: export DEMO_PASSWORD = pictures-only
+screenshots: e2e-up ## Take the pictures of the docs again
+	$(E2E) exec -T -e DEMO_PASSWORD api node dist/demo/demo.js
+	$(E2E) restart api
+	$(E2E) up -d --wait
+	SCREENSHOTS=$(CURDIR)/docs/images pnpm --filter @opencall/e2e exec playwright test screenshots --project calls
 e2e-down:  ## Delete the test stack and its data
 	$(E2E) down -v

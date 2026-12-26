@@ -227,7 +227,7 @@ async function fill(db: Db) {
       sentiment: true,
       coaching: true,
       privacyContact: TEXT.privacyContact,
-      staffInformedAt: at(opened),
+      staffInformedAt: at(opened + 10 * HOUR),
       staffInformedBy: owner.id,
     });
     await tx.insert(aiSettings).values({ workspaceId: WORKSPACE, language });
@@ -623,7 +623,8 @@ async function fill(db: Db) {
         });
       }
       if (reviewed < 0.04 && handedOver !== owner) {
-        const [good, improve] = TEXT.reviews[Math.floor((reviewed / 0.04) * TEXT.reviews.length)]!;
+        const received = rows.reviews.filter((r) => r.memberId === handedOver.id).length;
+        const [good, improve] = TEXT.reviews[received % TEXT.reviews.length]!;
         rows.reviews.push({
           workspaceId: WORKSPACE,
           callId: id,
@@ -631,7 +632,7 @@ async function fill(db: Db) {
           reviewerId: owner.id,
           good,
           improve,
-          createdAt: at(Math.min(call.endMs + DAY, now)),
+          createdAt: at(Math.min(workday(call.endMs, 1).getTime(), now)),
         });
       }
     }
