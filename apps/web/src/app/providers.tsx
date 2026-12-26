@@ -16,7 +16,12 @@ export function Providers({ children }: { children: ReactNode }) {
           },
         },
         queryCache: new QueryCache(),
-        mutationCache: new MutationCache({ onError: (error) => toast(error.message, 'error') }),
+        // `meta: { quiet: true }`: the screen says itself what went wrong.
+        mutationCache: new MutationCache({
+          onError: (error, _variables, _result, mutation) => {
+            if (!mutation.meta?.quiet) toast(error.message, 'error');
+          },
+        }),
       }),
   );
   return (

@@ -250,6 +250,97 @@
   --focus-offset: -4px;
 }
 
+/* A page of the knowledge base, written in Markdown. Read at 16 px, during a call. */
+@utility markdown {
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: break-word;
+  & > * + *,
+  & li > * + *,
+  & blockquote > * + * {
+    margin-top: 12px;
+  }
+  & :is(h2, h3, h4) {
+    margin-top: 28px;
+    & + * {
+      margin-top: 6px;
+    }
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+  & :is(h3, h4) {
+    margin-top: 20px;
+  }
+  & h4 {
+    color: var(--soft);
+  }
+  & :is(ul, ol) {
+    padding-left: 26px;
+  }
+  & ul {
+    list-style: square;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li + li,
+  & li > :is(ul, ol) {
+    margin-top: 6px;
+  }
+  & li::marker {
+    color: var(--faint);
+  }
+  & li.task {
+    list-style: none;
+    & > input {
+      width: 16px;
+      height: 16px;
+      margin: 0 10px 0 -26px;
+      vertical-align: -2px;
+    }
+  }
+  & table {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  & th {
+    padding: 4px 16px 4px 0;
+    border-bottom: 1px solid var(--ink);
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  & td {
+    padding: 7px 16px 7px 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  & :is(th, td):last-child {
+    padding-right: 0;
+  }
+  & blockquote {
+    padding: 8px 12px;
+    background: var(--sheet);
+  }
+  & hr {
+    border-color: var(--rule);
+  }
+  & code {
+    font-size: 14px;
+    background: var(--sheet);
+    padding: 1px 4px;
+  }
+  & pre {
+    overflow-x: auto;
+    background: var(--sheet);
+    padding: 8px 12px;
+    & code {
+      padding: 0;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
