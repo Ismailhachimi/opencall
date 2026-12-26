@@ -10,7 +10,7 @@ import { Gaps } from './gaps.js';
 import { Knowledge } from './knowledge.js';
 import { Pages } from './pages.js';
 
-// Needs a database that has the migrations: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
+// Needs an empty database: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
 const url = process.env.TEST_DATABASE_URL;
 const file = (name: string) =>
   readFileSync(new URL(`../../../../tests/knowledge/${name}`, import.meta.url), 'utf8');
