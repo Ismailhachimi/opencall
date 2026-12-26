@@ -81,7 +81,7 @@ export function RecordingPanel({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={() => act('told')}>
+            <Button disabled={busy} onClick={() => act('start')}>
               {noticeGiven ? t('Record', 'Enregistrer') : t('Told, record', 'Prévenu, enregistrer')}
             </Button>
             {refuse}

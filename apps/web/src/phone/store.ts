@@ -213,8 +213,8 @@ export const transfer = (memberId: string, mode: TransferMode) =>
 export const finishTransfer = (action: 'complete' | 'cancel') =>
   act(() => post(`/calls/${get().live.current?.id}/transfer/${action}`));
 
-/** `told`: the other person knows and agrees, so recording may start. `refuse` also deletes what exists. */
-export const recording = (action: 'told' | 'pause' | 'resume' | 'refuse') =>
+/** `start`: the other person knows and agrees, so recording may start. `refuse` also deletes what exists. */
+export const recording = (action: 'start' | 'pause' | 'resume' | 'refuse') =>
   act(() => post(`/calls/${get().live.current?.id}/recording/${action}`));
 
 export async function toggleMute() {

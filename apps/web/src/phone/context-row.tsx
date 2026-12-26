@@ -185,7 +185,7 @@ function Announce() {
     <Row
       actions={
         <>
-          <Action main disabled={busy} onClick={() => run(() => phone.recording('told'))}>
+          <Action main disabled={busy} onClick={() => run(() => phone.recording('start'))}>
             {t('Told, record', 'Prévenu, enregistrer')}
           </Action>
           <Action disabled={busy} onClick={() => run(() => phone.recording('refuse'))}>

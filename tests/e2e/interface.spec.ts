@@ -275,3 +275,29 @@ test('during a call: the page of the number, its points, and notes with the seco
   await expect(page.getByTestId('call-row')).toContainText('Eighteen seats');
   await expect(page.getByLabel('Why this call?')).toBeHidden();
 });
+
+test('recording from the bar: told, paused, resumed, then refused', async ({ world }) => {
+  await world.addNumber({ recordMode: 'all', recordReason: 'Required by our insurer' });
+  const page = await world.sit(world.owner);
+  await page.getByLabel('Number to call').fill(world.caller);
+  await page.getByRole('button', { name: 'Call', exact: true }).click();
+  const capture = async () => (await world.live()).current?.capture;
+
+  await page.getByRole('button', { name: 'Told, record' }).click();
+  const key = page.getByRole('region', { name: 'Phone' }).getByRole('button', { name: 'Recorded' });
+  await expect(key).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Told, record' })).toHaveCount(0);
+
+  await key.click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(capture).toBe('paused');
+  await page.getByRole('region', { name: 'Phone' }).getByRole('button', { name: 'Paused' }).click();
+  await page.getByRole('button', { name: 'Record again' }).click();
+  await expect.poll(capture).toBe('recording');
+
+  await key.click();
+  await page.getByRole('button', { name: 'Do not record this call' }).click();
+  await expect.poll(capture).toBe('refused');
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  expect((await world.lastCall()).recordings).toEqual([]);
+});
