@@ -1,42 +1,49 @@
 # Status
 
-Updated 2026-12-26. **V1 works on one machine, against a simulated phone network. It has never carried a call on the real phone network.**
+Updated 2026-12-26. **The second version works on one machine, against a simulated phone network. It has never carried a call on the real phone network, and no real language model has read a call yet.**
 
 ## How it was checked
 
-| Check                                                  | Result               |
-| ------------------------------------------------------ | -------------------- |
-| Unit tests (`make check`)                              | 43 pass              |
-| End-to-end scenarios (`make e2e`), real SIP calls      | 47 pass              |
-| Dokploy file, started locally behind a real Traefik    | site and API answer  |
-| 25 callers hearing a message at once, one media worker | no hole in the sound |
-| 20 voicemails recorded at once                         | 20 of 20             |
-| API restarted during a call                            | the call goes on     |
-| Media worker killed during hold music                  | the music comes back |
+| Check                                                             | Result                                       |
+| ----------------------------------------------------------------- | -------------------------------------------- |
+| Unit tests (`make check`), database tests included                | UNIT pass                                    |
+| End-to-end scenarios (`make e2e`), real SIP calls                 | E2E pass                                     |
+| Real speech to text, French and English (`@speech`, on demand)    | SPEECH                                       |
+| Update of a first version that holds calls and a recording        | starts, nothing lost, still takes calls      |
+| Review by other eyes: server (24 faults), screens (32 faults)     | all corrected, with tests where possible     |
+| A person erased by number, in the demonstration                   | no trace of the number in any table          |
+| Private advice                                                    | no route, export, webhook or key gives it    |
+| 20,000 contacts                                                   | found in 3 to 37 ms                          |
+| 200,000 calls                                                     | report and deletion measured, indexes added  |
+| Dokploy file, first version, started behind a real Traefik        | site and API answer. Not repeated since      |
 
 ## Not checked
 
-- A real Twilio account. Connecting, buying, releasing and subaccounts were tested against a copy of their API that we wrote. Least certain: trunks and French identity files inside a subaccount.
-- A real Dokploy, and calls through that setup.
-- A real mail server.
-- A public server: HTTPS, firewalls, a carrier on the internet.
-- Browsers other than Chromium. Real microphones and headsets.
+- A real Twilio account, a real SIP trunk, a real flat-rate line (OVH). The registration gateway only met Asterisk.
+- **A real language model.** The answers in the tests are imitations. Quality and cost: run `apps/api/scripts/quality-gate.mjs` with your key first ([steps](../runbooks/analysis.md)).
+- Transcription of real telephone calls, with noise and accents. Its speed on a small server.
+- A real Dokploy, a public server, a real mail server.
+- Safari, Firefox, screen readers. Real microphones and headsets.
 - More than 50 calls at once. Calls lasting hours.
+- The texts about privacy follow the public guidance of the CNIL. No lawyer has read them.
 
 ## Known limits
 
-- Recordings miss the first 0.7 to 0.9 seconds of a conversation.
-- Two agents talking during a transfer are in the recording.
+- Recordings miss the first 0.7 to 0.9 seconds. A pause, a hold or a transfer starts a new file, so each loses as much.
+- Card numbers are removed from texts, not from the sound: pause the recording.
+- After the database is restored from a backup, refusals and do-not-call requests made since are lost. Erasures are applied again.
+- Recordings are not encrypted by OpenCall: encrypt the disk.
 - No payment: a plan has limits, nobody is charged.
+- On your own carrier, no spending limit on outgoing calls: set one at the carrier.
 - French numbers: the company documents are filed in the Twilio console.
-- Old recordings are never deleted by themselves.
-- On your own carrier, no spending limit on outgoing calls: set one at the carrier. On numbers paid by the server, received minutes are not capped.
 
 ## Next, in this order
 
 1. The VPS with Dokploy ([steps](../runbooks/dokploy.md)), one real number, one real call. Fix what the simulator could not show.
-2. Payment, optional, for people who host OpenCall for others ([0005](../decisions/0005-organizations-and-numbers.md)). Needed before opening a server with included numbers to the public.
-3. Automatic deletion of old recordings.
-4. Transfer to an outside number.
-5. HubSpot.
-6. Transcription and summaries, then the first AI agent: a participant in the room, like the media worker.
+2. The quality gate with a real model, on 30 calls: under 6 dollars.
+3. A short pause after each call before the next one rings, as a setting.
+4. HubSpot, then Pipedrive: the call, its summary and its promises in the CRM.
+5. Transfer to an outside number.
+6. An app that rings when the page is closed.
+7. Payment, optional, for people who host OpenCall for others ([0005](../decisions/0005-organizations-and-numbers.md)).
+8. The first voice agent: a participant in the room, like the media worker.
