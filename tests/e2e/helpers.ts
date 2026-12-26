@@ -211,18 +211,6 @@ const me = async (api: APIRequestContext) => (await ok(api.get('/api/me'))).memb
 
 // ---------------------------------------------------------------- What people really hear
 
-/** Is this file on the volume where recordings are kept? */
-export function onDisk(file: string): boolean {
-  try {
-    execFileSync('docker', ['exec', 'opencall-e2e-api-1', 'test', '-e', `/storage/${file}`], {
-      stdio: 'ignore',
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** Reads or prepares what no screen can do, for instance a month of calls. */
 export const sql = (query: string) =>
   execFileSync(

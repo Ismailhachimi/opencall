@@ -51,6 +51,7 @@ import { Knowledge } from './knowledge/knowledge.js';
 import { AccessLog } from './privacy/access-log.js';
 import { Eraser } from './privacy/eraser.js';
 import { Erasure } from './privacy/erasure.js';
+import { ErasureJournal } from './privacy/erasure-journal.js';
 import { Notices } from './privacy/notices.js';
 import { PrivacyController } from './privacy/privacy.controller.js';
 import { Retention } from './privacy/retention.js';
@@ -185,6 +186,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     PhoneRules,
     Notices,
     Eraser,
+    ErasureJournal,
     Erasure,
     Retention,
     Housekeeping,

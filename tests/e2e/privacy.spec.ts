@@ -2,7 +2,8 @@ import { randomInt } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { CallDetailView, NumberView, PhoneRuleView } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { expect, heardByPhone, loudness, ok, onDisk, sql, test, type World } from './helpers';
+import { expect, heardByPhone, loudness, ok, sql, test, type World } from './helpers';
+import { inStorage } from './voicemail';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const EVERY_CALL = { recordMode: 'all', recordReason: 'Required by our insurer' };
@@ -13,6 +14,15 @@ const answer = async (page: Page) => {
 const hangUp = (world: World, id: string) => ok(world.owner.api.post(`/api/calls/${id}/hangup`));
 const files = (id: string) => sql(`select file from recordings where call_id = '${id}'`).split('\n');
 const settled = (c: CallDetailView) => c.recordings.every((r) => r.status !== 'recording');
+
+/** A question of this customer that no page answers, as the work after a call notes it. */
+const asked = (id: string) => {
+  sql(`with g as (insert into kb_gaps (id, workspace_id, question)
+      select gen_random_uuid(), workspace_id, 'Question of ${id}' from calls where id = '${id}' returning *)
+    insert into kb_gap_calls (gap_id, call_id, workspace_id, quote, at_ms)
+      select id, '${id}', workspace_id, 'My own words', 0 from g`);
+  return () => sql(`select count(*) from kb_gaps where question = 'Question of ${id}'`);
+};
 
 /** Loudness of each tenth of a second. */
 const envelope = (samples: Float32Array, rate: number) =>
@@ -155,11 +165,13 @@ test('"do not record this call" deletes what was already recorded', async ({ wor
   await world.recorder(id, 'resume');
   await wait(2000);
   const [first, second] = files(id);
-  expect(onDisk(first!)).toBe(true);
+  expect(inStorage(first!)).toBe(true);
+  const questions = asked(id);
   await world.recorder(id, 'refuse');
+  expect(questions()).toBe('0');
   expect((await world.live()).current).toMatchObject({ capture: 'refused', noticeGiven: true });
   await expect.poll(() => files(id)).toEqual(['']);
-  expect([onDisk(first!), onDisk(second!)]).toEqual([false, false]);
+  expect([inStorage(first!), inStorage(second!)]).toEqual([false, false]);
   const again = await world.owner.api.post(`/api/calls/${id}/recording/start`);
   expect(again.status(), 'a refusal is final for this call').toBe(409);
   await hangUp(world, id);
@@ -254,17 +266,19 @@ test('a person asks to be forgotten', async ({ world }) => {
   await ok(api.post(`/api/calls/${id}/notes`, { data: { body: 'Call Jean back' } }));
   await ok(api.put('/api/phone-rules', { data: { e164: to, doNotCall: true } }));
   const [file] = files(id);
+  const questions = asked(id);
 
   const preview = await ok(api.post('/api/privacy/erasures/preview', { data: { e164: to } }));
   expect(preview).toMatchObject({ contacts: 1, calls: 1, recordings: 1, notes: 1, held: 0 });
-  expect(onDisk(file!), 'a preview deletes nothing').toBe(true);
+  expect(inStorage(file!), 'a preview deletes nothing').toBe(true);
   await ok(api.post('/api/privacy/erasures', { data: { e164: to } }));
 
-  expect(onDisk(file!)).toBe(false);
+  expect(inStorage(file!)).toBe(false);
   expect((await api.get(`/api/contacts/${contact.id}`)).status()).toBe(404);
   const left: CallDetailView = await ok(api.get(`/api/calls/${id}`));
   expect(left).toMatchObject({ remote: 'anonymous', contact: null, notes: [], recordings: [] });
   expect(left.outcome, 'the call still counts').toBe('answered');
+  expect(questions()).toBe('0');
   const digits = to.slice(1);
   expect(sql(`select count(*) from calls where calls::text like '%${digits}%'`)).toBe('0');
   expect(sql(`select count(*) from phone_rules where phone_rules::text like '%${digits}%'`)).toBe('0');

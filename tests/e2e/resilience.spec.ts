@@ -5,14 +5,13 @@ import {
   heardByPhone,
   loudness,
   ok,
-  onDisk,
   sql,
   test,
   toneShare,
   transcribeCalls,
   transcriptsOf,
 } from './helpers';
-import { voicemail } from './voicemail';
+import { inStorage, voicemail } from './voicemail';
 
 const docker = (...args: string[]) => execFileSync('docker', args);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -122,8 +121,8 @@ test('what is past its age is deleted, except a call kept for a dispute', async 
     `update recordings set created_at = now() - interval '31 days' where call_id in ('${old.id}', '${kept.id}')`,
   );
   docker('restart', '-t', '5', 'opencall-e2e-api-1');
-  await expect.poll(() => onDisk(old.file), { timeout: 30_000 }).toBe(false);
-  expect([onDisk(kept.file), onDisk(recent.file)]).toEqual([true, true]);
+  await expect.poll(() => inStorage(old.file), { timeout: 30_000 }).toBe(false);
+  expect([inStorage(kept.file), inStorage(recent.file)]).toEqual([true, true]);
   await expect.poll(async () => (await world.owner.api.get('/api/health')).status()).toBe(200);
   expect(await read(old.id)).toMatchObject({ recordings: [], hasRecording: false, outcome: 'answered' });
   expect((await read(kept.id)).recordings).toHaveLength(1);
