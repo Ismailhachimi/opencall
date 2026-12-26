@@ -82,6 +82,24 @@ export class WebhookDispatcher implements OnApplicationBootstrap, OnApplicationS
       .catch((e) => this.log.error(e));
   }
 
+  /** Tools that received calls of this person must forget them too. What was still to be sent about them is not. */
+  async personErased(workspaceId: string, numbers: string[]) {
+    const mine = await this.db.select().from(webhooks).where(eq(webhooks.workspaceId, workspaceId));
+    if (!mine.length) return;
+    for (const job of await this.queue.getJobs(['delayed', 'wait', 'failed'])) {
+      const { data } = job;
+      if (data.type !== 'send' || !mine.some((w) => w.id === data.webhookId)) continue;
+      // It may have left in the meantime.
+      if (numbers.some((n) => data.body.includes(n))) await job.remove().catch(() => undefined);
+    }
+    const event = 'contact.erased' satisfies WebhookEvent;
+    const at = new Date().toISOString();
+    await this.deliver(
+      mine.filter((w) => w.events.includes(event)),
+      { event, at, numbers },
+    );
+  }
+
   private async work(job: Job) {
     if (job.type === 'send') return this.send(job.webhookId, job.body);
     const targets = await this.db
@@ -91,7 +109,11 @@ export class WebhookDispatcher implements OnApplicationBootstrap, OnApplicationS
       .where(and(eq(calls.id, job.callId), sql`${webhooks.events} ? ${job.event}`));
     if (!targets.length) return;
     const [call] = await this.views.find(eq(calls.id, job.callId), 1);
-    const body = JSON.stringify({ event: job.event, at: job.at, call });
+    await this.deliver(targets, { event: job.event, at: job.at, call });
+  }
+
+  private async deliver(targets: { id: string }[], message: object) {
+    const body = JSON.stringify(message);
     for (const { id } of targets) {
       const options = {
         attempts: 8,

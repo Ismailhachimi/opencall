@@ -40,6 +40,7 @@ import { DB } from '../common/infra.module.js';
 import { Mailer } from '../common/mailer.js';
 import { Storage } from '../common/storage.js';
 import { valid } from '../common/zod.pipe.js';
+import { Notices } from '../privacy/notices.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Telephony } from '../telephony/telephony.service.js';
 import { Directory } from './directory.js';
@@ -59,6 +60,7 @@ export class WorkspaceController {
     private readonly telephony: Telephony,
     private readonly storage: Storage,
     private readonly mailer: Mailer,
+    private readonly notices: Notices,
   ) {}
 
   /** For the sign-in pages. */
@@ -186,6 +188,8 @@ export class WorkspaceController {
     if (Object.keys(input).length) {
       await this.db.update(workspaces).set(input).where(eq(workspaces.id, ctx.workspaceId));
     }
+    // Callers hear this name.
+    if (input.name) await this.notices.refresh(ctx.workspaceId);
     this.realtime.changed(ctx.workspaceId, 'settings');
   }
 }

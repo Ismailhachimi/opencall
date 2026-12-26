@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -8,8 +8,11 @@ import {
   Logger,
   NotFoundException,
   type OnApplicationBootstrap,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  atLeast,
+  type CallCapture,
   type CallOutcome,
   isOpen,
   type JoinView,
@@ -27,10 +30,13 @@ import { CONFIG, type Config } from '../common/config.js';
 import { DB } from '../common/infra.module.js';
 import { agentIdentity, LiveKit, memberOf } from '../common/livekit.js';
 import { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
+import { Eraser } from '../privacy/eraser.js';
+import { PhoneRules } from '../privacy/rules.js';
 import { Presence } from '../realtime/presence.js';
 import { Realtime } from '../realtime/realtime.js';
 import { Allowance } from '../telephony/allowance.js';
 import { Directory } from '../workspace/directory.js';
+import { planCapture, shouldRecord } from './capture.js';
 import { Media, newVersion } from './media.js';
 import { MIN_VOICEMAIL_MS, Recorder } from './recorder.js';
 import { type Candidate, pickRings } from './routing.js';
@@ -63,6 +69,8 @@ const AGENT_GRACE_MS = 12_000;
 /** LiveKit already waited about 15 seconds before it declares a connection dead. */
 const AGENT_DEAD_MS = 3_000;
 const VOICEMAIL_LIMIT_MS = 180_000;
+/** After the notice, time left to press the star key. */
+const REFUSAL_MS = 1_500;
 const OUTBOUND_RING_SEC = 45;
 export const INBOUND_PREFIX = 'in-';
 
@@ -90,6 +98,8 @@ class Effects {
 @Injectable()
 export class CallEngine implements OnApplicationBootstrap {
   private readonly log = new Logger(CallEngine.name);
+  /** Work on the recorder of each call, one after the other. */
+  private readonly recorderWork = new Map<string, Promise<void>>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -104,6 +114,8 @@ export class CallEngine implements OnApplicationBootstrap {
     private readonly views: CallViews,
     private readonly webhooks: WebhookDispatcher,
     private readonly allowance: Allowance,
+    private readonly rules: PhoneRules,
+    private readonly eraser: Eraser,
   ) {}
 
   onApplicationBootstrap() {
@@ -150,15 +162,22 @@ export class CallEngine implements OnApplicationBootstrap {
       if (!isOpen(number.businessHours, number.timezone)) {
         return this.leaveToVoicemail(tx, call, number, fx, 'out_of_hours');
       }
-      const menu = number.menu?.length ? (await this.promptFiles(tx, number.id)).menu : undefined;
-      if (menu && number.menu) {
-        const digits = number.menu.map((o) => o.digit);
-        return this.playPhase(tx, call, fx, 'menu', [
-          { type: 'gather', file: menu, digits, timeoutMs: 6000, repeat: 2 },
-        ]);
-      }
-      await this.enterQueue(tx, call, number, null, fx);
+      const files = await this.promptFiles(tx, number.id);
+      const plan = await this.plan(tx, call, number, !!files.notice);
+      if (plan !== 'none') await this.setCapture(tx, call, 'eligible');
+      if (plan === 'play') return this.playNotice(tx, call, files, fx);
+      await this.welcome(tx, call, number, fx);
     });
+  }
+
+  /** The menu if there is one, otherwise the queue. */
+  private async welcome(tx: Tx, call: Call, number: Number_, fx: Effects) {
+    const menu = number.menu?.length ? (await this.promptFiles(tx, number.id)).menu : undefined;
+    if (!menu || !number.menu) return this.enterQueue(tx, call, number, null, fx);
+    const digits = number.menu.map((o) => o.digit);
+    await this.playPhase(tx, call, fx, 'menu', [
+      { type: 'gather', file: menu, digits, timeoutMs: 6000, repeat: 2 },
+    ]);
   }
 
   private async contactFor(workspaceId: string, e164: string): Promise<string | null> {
@@ -172,7 +191,8 @@ export class CallEngine implements OnApplicationBootstrap {
   /** Start ringing people. `teamId` comes from the menu; null means everyone on the number. */
   private async enterQueue(tx: Tx, call: Call, number: Number_, teamId: string | null, fx: Effects) {
     const deadline = new Date(Date.now() + number.ringTimeoutSec * 1000);
-    const wasAnswered = call.mediaPhase === 'menu';
+    // They already heard us: a menu, or the welcome message and the notice.
+    const wasAnswered = call.mediaPhase === 'menu' || call.mediaPhase === 'notice';
     const files = await this.promptFiles(tx, number.id);
     const next = { queueTeamId: teamId, queueDeadline: deadline, mediaPhase: null, mediaVersion: null };
     await tx.update(calls).set(next).where(eq(calls.id, call.id));
@@ -284,6 +304,7 @@ export class CallEngine implements OnApplicationBootstrap {
     reason: Call['missedReason'],
   ) {
     await this.stopRings(tx, call, fx);
+    fx.run(() => this.syncRecorder(call.id));
     const missedReason = call.missedReason ?? reason;
     await tx.update(calls).set({ missedReason, agentId: null, onHold: false }).where(eq(calls.id, call.id));
     Object.assign(call, { missedReason, agentId: null, onHold: false });
@@ -322,6 +343,7 @@ export class CallEngine implements OnApplicationBootstrap {
     await this.change(event.callId, async (tx, call, fx) => {
       if (call.status === 'ended' || call.mediaVersion !== event.version) return;
       const number = await this.numberOf(tx, call);
+      if (call.mediaPhase === 'notice' && number) return this.noticeOver(tx, call, number, event, fx);
       if (call.mediaPhase === 'menu' && number) {
         const option = event.type === 'digit' ? number.menu?.find((o) => o.digit === event.digit) : undefined;
         await this.event(tx, call, 'menu', null, {
@@ -397,6 +419,7 @@ export class CallEngine implements OnApplicationBootstrap {
       await this.event(tx, call, first ? 'answered' : 'transferred', ctx.memberId);
       fx.run(() => this.media.stop(call.room));
       if (first) await this.onConversationStart(tx, call, fx);
+      fx.run(() => this.syncRecorder(call.id));
       return call;
     });
     return this.joinView(ctx, call);
@@ -431,6 +454,9 @@ export class CallEngine implements OnApplicationBootstrap {
     const remote = toE164(to, row.country);
     if (!remote) throw new BadRequestException('This is not a valid phone number');
 
+    const rule = await this.rules.of(ctx.workspaceId, remote);
+    if (rule.doNotCall) throw new ConflictException('This number asked not to be called any more');
+
     const { managed } = row.connection;
     if (managed) await this.allowance.assertMayCall(ctx.workspaceId, remote);
 
@@ -457,6 +483,9 @@ export class CallEngine implements OnApplicationBootstrap {
         })
         .returning();
       await this.event(tx, call!, 'started', ctx.memberId);
+      if ((await this.plan(tx, call!, row.number, false)) !== 'none') {
+        await this.setCapture(tx, call!, 'eligible');
+      }
       return call!;
     });
     this.webhooks.emit('call.started', call.id);
@@ -501,8 +530,8 @@ export class CallEngine implements OnApplicationBootstrap {
 
   private async onConversationStart(tx: Tx, call: Call, fx: Effects) {
     fx.run(async () => this.webhooks.emit('call.answered', call.id));
-    const number = await this.numberOf(tx, call);
-    if (number?.recordMode === 'all') fx.run(() => this.recorder.start(call, 'call'));
+    // The caller heard the whole notice. Without one, recording waits for `startRecording`.
+    if (call.capture === 'eligible' && call.noticeAt) await this.setCapture(tx, call, 'recording');
   }
 
   async hangup(ctx: Context, callId: string) {
@@ -537,12 +566,15 @@ export class CallEngine implements OnApplicationBootstrap {
     call.onHold = onHold;
     fx.tell(call.agentId);
     const music = call.numberId ? (await this.promptFiles(tx, call.numberId)).hold : undefined;
+    // What is said while the caller waits is not theirs to be kept, nor ours.
+    if (onHold) fx.run(() => this.syncRecorder(call.id));
     fx.run(async () => {
       // Order matters: first make sure nobody overhears, then start the music.
       await this.media.applyHold(call.room, call.remoteIdentity, onHold);
       if (onHold) await this.media.play(call.id, call.room, newVersion(), [{ type: 'music', file: music }]);
       else await this.media.stop(call.room);
     });
+    if (!onHold) fx.run(() => this.syncRecorder(call.id));
   }
 
   /** A track appeared in the room: put it in line with the hold state. Browsers wait for this before unmuting. */
@@ -551,6 +583,157 @@ export class CallEngine implements OnApplicationBootstrap {
     if (!call) throw new NotFoundException();
     if (ctx) this.sameWorkspace(ctx, call);
     if (call.status !== 'ended') await this.media.applyHold(call.room, call.remoteIdentity, call.onHold);
+  }
+
+  // ================================================================ Recording the conversation
+
+  /** The random draw happens here, once, when the call starts. */
+  private async plan(tx: Tx, call: Call, number: Number_, hasNotice: boolean) {
+    const { neverRecord: refusedBefore } = await this.rules.of(call.workspaceId, call.remote, tx);
+    return planCapture({
+      mode: number.recordMode,
+      percent: number.recordPercent,
+      reason: number.recordReason,
+      direction: call.direction,
+      hasNotice,
+      refusedBefore,
+      draw: randomInt(100),
+    });
+  }
+
+  private async setCapture(tx: Tx, call: Call, capture: CallCapture, noticeAt = call.noticeAt) {
+    await tx.update(calls).set({ capture, noticeAt }).where(eq(calls.id, call.id));
+    Object.assign(call, { capture, noticeAt });
+  }
+
+  /** Nobody rings before the end of the notice: a fast answer would cut it. */
+  private async playNotice(tx: Tx, call: Call, files: Partial<Record<PromptKind, string>>, fx: Effects) {
+    const welcome: MediaStep[] = files.welcome ? [{ type: 'play', file: files.welcome }] : [];
+    const notice = files.notice!;
+    await this.playPhase(tx, call, fx, 'notice', [
+      ...welcome,
+      { type: 'gather', file: notice, digits: ['*'], timeoutMs: REFUSAL_MS, repeat: 1 },
+    ]);
+    const lengths = await tx
+      .select({ ms: prompts.durationMs })
+      .from(prompts)
+      .where(inArray(prompts.file, [notice, files.welcome ?? notice]));
+    const limit = lengths.reduce((sum, { ms }) => sum + ms, REFUSAL_MS + 15_000);
+    fx.run(() => this.timers.schedule({ type: 'notice-limit', callId: call.id }, limit));
+  }
+
+  /** `event` is null when the media worker gave no news in time. */
+  private async noticeOver(tx: Tx, call: Call, number: Number_, event: MediaEvent | null, fx: Effects) {
+    if (event?.type === 'digit') await this.refuse(tx, call, null, fx);
+    else if (event?.type === 'no_input' && event.heard) {
+      await this.setCapture(tx, call, 'eligible', new Date());
+      await this.event(tx, call, 'notice');
+    } else {
+      this.log.warn(`The notice of call ${call.id} was not played: it will not be recorded`);
+      await this.setCapture(tx, call, 'none');
+    }
+    await this.welcome(tx, call, number, fx);
+  }
+
+  /** Our side told the person on the phone, who agreed. */
+  async startRecording(ctx: Context, callId: string) {
+    await this.changeRecording(callId, async (tx, call) => {
+      this.myCall(ctx, call);
+      if (call.capture === 'recording') return;
+      if (call.status !== 'in_progress' || call.capture !== 'eligible') {
+        throw new ConflictException('This call is not to be recorded');
+      }
+      if (await this.neverRecorded(tx, call)) throw new ConflictException('Your calls are never recorded');
+      await this.setCapture(tx, call, 'recording', new Date());
+      await this.event(tx, call, 'notice', ctx.memberId);
+    });
+  }
+
+  /** The time of the pause is not in any file: this one ends, and going on starts another. */
+  async pauseRecording(ctx: Context, callId: string, paused: boolean) {
+    await this.changeRecording(callId, async (tx, call) => {
+      this.myCall(ctx, call);
+      const [from, to] = paused ? (['recording', 'paused'] as const) : (['paused', 'recording'] as const);
+      if (call.capture === to) return;
+      if (call.status !== 'in_progress' || call.capture !== from) {
+        throw new ConflictException('This call is not being recorded');
+      }
+      await this.setCapture(tx, call, to);
+      await this.event(tx, call, paused ? 'recording.paused' : 'recording.resumed', ctx.memberId);
+    });
+  }
+
+  /** "Do not record this call". During the call it belongs to who holds it; afterwards, to an admin. */
+  async refuseRecording(ctx: Context, callId: string) {
+    await this.changeRecording(callId, async (tx, call, fx) => {
+      this.sameWorkspace(ctx, call);
+      if (call.status !== 'ended') this.myCall(ctx, call);
+      else if (!atLeast(ctx.role, 'admin')) {
+        throw new ForbiddenException('The call is over: ask an admin to delete its recording');
+      }
+      if (call.holdUntil && call.holdUntil > new Date()) {
+        throw new ConflictException('This call is kept for a dispute');
+      }
+      if (call.capture !== 'refused') await this.refuse(tx, call, ctx.memberId, fx);
+    });
+  }
+
+  /** Remembered for this phone number, until somebody withdraws it. */
+  private async refuse(tx: Tx, call: Call, memberId: string | null, fx: Effects) {
+    await this.setCapture(tx, call, 'refused');
+    await this.event(tx, call, 'recording.refused', memberId);
+    await this.eraser.derived(tx, [call.id]);
+    if (toE164(call.remote)) {
+      await this.rules.set(call.workspaceId, call.remote, { neverRecord: true }, memberId, tx);
+    }
+    fx.tell(call.agentId);
+  }
+
+  /** Answers only when the recorder has obeyed: somebody may be about to say a card number. */
+  private async changeRecording(callId: string, fn: Parameters<CallEngine['change']>[1]) {
+    await this.change(callId, async (tx, call, fx) => {
+      await fn(tx, call, fx);
+      fx.tell(call.agentId);
+    });
+    await this.syncRecorder(callId).catch((error) => {
+      this.log.error(`Recorder of call ${callId}: ${error}`);
+      throw new ServiceUnavailableException('The recorder did not answer. Try again');
+    });
+  }
+
+  private async neverRecorded(tx: Tx | Db, call: Call): Promise<boolean> {
+    if (!call.agentId) return false;
+    const [agent] = await tx
+      .select({ neverRecord: members.neverRecord })
+      .from(members)
+      .where(eq(members.id, call.agentId));
+    return !!agent?.neverRecord;
+  }
+
+  /**
+   * Makes the recorder follow the call. Reads the call again each time, and one at a time for each call: a late or
+   * repeated run changes nothing.
+   */
+  private syncRecorder(callId: string, onlyStop = false): Promise<void> {
+    const work = (this.recorderWork.get(callId) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(async () => {
+        const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
+        if (!call) return;
+        if (call.capture === 'refused') return this.recorder.discard(callId);
+        const neverRecord = await this.neverRecorded(this.db, call);
+        const talking = call.status === 'in_progress' && !!call.agentId;
+        const wanted = shouldRecord({ ...call, neverRecord, talking });
+        if (wanted === (await this.recorder.isRecording(callId))) return;
+        if (!wanted) await this.recorder.stop(callId);
+        else if (!onlyStop) await this.recorder.start(call, 'call');
+      });
+    this.recorderWork.set(callId, work);
+    const forget = () => {
+      if (this.recorderWork.get(callId) === work) this.recorderWork.delete(callId);
+    };
+    work.then(forget, forget);
+    return work;
   }
 
   // ================================================================ Transfer
@@ -691,6 +874,11 @@ export class CallEngine implements OnApplicationBootstrap {
     await this.change(timer.callId, async (tx, call, fx) => {
       if (call.status === 'ended') return;
       if (timer.type === 'voicemail-limit') return this.end(tx, call, fx);
+      if (timer.type === 'notice-limit') {
+        const number = await this.numberOf(tx, call);
+        if (call.mediaPhase === 'notice' && number) await this.noticeOver(tx, call, number, null, fx);
+        return;
+      }
       const expired = await tx
         .update(callRings)
         .set({ state: 'stopped' })
@@ -768,7 +956,11 @@ export class CallEngine implements OnApplicationBootstrap {
         if (remote.attributes['sip.callStatus'] === 'active') await this.remoteAnswered(call.id);
         continue;
       }
-      if (remote) continue;
+      if (remote) {
+        // A recorder that missed the order to stop must not go on.
+        await this.syncRecorder(call.id, true).catch((e) => this.log.error(e));
+        continue;
+      }
       this.log.warn(`Call ${call.id} is gone from LiveKit: closing it`);
       await this.change(call.id, async (tx, call, fx) => {
         if (call.status !== 'ended') await this.end(tx, call, fx);
@@ -828,8 +1020,17 @@ export class CallEngine implements OnApplicationBootstrap {
           ? 'answered'
           : 'missed';
 
+    // Whether something was recorded, once and for all.
+    const [recorded] = await tx
+      .select({ id: recordings.id })
+      .from(recordings)
+      .where(
+        and(eq(recordings.callId, call.id), eq(recordings.kind, 'call'), ne(recordings.status, 'failed')),
+      )
+      .limit(1);
     const next = {
       status: 'ended' as const,
+      capture: call.capture === 'refused' || recorded ? call.capture : ('none' as const),
       outcome,
       endedAt: now,
       onHold: false,
@@ -873,6 +1074,8 @@ export class CallEngine implements OnApplicationBootstrap {
   async recordingFinished(callId: string, kind: 'call' | 'voicemail', ready: boolean) {
     const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
     if (!call) return;
+    // Refused while this file was being written.
+    if (kind === 'call' && call.capture === 'refused') return this.syncRecorder(callId);
     if (kind === 'voicemail') {
       if (ready) this.webhooks.emit('voicemail.received', callId);
       else if (call.outcome === 'voicemail') {

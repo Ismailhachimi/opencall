@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 const key = (secret: string) =>
   Buffer.from(hkdfSync('sha256', secret, '', 'opencall:carrier-credentials', 32));
@@ -20,3 +20,9 @@ export function open<T>(secret: string, sealed: string): T {
 
 export const randomToken = (bytes = 32) => randomBytes(bytes).toString('base64url');
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+/** Recognizes a phone number without keeping it. Keyed, because all possible numbers can be tried in minutes. */
+export function phoneHash(secret: string, workspaceId: string, e164: string): string {
+  const key = Buffer.from(hkdfSync('sha256', secret, '', 'opencall:phone-rules', 32));
+  return createHmac('sha256', key).update(`${workspaceId}:${e164}`).digest('hex');
+}

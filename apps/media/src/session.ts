@@ -91,10 +91,10 @@ export class Session {
     for (const step of script.steps) {
       if (stop.aborted) return;
       if (step.type === 'gather') {
-        const digit = await this.gather(step, stop);
+        const { digit, heard } = await this.gather(step, stop);
         if (stop.aborted) return;
         await this.options.report(
-          digit ? { callId, version, type: 'digit', digit } : { callId, version, type: 'no_input' },
+          digit ? { callId, version, type: 'digit', digit } : { callId, version, type: 'no_input', heard },
         );
         return;
       }
@@ -111,13 +111,14 @@ export class Session {
     while (!stop.aborted) await this.send(music, stop);
   }
 
-  /** A missing or broken file must not leave a caller stuck: skip it. */
-  private async sendFile(file: string, stop: AbortSignal) {
+  /** A missing or broken file must not leave a caller stuck: skip it, and say so. */
+  private async sendFile(file: string, stop: AbortSignal): Promise<boolean> {
     const samples = await this.load(file).catch((error) => {
       console.error(error);
       return null;
     });
     if (samples) await this.send(samples, stop);
+    return !!samples?.length;
   }
 
   private load(file: string) {
@@ -133,27 +134,28 @@ export class Session {
     }
   }
 
-  /** Plays a menu and waits for one of its keys. People may answer before the end. */
+  /** Plays a menu or a notice and waits for one of its keys. People may answer before the end. */
   private async gather(
     step: Extract<MediaStep, { type: 'gather' }>,
     stop: AbortSignal,
-  ): Promise<string | null> {
+  ): Promise<{ digit: string | null; heard: boolean }> {
     this.digits.length = 0;
-    const heard = new AbortController();
+    let heard = false;
+    const answered = new AbortController();
     const take = () => {
       const digit = this.digits.find((d) => step.digits.includes(d));
-      if (digit) heard.abort();
+      if (digit) answered.abort();
       return digit ?? null;
     };
     this.digitPressed = take;
-    const either = AbortSignal.any([stop, heard.signal]);
+    const either = AbortSignal.any([stop, answered.signal]);
     for (let round = 0; round < step.repeat && !either.aborted; round++) {
-      await this.sendFile(step.file, either);
+      heard = await this.sendFile(step.file, either);
       await sleep(step.timeoutMs, either);
     }
     this.digitPressed = () => {};
-    if (heard.signal.aborted) this.source.clearQueue();
-    return take();
+    if (answered.signal.aborted) this.source.clearQueue();
+    return { digit: take(), heard };
   }
 }
 
