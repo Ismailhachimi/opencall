@@ -6,6 +6,8 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
+  # It would only download the libraries of NVIDIA cards.
+  onnxruntime-node: false
   sharp: false
 minimumReleaseAgeExclude:
   - bullmq@6.9.2

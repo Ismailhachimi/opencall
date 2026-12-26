@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import type { KbAnswer } from '@opencall/contracts';
+import { holdsQuote, type KbAnswer } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -7,7 +7,6 @@ import { Ai } from '../ai/ai.js';
 import { CONFIG, type Config } from '../common/config.js';
 import { DB } from '../common/infra.module.js';
 import { Gaps } from './gaps.js';
-import { holdsQuote } from './markdown.js';
 import { closestPages } from './search.js';
 
 const { kbDocuments } = schema;
@@ -48,6 +47,20 @@ export class Knowledge {
   /** Everything while it fits, else the pages closest to `about`. `method` pages alone feed the private advice. */
   context(workspaceId: string, kind: 'page' | 'method', about?: string): Promise<KnowledgeContext> {
     return this.load(workspaceId, eq(kbDocuments.kind, kind), about);
+  }
+
+  /** What a caller may be told, by a machine and at once: never an internal page. `left`: those that did not fit. */
+  async publicPages(workspaceId: string, tokens: number) {
+    const pages = and(eq(kbDocuments.kind, 'page'), isNull(kbDocuments.deletedAt));
+    const only = (internal: boolean) => and(pages, eq(kbDocuments.internal, internal))!;
+    const count = (internal: boolean) =>
+      this.db.$count(kbDocuments, and(eq(kbDocuments.workspaceId, workspaceId), only(internal)));
+    const [context, all, internal] = await Promise.all([
+      this.load(workspaceId, only(false), undefined, tokens),
+      count(false),
+      count(true),
+    ]);
+    return { pages: context.pages, internal, left: all - context.pages.length };
   }
 
   /** A customer asked something that no page answers. Groups it with the same question asked before. */
@@ -101,9 +114,14 @@ export class Knowledge {
     return { answer: null, internal: false, sources: [] };
   }
 
-  private async load(workspaceId: string, only: SQL, about?: string): Promise<KnowledgeContext> {
+  private async load(
+    workspaceId: string,
+    only: SQL,
+    about?: string,
+    tokens = this.config.KB_PROMPT_TOKENS,
+  ): Promise<KnowledgeContext> {
     // Counted at 3 characters per token: French measures nearer to 4, which leaves a margin.
-    const limit = this.config.KB_PROMPT_TOKENS * 3;
+    const limit = Math.min(tokens, this.config.KB_PROMPT_TOKENS) * 3;
     const scope = and(eq(kbDocuments.workspaceId, workspaceId), isNull(kbDocuments.deletedAt), only)!;
     const sizes = await this.db
       .select({

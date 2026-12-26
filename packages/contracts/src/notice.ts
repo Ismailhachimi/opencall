@@ -45,6 +45,12 @@ export const spokenNotice = (language: NoticeLanguage, transcribed: boolean): st
     ? `Avant de commencer : cet appel peut être enregistré${transcribed ? ' et transcrit' : ''} pour former notre équipe. Vous pouvez refuser, maintenant ou à tout moment. Est-ce que cela vous convient ?`
     : `Before we start: this call may be recorded${transcribed ? ' and transcribed' : ''} to train our team. You can refuse, now or at any time. Is that all right with you?`;
 
+/** Said before the assistant listens. True at any hour, whether we are closed or everybody is busy. */
+export const assistantNotice = (language: NoticeLanguage, company: string): string =>
+  language === 'fr'
+    ? `Bonjour, ${company}. Personne ne peut répondre pour le moment. Je suis un assistant automatique, une IA. Je note votre demande pour l’équipe. Cet échange est transcrit. Étoile pour laisser un simple message. Que puis-je faire pour vous ?`
+    : `Hello, ${company}. Nobody can answer right now. I am an automated assistant, an AI. I take your request for the team. This conversation is transcribed. Press star to just leave a message. How can I help you?`;
+
 export const voicemailNotice = (language: NoticeLanguage, days: number): string =>
   language === 'fr'
     ? `Laissez votre message après le bip. Il sera enregistré et conservé ${days} jours.`

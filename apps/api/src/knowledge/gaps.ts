@@ -92,7 +92,7 @@ export class Gaps {
   async record(
     workspaceId: string,
     text: string,
-    heard?: { callId: string; quote: string; recordingId: string; atMs: number },
+    heard?: { callId: string; quote: string; recordingId: string | null; atMs: number },
   ): Promise<void> {
     const question = clean(text).trim().slice(0, 600);
     if (!question) return;

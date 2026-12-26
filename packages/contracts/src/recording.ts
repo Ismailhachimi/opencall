@@ -143,6 +143,8 @@ export interface PersonExportView {
     /** Paths on this server, to download the sound. */
     recordings: string[];
     transcripts: { voice: string; startMs: number; text: string }[][];
+    /** What the assistant and this person said. */
+    assistant: { who: string; text: string }[];
     summary: string | null;
     sentiment: string | null;
   }[];

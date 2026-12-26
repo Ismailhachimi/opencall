@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ASSISTANT_MODES } from './assistant.js';
 import { AVAILABILITIES, NUMBER_TYPES, ROLES, WEBHOOK_EVENTS } from './domain.js';
 import { RECORD_MODES } from './recording.js';
 
@@ -114,6 +115,8 @@ export const updateNumberInput = z
       .partialRecord(z.enum(['1', '2', '3', '4', '5', '6', '7']), z.array(range).max(4))
       .nullable(),
     voicemailEnabled: z.boolean(),
+    /** Talks with callers instead of only taking a message: never, when closed, or whenever nobody answers. */
+    assistant: z.enum(ASSISTANT_MODES),
     recordMode: z.enum(RECORD_MODES),
     /** Half at most: more is nearly every call, which only an owner may decide, with a reason. */
     recordPercent: z.number().int().min(1).max(50),
@@ -185,7 +188,7 @@ export const simulateCallInput = z.object({
     .optional(),
   scenario: z
     .string()
-    .regex(/^(talk|say|press\d|refuse)$/)
+    .regex(/^(talk|say|converse|press\d|refuse)$/)
     .default('talk'),
   /** Rings the person who asks, whatever the opening hours and who answers this number. */
   ringMe: z.boolean().default(false),

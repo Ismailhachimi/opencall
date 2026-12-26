@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { RequestView } from './assistant.js';
 import type { PersonRef, ReasonKind } from './views.js';
 
 /**
@@ -84,6 +85,8 @@ export interface MissedPerson {
   /** Why this person called: the most recent of a note, the words of a voicemail and the summary. */
   why: string | null;
   whyKind: ReasonKind | null;
+  /** The last thing they asked the assistant. */
+  request: RequestView | null;
   doNotCall: boolean;
 }
 /** How many calls a list holds, whatever its page. */
