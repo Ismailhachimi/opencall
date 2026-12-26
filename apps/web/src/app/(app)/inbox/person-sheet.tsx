@@ -28,6 +28,7 @@ import { DayInput, EndOfCall, nextWorkingDay } from './end-of-call';
 import { CallFacts, PersonFacts } from './facts';
 import { Guide } from './guide';
 import { KnowledgeSearch } from './knowledge-search';
+import { MessageCard } from './message-card';
 import { Notes } from './notes';
 import { Players } from './player';
 import { Tags } from './tags';
@@ -90,6 +91,7 @@ function Sheet({
       <Header call={call} asks={asks} heading={heading} {...queue} />
       {asks && <EndOfCall call={call} {...queue} />}
       <WhereItStands call={call} others={others} />
+      {call.endedAt && <MessageCard call={call} />}
       {/* Not during the call: each hold ends a recording, and the notes would move under the fingers. */}
       {call.endedAt && <Players call={call} />}
       {/* What is written during the call on the left, what is looked up on the right. */}

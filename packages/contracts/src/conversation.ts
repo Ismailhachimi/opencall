@@ -57,6 +57,11 @@ export interface InsightContent {
   chapters: { title: string; recordingId: string; atMs: number }[];
   /** Questions of the customer. `documentId`: the page that answers. Null: a gap in the knowledge base. */
   questions: { text: string; evidence: Evidence; documentId: string | null }[];
+  /**
+   * What to confirm to the customer in writing: one sentence for each promise, and nothing else. Absent: nobody
+   * promised anything, or the record is from before this existed.
+   */
+  message?: { language: 'fr' | 'en'; lines: { text: string; ours: boolean; evidence: Evidence }[] };
   /** Somebody seems to give orders to the software during the call. */
   speaksToAi: boolean;
 }
@@ -66,6 +71,8 @@ export interface InsightView {
   content: InsightContent | null;
   topic: { id: string; name: string } | null;
   nextStep: { text: string; due: string | null; doneAt: string | null } | null;
+  /** Somebody took the message for the customer, or did not want it. */
+  messageDoneAt: string | null;
   correctedBy: string | null;
   generatedBy: string | null;
 }
@@ -77,6 +84,7 @@ export const correctInsightInput = z
     nextStep: z.string().trim().max(300).nullable(),
     nextStepDue: z.iso.date().nullable(),
     nextStepDone: z.boolean(),
+    messageDone: z.boolean(),
   })
   .partial();
 export type CorrectInsightInput = z.infer<typeof correctInsightInput>;

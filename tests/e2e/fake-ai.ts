@@ -167,7 +167,12 @@ function write({ kind, lines, system, pages, user }: Request, fault: Fault) {
           },
         ]
       : [],
-    next_steps: list(promise, { text: 'Rappeler le client', due: null, owner: 'agent' }),
+    next_steps: list(promise, {
+      text: 'Rappeler le client',
+      due: null,
+      owner: 'agent',
+      to_customer: 'Je vous rappelle comme convenu.',
+    }),
     objections: list(doubt, { answer: promise, kind: 'price' }),
     chapters: [{ line: 1, title: 'Accueil' }],
     questions: list(question, { text: 'Livrez-vous le samedi ?', page: page?.number ?? null }),

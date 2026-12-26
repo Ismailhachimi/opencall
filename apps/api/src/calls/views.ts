@@ -315,7 +315,8 @@ export class CallViews {
       .leftJoin(user, eq(user.id, members.userId))
       .where(and(eq(callInsights.callId, callId), eq(callInsights.workspaceId, workspaceId)));
     if (!row) return null;
-    const { status, reason, content, nextStep, nextStepDue, nextStepDoneAt, model } = row.insight;
+    const { status, reason, content, nextStep, nextStepDue, nextStepDoneAt, messageDoneAt, model } =
+      row.insight;
     return {
       status,
       reason,
@@ -329,6 +330,7 @@ export class CallViews {
             doneAt: nextStepDoneAt?.toISOString() ?? null,
           }
         : null,
+      messageDoneAt: messageDoneAt?.toISOString() ?? null,
       correctedBy: row.correctedBy,
       generatedBy: model,
     };

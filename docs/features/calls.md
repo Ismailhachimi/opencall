@@ -25,6 +25,15 @@ When the call ends on another page, a line under the bar asks the question and l
 
 "Mark done" opens the next person at once. The message that says so offers to undo, and puts back every call it had filed (`POST /api/calls/done`).
 
+### The message to the customer
+
+When the salesperson promised something, the sheet shows them a message to the customer, already written (`inbox/message-card.tsx`).
+
+- The model writes one sentence for each promise, together with the record of the call: no other request, no other cost. A promise whose words were not said on the call takes its sentence with it.
+- Everything around these sentences is ours (`inbox/message.ts`). Each promise has a link to its second.
+- It opens in the person's own email or text program, so the answer comes back to them. Nothing leaves by itself. Then the sheet asks whether it was sent.
+- Only the person who had the conversation sees it, and never for somebody who asked not to be called.
+
 ## Calling somebody
 
 "New call" opens the dialer (`phone/new-call.tsx`): under the button on a large screen, a whole screen with keys on a phone, where the button is in the menu at the bottom.

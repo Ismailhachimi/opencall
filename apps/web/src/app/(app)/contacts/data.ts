@@ -16,10 +16,12 @@ export function letterOf(c: ContactView): string {
 
 export const contactAt = (id: string | null) => (id ? `/contacts?contact=${id}` : '/contacts');
 
-export const useContact = (id: string) =>
+/** Without an id, nobody is asked for. */
+export const useContact = (id: string | undefined) =>
   useQuery({
     queryKey: ['contacts', 'one', id],
     queryFn: () => api<ContactView>(`/contacts/${id}`),
+    enabled: !!id,
     retry: false,
   });
 

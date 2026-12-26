@@ -22,6 +22,7 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Missed calls are people to call back, taken by a colleague or planned for a day. Done can be undone, one by one or together
 - Transcripts made on your own server, optional, both voices apart
 - With a language model of your choice, optional: summary, promises, reason of the call, mood of the customer, each with the words that prove it. The spending is counted and limited
+- After a call, the message to the customer is already written: one sentence for each promise, each with its second to listen to. It opens in your own email or as a text, and never leaves by itself
 - Private advice after a call, and a progress page, for the salesperson alone
 - Reviews of a call, written by a manager and read by the person
 - Knowledge base: Markdown pages in folders, import of files and web pages, search, the page of a number opens during its calls, questions that no page answers

@@ -605,6 +605,7 @@ export const callInsights = pgTable(
     nextStep: text(),
     nextStepDue: at(),
     nextStepDoneAt: at(),
+    messageDoneAt: at(),
     correctedBy: memberRef(),
     correctedAt: at(),
     model: text(),

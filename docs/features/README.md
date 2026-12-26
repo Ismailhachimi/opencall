@@ -27,6 +27,7 @@
 | People to call back, taken by a colleague                                    | yes            | yes               |
 | Calls and voicemails turned into text, on your server                        | yes            | yes               |
 | [One call](one-call.md): voices, text, summary, promises                     | yes            | copy of a model   |
+| Message to the customer, written from the promises of the call               | yes            | copy of a model   |
 | Private advice and progress of a salesperson                                 | yes            | copy of a model   |
 | Mood of customers, for the whole organization only                           | yes            | copy of a model   |
 | Reviews written by a manager                                                 | yes            | yes               |

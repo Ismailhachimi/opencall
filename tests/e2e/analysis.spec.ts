@@ -172,6 +172,56 @@ test('a real call becomes a record for the team and advice for one person', asyn
   listener.close();
 });
 
+test('what was promised is already written to the customer, and never sent alone', async ({ world }) => {
+  await world.addNumber();
+  const agent = await world.hire('Ada Agent');
+  const { workspaceId } = await plug(world);
+  const { id: contact } = await ok(
+    world.owner.api.post('/api/contacts', {
+      data: {
+        firstName: 'Camille',
+        lastName: 'Amrani',
+        email: 'camille@example.com',
+        phones: [world.caller],
+      },
+    }),
+  );
+  const id = pastCall(world, workspaceId, agent);
+  sql(`update calls set contact_id = '${contact}' where id = '${id}'`);
+  transcribe(id);
+  await wake(world.owner);
+  await analysed(agent, id);
+
+  const page = await world.sit(agent, `/inbox?call=${id}`);
+  const text = page.getByLabel('Message for the customer');
+  await expect(text).toHaveValue(
+    /^Bonjour Camille Amrani,[\s\S]*Je vous rappelle comme convenu\.[\s\S]*Ada Agent/,
+  );
+  await expect(page.getByText('Promised in the call, listen:').getByRole('link')).toHaveAttribute(
+    'href',
+    new RegExp(`^/calls/${id}\\?at=25000`),
+  );
+  await expect(page.getByRole('button', { name: 'Open in my email' })).toBeVisible();
+  await text.fill('My own words');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write', 'microphone']);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('My own words');
+  await page.getByRole('button', { name: 'Yes, it is sent' }).click();
+  await expect(text).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Camille Amrani' })).toBeVisible();
+  await expect(text).toBeHidden();
+  expect(
+    (await detail(agent, id)).insight?.nextStep?.doneAt,
+    'the promise itself remains to be kept',
+  ).toBeNull();
+
+  // It is written in the name of one person: nobody else is offered it.
+  const boss = await world.sit(world.owner, `/inbox?call=${id}`);
+  await expect(boss.getByRole('heading', { name: 'Camille Amrani' })).toBeVisible();
+  await expect(boss.getByLabel('Message for the customer')).toHaveCount(0);
+});
+
 test('private advice stays with the person, whoever asks and however', async ({ world }) => {
   await world.addNumber();
   const [agent, supervisor, admin, other] = [
@@ -347,6 +397,10 @@ test('what a call says is never obeyed, and what cannot be quoted is dropped', a
     objections: [],
     questions: [],
   });
+  expect(
+    (await analysed(world.owner, lied)).content!.message,
+    'no message out of an invention',
+  ).toBeUndefined();
   expect(ai.of(key, 'record')).toHaveLength(2);
   // Two mixed voices: whose mood would it be?
   const mixed = pastCall(world, workspaceId, world.owner);

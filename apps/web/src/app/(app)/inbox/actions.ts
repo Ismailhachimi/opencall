@@ -100,6 +100,10 @@ export const isWaiting = (callbacks: CallbacksView | null | undefined, remote: s
 export const useKeepPromise = () =>
   useCallAction((id: string) => patch(`/calls/${id}/insight`, { nextStepDone: true }));
 
+/** The message for the customer has left, or nobody wants it. */
+export const useMessageDone = () =>
+  useCallAction((id: string) => patch(`/calls/${id}/insight`, { messageDone: true }));
+
 /**
  * Keeps why the person called, with a day to call back if there is one, and files the call: the day has taken its
  * place in the list.

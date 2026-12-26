@@ -185,6 +185,7 @@ export class Insights implements OnApplicationBootstrap {
       facts,
       list,
       pages.pages,
+      language,
     );
     return {
       content,
@@ -269,7 +270,7 @@ export class Insights implements OnApplicationBootstrap {
       if (row.status === 'done' && !hears) {
         throw new ForbiddenException('Only the people on this call and supervisors can correct this');
       }
-      const { nextStepDone, nextStepDue, nextStep, topicId, why, summary } = input;
+      const { messageDone, nextStepDone, nextStepDue, nextStep, topicId, why, summary } = input;
       const words = why !== undefined || summary !== undefined;
       const corrected = words || topicId !== undefined || nextStep !== undefined || nextStepDue !== undefined;
       await tx
@@ -290,6 +291,7 @@ export class Insights implements OnApplicationBootstrap {
             nextStepDue: nextStepDue && nextStep !== '' ? noon(nextStepDue) : null,
           }),
           ...(nextStepDone !== undefined && { nextStepDoneAt: nextStepDone ? new Date() : null }),
+          ...(messageDone !== undefined && { messageDoneAt: messageDone ? new Date() : null }),
           ...(corrected && { correctedBy: memberId, correctedAt: new Date() }),
         })
         .where(eq(callInsights.callId, callId));
