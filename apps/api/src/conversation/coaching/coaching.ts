@@ -1,10 +1,14 @@
 import { Inject, Injectable, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
 import type {
+  AroundView,
   CoachingAdvice,
   CoachingSkill,
   CoachingView,
+  Evidence,
   MetricsView,
+  ProgressMoment,
   ProgressView,
+  TranscriptSegment,
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, asc, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm';
@@ -12,6 +16,7 @@ import { Ai } from '../../ai/ai.js';
 import { AiSettings } from '../../ai/settings.js';
 import type { Context } from '../../auth/context.js';
 import { DB } from '../../common/infra.module.js';
+import { STEP_MS } from '../../common/sound.js';
 import { Knowledge } from '../../knowledge/knowledge.js';
 import { Realtime } from '../../realtime/realtime.js';
 import { measure, speechOf } from '../metrics.js';
@@ -21,11 +26,14 @@ import { adviceRequest, PROMPT_VERSION, toAdvice } from './advice.js';
 
 const { calls, callEvents, callMetrics, callTransfers, coachingNotes, contacts, members, privacySettings } =
   schema;
-const { workspaces } = schema;
+const { recordings, transcripts, workspaces } = schema;
 
 type Note = typeof coachingNotes.$inferSelect;
 const DAY = 86_400_000;
 const GIVE_UP_MS = 3 * DAY;
+/** What is shown around an instant: what led to it, then mostly what came next. */
+const BEFORE_MS = 10_000;
+const AFTER_MS = 25_000;
 
 /**
  * Private advice to the person who took the call. Law and trust both depend on one rule: nothing here is ever read
@@ -278,13 +286,42 @@ export class Coaching implements OnApplicationBootstrap {
           ),
         ),
     ]);
+    const { focus, acquired } = lessons(notes);
+    const around = await this.around(ctx, focus?.moments.map((m) => m.evidence) ?? []);
     return {
       off: false,
       conversations: talks!.count,
-      ...lessons(notes),
+      focus: focus && {
+        ...focus,
+        moments: focus.moments.map((m, i): ProgressMoment => ({ ...m, around: around[i]! })),
+      },
+      acquired,
       recent: notes.slice(0, 10),
       usual,
     };
+  }
+
+  /** The seconds around each of these instants, in my own calls. */
+  private async around(ctx: Context, instants: Evidence[]): Promise<(AroundView | null)[]> {
+    if (!instants.length) return [];
+    const rows = await this.db
+      .select({ id: recordings.id, peaks: recordings.peaks, segments: transcripts.segments })
+      .from(recordings)
+      .innerJoin(calls, eq(calls.id, recordings.callId))
+      .leftJoin(transcripts, eq(transcripts.recordingId, recordings.id))
+      .where(
+        and(
+          this.took(ctx),
+          inArray(
+            recordings.id,
+            instants.map((e) => e.recordingId),
+          ),
+        ),
+      );
+    return instants.map(({ recordingId, atMs }) => {
+      const row = rows.find((r) => r.id === recordingId);
+      return row ? cutAround(row.peaks, row.segments ?? [], atMs) : null;
+    });
   }
 
   /** My own habits on my last 20 conversations. */
@@ -351,6 +388,30 @@ export class Coaching implements OnApplicationBootstrap {
   }
 }
 
+export function cutAround(
+  peaks: [number[], number[]] | null,
+  segments: TranscriptSegment[],
+  atMs: number,
+): AroundView {
+  const [fromMs, toMs] = [-BEFORE_MS, AFTER_MS];
+  const first = Math.round((atMs + fromMs) / STEP_MS);
+  const cut = (side: number[]) =>
+    Array.from({ length: (toMs - fromMs) / STEP_MS }, (_, i) => side[first + i] ?? 0);
+  return {
+    fromMs,
+    toMs,
+    peaks: peaks && [cut(peaks[0]), cut(peaks[1])],
+    lines: segments
+      .filter((s) => s.endMs > atMs + fromMs && s.startMs < atMs + toMs)
+      .map(({ voice, startMs, endMs, text }) => ({
+        voice,
+        startMs: startMs - atMs,
+        endMs: endMs - atMs,
+        text,
+      })),
+  };
+}
+
 const toMetricsView = (m: typeof callMetrics.$inferSelect): MetricsView => ({
   usShare: m.usMs + m.themMs ? m.usMs / (m.usMs + m.themMs) : 0,
   usLongestMs: m.usLongestMs,
@@ -385,9 +446,9 @@ export function average(all: MetricsView[]): MetricsView | null {
 
 /**
  * One thing to work on: the skill that came up most in the last month, the latest one when equal. Advice the person
- * disagreed with does not count. `acquired`: done well at least twice, and not what we ask to work on.
+ * disagreed with does not count. Its moments also show where it already went well. `acquired`: done well at least twice, and not what we ask to work on.
  */
-export function lessons(notes: CoachingView[], now = Date.now()): Pick<ProgressView, 'focus' | 'acquired'> {
+export function lessons(notes: CoachingView[], now = Date.now()) {
   const all = notes.flatMap((n) =>
     n.advice
       .filter((a) => a.feedback !== 'disagree')
@@ -399,10 +460,22 @@ export function lessons(notes: CoachingView[], now = Date.now()): Pick<ProgressV
     // The sort is stable and the most recent comes first.
     return [...by].map(([skill, count]) => ({ skill, count })).sort((a, b) => b.count - a.count);
   };
-  const toTry = all.filter((a) => a.kind === 'try' && now - new Date(a.at).getTime() <= 30 * DAY);
-  const skill = count(toTry)[0]?.skill;
+  const lately = (a: { at: string }) => now - new Date(a.at).getTime() <= 30 * DAY;
+  const skill = count(all.filter((a) => a.kind === 'try' && lately(a)))[0]?.skill;
+  const same = all.filter((a) => a.skill === skill && lately(a));
+  const toTry = same.filter((a) => a.kind === 'try');
+  // Two calls where it already went well are worth more than two more where it did not.
+  const again = same.filter((a) => a.kind === 'again').slice(0, 2);
+  const moments = [...toTry.slice(0, 5 - again.length), ...again].sort((a, b) => b.at.localeCompare(a.at));
   return {
-    focus: skill ? { skill, moments: toTry.filter((a) => a.skill === skill).slice(0, 5) } : null,
+    focus: skill
+      ? {
+          skill,
+          seenIn: new Set(toTry.map((a) => a.callId)).size,
+          readCalls: notes.filter(lately).length,
+          moments,
+        }
+      : null,
     acquired: count(all.filter((a) => a.kind === 'again')).filter((s) => s.count >= 2 && s.skill !== skill),
   };
 }

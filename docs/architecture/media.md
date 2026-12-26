@@ -27,10 +27,10 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 - A pause ends the file and resuming starts another. A call can have several.
 - Voicemail is recorded from the greeting on, then the greeting is cut out.
 - Nothing is recorded on hold, nor while two agents talk before a transfer.
-|                                                    | Left channel            | Right channel |
-| -------------------------------------------------- | ----------------------- | ------------- |
-| Conversation (`separated`)                         | the person on the phone | our side      |
-| Voicemail, and conversations before separate sides | everything              | the same      |
+  | | Left channel | Right channel |
+  | -------------------------------------------------- | ----------------------- | ------------- |
+  | Conversation (`separated`) | the person on the phone | our side |
+  | Voicemail, and conversations before separate sides | everything | the same |
 
 - The rules (`apps/api/src/calls/recorder.ts`) follow kinds of participants, not people: after a transfer, the second agent is on the right too.
 - `started_at` places the events of the call on the file.

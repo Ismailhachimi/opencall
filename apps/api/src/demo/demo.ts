@@ -516,7 +516,11 @@ async function fill(db: Db) {
           ]
         : [],
       sentiment: { value: sentiment, evidence: proof(felt) },
-      chapters: script.chapters.map(([title, line]) => ({ title, atMs: segments[places[line]!]!.startMs })),
+      chapters: script.chapters.map(([title, line]) => ({
+        title,
+        recordingId,
+        atMs: segments[places[line]!]!.startMs,
+      })),
       questions: question
         ? [
             {

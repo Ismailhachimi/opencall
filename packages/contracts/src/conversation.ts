@@ -53,7 +53,8 @@ export interface InsightContent {
   objections: { kind: ObjectionKind; evidence: Evidence; answer: Evidence | null }[];
   /** Customer only, from the words, never from the voice. */
   sentiment: { value: Sentiment; evidence: Evidence | null };
-  chapters: { title: string; atMs: number }[];
+  /** `recordingId`: a call has several recordings when one was paused. */
+  chapters: { title: string; recordingId: string; atMs: number }[];
   /** Questions of the customer. `documentId`: the page that answers. Null: a gap in the knowledge base. */
   questions: { text: string; evidence: Evidence; documentId: string | null }[];
   /** Somebody seems to give orders to the software during the call. */
@@ -119,13 +120,34 @@ export interface CoachingView {
   at: string;
   who: string;
 }
+/** The seconds before and after one instant of a call. Null when the recording was deleted. */
+export interface AroundView {
+  /** Both count from `evidence.atMs`: negative is before. */
+  fromMs: number;
+  toMs: number;
+  /** Same scale as the peaks of a recording. */
+  peaks: [number[], number[]] | null;
+  /** What was said, with times that count from the same instant. */
+  lines: { voice: Voice; startMs: number; endMs: number; text: string }[];
+}
+export type ProgressMoment = CoachingAdvice & {
+  callId: string;
+  who: string;
+  at: string;
+  around: AroundView | null;
+};
 export interface ProgressView {
   off: boolean;
   conversations: number;
-  /** The skill to work on this week, with the moments where it came up, most recent first. */
+  /**
+   * The skill to work on this week, with up to five moments where it came up, most recent first. `again`: calls
+   * where this person already did it. `seenIn` of the `readCalls` calls read in the last month.
+   */
   focus: {
     skill: CoachingSkill;
-    moments: (CoachingAdvice & { callId: string; who: string; at: string })[];
+    seenIn: number;
+    readCalls: number;
+    moments: ProgressMoment[];
   } | null;
   acquired: { skill: CoachingSkill; count: number }[];
   recent: CoachingView[];

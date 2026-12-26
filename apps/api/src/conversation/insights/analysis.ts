@@ -209,7 +209,6 @@ export function toContent(
 ): { content: InsightContent; topicId: string | null } {
   const outcome = locate(lines, output.outcome.evidence);
   const mood = sentiment && locate(lines, sentiment.evidence, 'us');
-  const first = lines[0]?.recordingId;
   const content: InsightContent = {
     summary: clip(output.summary, 1500),
     why: clip(output.why, 200),
@@ -235,11 +234,11 @@ export function toContent(
       })
       .slice(0, 6),
     sentiment: mood ? { value: sentiment.value, evidence: mood } : { value: 'unclear', evidence: null },
-    // A time without a recording: only the first one can be meant.
     chapters: output.chapters
       .flatMap((c) => {
-        const line = lines.find((l) => l.n === c.line && l.recordingId === first);
-        return line ? [{ title: clip(c.title, 80), atMs: line.words[0]!.startMs }] : [];
+        const line = lines.find((l) => l.n === c.line);
+        if (!line) return [];
+        return [{ title: clip(c.title, 80), recordingId: line.recordingId, atMs: line.words[0]!.startMs }];
       })
       .slice(0, 8),
     questions: output.questions
