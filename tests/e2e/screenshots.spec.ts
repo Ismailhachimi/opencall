@@ -14,7 +14,12 @@ import { expect, ORIGIN, ok } from './helpers';
 // Not a test: takes the pictures of the docs, on a stack that holds the English demonstration. `make screenshots`
 const folder = process.env.SCREENSHOTS;
 test.skip(!folder, 'only on request');
-test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, timezoneId: 'Europe/London' });
+test.use({
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 2,
+  timezoneId: 'Europe/London',
+  locale: 'en-GB',
+});
 
 test('pictures for the docs', async ({ browser }) => {
   test.setTimeout(170_000);

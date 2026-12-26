@@ -37,11 +37,11 @@ export function RecordingPanel({ call, onDone }: { call: Current; onDone: () => 
   const t = useT();
   const { capture, noticeGiven } = call;
   const busy = usePhone((s) => s.busy);
-  const act = (action: Parameters<typeof recording>[0]) =>
-    run(async () => {
-      await recording(action);
-      onDone();
-    });
+  /** Closes at once: the panel would offer the opposite, at the same place, before it closes. */
+  const act = (action: Parameters<typeof recording>[0]) => {
+    onDone();
+    return run(() => recording(action));
+  };
   const refuse = (
     <Button variant="danger" disabled={busy} onClick={() => act('refuse')}>
       {t('Do not record this call', 'Ne pas enregistrer cet appel')}
