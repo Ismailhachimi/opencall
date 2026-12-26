@@ -3,9 +3,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { useSideBySide } from '@/lib/media';
+import { useCan } from '@/lib/queries';
 import { Dialog, Empty } from '@/ui/kit';
 import { ContactForm } from './contact-form';
 import { contactAt } from './data';
+import { ImportContacts } from './import';
 import { ContactList } from './list';
 import { ContactSheet } from './sheet';
 
@@ -22,11 +24,20 @@ function Contacts() {
   const t = useT();
   const router = useRouter();
   const wide = useSideBySide();
-  const selected = useSearchParams().get('contact');
+  const address = useSearchParams();
+  const selected = address.get('contact');
+  const mayImport = useCan('supervisor');
+  const [importing, setImporting] = useState(address.has('import'));
   const [adding, setAdding] = useState(false);
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)] xl:grid-cols-[560px_minmax(0,1fr)]">
-      {(wide || !selected) && <ContactList selected={selected} onAdd={() => setAdding(true)} />}
+      {(wide || !selected) && (
+        <ContactList
+          selected={selected}
+          onAdd={() => setAdding(true)}
+          onImport={mayImport ? () => setImporting(true) : undefined}
+        />
+      )}
       {selected ? (
         <ContactSheet key={selected} id={selected} />
       ) : (
@@ -49,6 +60,15 @@ function Contacts() {
           }}
         />
       </Dialog>
+      {mayImport && (
+        <ImportContacts
+          open={importing}
+          onClose={() => {
+            setImporting(false);
+            if (address.has('import')) router.replace('/contacts', { scroll: false });
+          }}
+        />
+      )}
     </div>
   );
 }

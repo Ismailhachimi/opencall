@@ -1,18 +1,27 @@
 'use client';
 import { type ContactView, formatPhone } from '@opencall/contracts';
-import { UserPlus } from 'lucide-react';
+import { FileUp, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { useContacts, useMe, usePhoneRules } from '@/lib/queries';
-import { Button, Empty, Failure, moveInGroup, SearchField, Skeleton } from '@/ui/kit';
+import { Button, Empty, Failure, IconButton, moveInGroup, SearchField, Skeleton } from '@/ui/kit';
 import { contactAt, fullName, letterOf } from './data';
 
 /** The server gives no more than this at once. */
 const LIMIT = 500;
 
 /** By letter, surnames first. */
-export function ContactList({ selected, onAdd }: { selected: string | null; onAdd: () => void }) {
+export function ContactList({
+  selected,
+  onAdd,
+  onImport,
+}: {
+  selected: string | null;
+  onAdd: () => void;
+  /** Absent: this person may not. */
+  onImport?: () => void;
+}) {
   const t = useT();
   const [typed, setTyped] = useState('');
   const search = useDeferredValue(typed.trim());
@@ -35,6 +44,11 @@ export function ContactList({ selected, onAdd }: { selected: string | null; onAd
           label={t('Search contacts', 'Rechercher un contact')}
           className="min-w-0 flex-1"
         />
+        {onImport && (
+          <IconButton label={t('Import contacts', 'Importer des contacts')} onClick={onImport}>
+            <FileUp size={16} />
+          </IconButton>
+        )}
         <Button variant="secondary" onClick={onAdd} aria-label={t('New contact', 'Nouveau contact')}>
           <UserPlus size={16} />
           <span className="max-sm:hidden">{t('New contact', 'Nouveau contact')}</span>
@@ -78,6 +92,13 @@ export function ContactList({ selected, onAdd }: { selected: string | null; onAd
                   'Saved contacts are recognised when they call. You can also save one from any call.',
                   'Les contacts enregistrés sont reconnus quand ils appellent. Vous pouvez aussi en créer un depuis un appel.',
                 )}
+            {!search && onImport && (
+              <span className="mt-4 block">
+                <Button onClick={onImport}>
+                  <FileUp size={16} /> {t('Import contacts', 'Importer des contacts')}
+                </Button>
+              </span>
+            )}
           </Empty>
         ) : isError ? (
           <Failure onRetry={refetch} />

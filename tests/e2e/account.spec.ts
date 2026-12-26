@@ -159,17 +159,17 @@ test('tags are put in order by a supervisor', async ({ world }) => {
 test('the first steps tick by themselves, and go away', async ({ world }) => {
   const page = await world.sit(world.owner);
   const list = page.getByRole('region', { name: 'First steps' });
-  await expect(list.getByText('0 of 6 done')).toBeVisible();
+  await expect(list.getByText('0 of 7 done')).toBeVisible();
   await expect(list.getByText('Once you have a number.')).toHaveCount(3);
   await world.addNumber();
-  await expect(list.getByText('1 of 6 done')).toBeVisible();
+  await expect(list.getByText('1 of 7 done')).toBeVisible();
   await list.getByRole('button', { name: /Try your microphone/ }).click();
   await page.getByRole('button', { name: 'Try the microphone' }).click();
   await expect(page.getByText('The microphone works.')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(list.getByText('2 of 6 done')).toBeVisible();
+  await expect(list.getByText('2 of 7 done')).toBeVisible();
   await world.configure({ businessHours: { 1: [['00:00', '24:00']], 7: [['00:00', '24:00']] } });
-  await expect(list.getByText('3 of 6 done')).toBeVisible();
+  await expect(list.getByText('3 of 7 done')).toBeVisible();
   // Open for the test call, whatever the day.
   const always = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [d, [['00:00', '24:00']]]));
   await world.configure({ businessHours: always });
@@ -177,7 +177,7 @@ test('the first steps tick by themselves, and go away', async ({ world }) => {
   await expect(page.getByRole('heading', { name: 'Support' })).toBeVisible();
   await world.say('welcome', 'Welcome to our shop.');
   await page.goto('/inbox');
-  await expect(list.getByText('4 of 6 done')).toBeVisible();
+  await expect(list.getByText('4 of 7 done')).toBeVisible();
   await world.ring();
   await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
   await expect(page.getByTestId('call-status')).toHaveText('In conversation');

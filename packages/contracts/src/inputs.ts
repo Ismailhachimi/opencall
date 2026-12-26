@@ -142,6 +142,12 @@ export const contactInput = z.object({
   notes: z.string().max(4000).default(''),
 });
 export type ContactInput = z.input<typeof contactInput>;
+/** Part of a file of contacts. Somebody whose number is already saved is left as they are. */
+export const importContactsInput = z.object({ contacts: z.array(contactInput).min(1).max(500) });
+export interface ContactsImported {
+  added: number;
+  known: number;
+}
 
 export const dialInput = z.object({ numberId: id, to: z.string().max(40) });
 export const holdInput = z.object({ hold: z.boolean() });
