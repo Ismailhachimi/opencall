@@ -40,8 +40,8 @@ export function Conditions({
       text: met.speech
         ? t('This server can write down calls', 'Ce serveur sait mettre les appels par écrit')
         : t(
-            'This server cannot write down calls yet: ask the person who runs it',
-            'Ce serveur ne sait pas encore mettre les appels par écrit : demandez à la personne qui le gère',
+            'This server does not write down calls: ask the person who runs it',
+            'Ce serveur ne met pas les appels par écrit : demandez à la personne qui le gère',
           ),
     },
     {

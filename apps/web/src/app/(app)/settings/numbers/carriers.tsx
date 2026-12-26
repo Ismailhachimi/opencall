@@ -47,6 +47,13 @@ export function registrationText({ registration }: ConnectionView, t: T) {
   };
 }
 
+/** How a carrier writes a number, by example. */
+export const NUMBER_FORMATS = {
+  e164: '+33 6 12 34 56 78',
+  '00': '00 33 6 12 34 56 78',
+  national: '06 12 34 56 78',
+};
+
 export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; onConnect: () => void }) {
   const t = useT();
   const owner = useCan('owner');
@@ -81,6 +88,11 @@ export function Carriers({ carriers, onConnect }: { carriers: ConnectionView[]; 
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{c.label}</span>
                   <span className="num block truncate text-sm text-soft">{c.detail}</span>
+                  {c.numberFormat && (
+                    <span className="num block text-sm text-soft">
+                      {t('Writes', 'Écrit')} {NUMBER_FORMATS[c.numberFormat]}
+                    </span>
+                  )}
                 </span>
                 {state && (
                   <span

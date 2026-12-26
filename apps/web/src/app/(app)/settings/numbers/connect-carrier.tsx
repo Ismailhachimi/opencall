@@ -6,6 +6,7 @@ import { useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button, Field, Input, Select, Switch } from '@/ui/kit';
 import { ModeRow, Refusal } from '../parts';
+import { NUMBER_FORMATS } from './carriers';
 
 type Kind = 'twilio' | 'sip' | 'simulator';
 
@@ -176,9 +177,11 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
           >
             {(id) => (
               <Select id={id} value={form.numberFormat} onChange={set('numberFormat')}>
-                <option value="e164">+33 6 12 34 56 78</option>
-                <option value="00">00 33 6 12 34 56 78</option>
-                <option value="national">06 12 34 56 78</option>
+                {Object.entries(NUMBER_FORMATS).map(([format, example]) => (
+                  <option key={format} value={format}>
+                    {example}
+                  </option>
+                ))}
               </Select>
             )}
           </Field>
