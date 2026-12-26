@@ -14,9 +14,10 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { clock } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useDesk } from '@/lib/media';
-import { useNow } from '@/lib/now';
+import { secondsSince, useNow } from '@/lib/now';
 import { useCan, useMe, useMembers } from '@/lib/queries';
 import { Panel, Tooltip } from '@/ui/kit';
 import { Logo } from '@/ui/logo';
@@ -478,10 +479,18 @@ function Why({ call }: { call: NonNullable<ReturnType<typeof useCallState>['ring
   const now = useNow();
   const reason = useLastReason(call);
   return (
-    <span className="num block min-w-0">
-      <span className="block truncate font-semibold">{ringText(call, t, now)}</span>
-      <span className="block truncate text-sm text-on-signal-soft">{reason}</span>
-    </span>
+    <Tooltip label={reason || ringText(call, t, now)}>
+      <span className="num block min-w-0">
+        <span className="hidden truncate font-semibold @3xs:block">{ringText(call, t, now)}</span>
+        {/* No room for the sentence: its two facts. */}
+        <span aria-hidden className="line-clamp-2 font-semibold leading-tight @3xs:hidden">
+          {call.ring.kind === 'queue' && call.number
+            ? `${call.number.label}, ${clock(secondsSince(call.startedAt, now))}`
+            : ringText(call, t, now)}
+        </span>
+        <span className="block truncate text-sm text-on-signal-soft">{reason}</span>
+      </span>
+    </Tooltip>
   );
 }
 
@@ -489,10 +498,13 @@ function Why({ call }: { call: NonNullable<ReturnType<typeof useCallState>['ring
 function Idle() {
   const t = useT();
   const admin = useCan('admin');
+  const known = phone.usePhone((s) => s.known);
   const { line, numbers, country } = useDialing();
   const { data: members = [] } = useMembers();
   const count = (presence: MemberPresence) => members.filter((m) => m.presence === presence).length;
   useEffect(() => useDialer.setState({ from: localStorage.getItem('opencall:number') ?? '' }), []);
+  // Until the server has told us our state, nothing rings here.
+  if (!known) return <p className="text-soft">{t('Connecting to the server…', 'Connexion au serveur…')}</p>;
   if (!numbers) return null;
   if (!line) {
     return (

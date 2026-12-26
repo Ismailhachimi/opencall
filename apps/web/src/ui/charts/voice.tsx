@@ -161,7 +161,7 @@ export function Voice({
 export function VoiceKey({ separated }: { separated: boolean }) {
   const t = useT();
   return (
-    <p className="text-sm text-soft">
+    <p className="mt-1.5 text-sm text-soft">
       {separated
         ? t(
             'Customer above, us below. Bare line: silence.',

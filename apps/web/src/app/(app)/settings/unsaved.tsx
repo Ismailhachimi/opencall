@@ -14,7 +14,8 @@ export function useUnsaved(dirty: boolean) {
     const leaving = (e: BeforeUnloadEvent) => e.preventDefault();
     const clicked = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
-      if (!link || link.target || e.metaKey || e.ctrlKey || e.shiftKey || link.origin !== location.origin) return;
+      if (!link || link.target || e.metaKey || e.ctrlKey || e.shiftKey || link.origin !== location.origin)
+        return;
       e.preventDefault();
       e.stopPropagation();
       setNext({ go: () => router.push(link.pathname + link.search) });

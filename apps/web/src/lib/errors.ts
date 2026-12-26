@@ -54,7 +54,8 @@ const FRENCH: Record<string, string> = {
   'This server cannot provide more numbers for now':
     'Ce serveur ne peut pas donner plus de numéros pour l’instant.',
   'Two menu choices use the same key': 'Deux choix du menu ont la même touche.',
-  'The voice service is not available': 'La voix qui lit les textes ne répond pas. Réessayez dans un instant.',
+  'The voice service is not available':
+    'La voix qui lit les textes ne répond pas. Réessayez dans un instant.',
   'File too large': 'Ce fichier est trop lourd : 15 Mo au plus.',
   'Empty file': 'Ce fichier est vide.',
   'This file is not audio we can read': 'Ce fichier n’est pas un son que nous savons lire.',
@@ -84,8 +85,14 @@ const FRENCH: Record<string, string> = {
   'This topic already exists': 'Ce motif existe déjà.',
 };
 const PATTERNS: [RegExp, string][] = [
-  [/^(.+): its notice must say that the call is transcribed$/, '$1 : son annonce doit dire que l’appel est transcrit.'],
-  [/^The price of (.+) is needed, to respect the monthly limit$/, 'Il faut le prix de $1, pour respecter la limite du mois.'],
+  [
+    /^(.+): its notice must say that the call is transcribed$/,
+    '$1 : son annonce doit dire que l’appel est transcrit.',
+  ],
+  [
+    /^The price of (.+) is needed, to respect the monthly limit$/,
+    'Il faut le prix de $1, pour respecter la limite du mois.',
+  ],
   [/^(\d+) topics at most$/, '$1 motifs au plus.'],
   [/^This invitation is for (.+)$/, 'Cette invitation est pour $1.'],
   [/^(.+) is not a valid phone number$/, '$1 n’est pas un numéro valide.'],

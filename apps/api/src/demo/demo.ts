@@ -1,0 +1,768 @@
+import { randomBytes } from 'node:crypto';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import type { BusinessHours, Evidence, InsightContent, TranscriptSegment, Voice } from '@opencall/contracts';
+import { createDb, type Db, schema } from '@opencall/db';
+import { hashPassword } from 'better-auth/crypto';
+import { eq, like, sql } from 'drizzle-orm';
+import type { PgTable } from 'drizzle-orm/pg-core';
+import { loadConfig } from '../common/config.js';
+import { seal } from '../common/crypto.js';
+import {
+  ASIDES,
+  FIRST_NAMES,
+  GAPS,
+  LAST_NAMES,
+  PAGES,
+  SCRIPTS,
+  SLOTS,
+  TAGS,
+  TOPICS,
+  TRADES,
+  VOICEMAILS,
+} from './texts.js';
+
+/**
+ * Fills a demonstration organization on a development machine: `make demo`, and `make demo-remove` to delete it.
+ * Everything is invented, and drawn from a fixed seed: two runs on the same day give the same calls.
+ */
+const WORKSPACE = '00000000-0000-7000-8000-00000000de30';
+const TIMEZONE = 'Europe/Paris';
+const WEEKS = 12;
+const [SECOND, MINUTE, HOUR, DAY] = [1000, 60_000, 3_600_000, 86_400_000];
+/** As in the privacy settings below: the sound and the words go, the summary stays. */
+const KEEP_SOUND = 30 * DAY;
+const KEEP_VOICEMAIL = 90 * DAY;
+/** The most recent recordings have a file, all the same hum. */
+const FILES = 150;
+const FOLDER = 'recordings/demo';
+const HOURS: BusinessHours = Object.fromEntries(
+  ['1', '2', '3', '4', '5'].map((day) => [day, [['09:00', '18:00']]]),
+);
+const PEOPLE = [
+  ['claire', 'Claire Fontaine', 'owner', 0.4],
+  ['hugo', 'Hugo Delorme', 'supervisor', 0.6],
+  ['emma', 'Emma Laurent', 'agent', 1.3],
+  ['malik', 'Malik Haddad', 'agent', 1.2],
+  ['sofia', 'Sofia Marchetti', 'agent', 1],
+  ['yanis', 'Yanis Belkacem', 'agent', 0.9],
+] as const;
+
+type Row<T extends PgTable> = T['$inferInsert'];
+let seed = 20_261;
+/** Mulberry32: small, and the same everywhere. */
+function roll(): number {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+}
+const below = (n: number) => Math.floor(roll() * n);
+const between = (a: number, b: number) => a + roll() * (b - a);
+const pick = <T>(list: readonly T[]): T => list[below(list.length)]!;
+/** UUIDv7 of that moment: the lists are sorted by id. */
+function idAt(at: number): string {
+  const time = Math.floor(at).toString(16).padStart(12, '0');
+  const rest = Array.from({ length: 18 }, () => below(16).toString(16)).join('');
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${rest.slice(0, 3)}-8${rest.slice(3, 6)}-${rest.slice(6)}`;
+}
+
+const config = loadConfig();
+if (
+  !config.SIMULATOR ||
+  !/^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(new URL(config.APP_URL).hostname)
+) {
+  console.error(
+    'The demonstration is for a development machine: it needs SIMULATOR=true and a local APP_URL.',
+  );
+  process.exit(1);
+}
+const { db, pool } = createDb(config.DATABASE_URL);
+const folder = join(config.STORAGE_DIR, FOLDER);
+try {
+  await remove(db);
+  if (process.argv.includes('--remove')) console.log('The demonstration organization is deleted.');
+  else await fill(db);
+} finally {
+  await pool.end();
+}
+
+async function remove(db: Db) {
+  await db.delete(schema.workspaces).where(eq(schema.workspaces.id, WORKSPACE));
+  await db.delete(schema.user).where(like(schema.user.id, 'demo-%'));
+  await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+}
+
+async function fill(db: Db) {
+  const started = performance.now();
+  const now = Date.now();
+  const password = process.env.DEMO_PASSWORD || randomBytes(9).toString('base64url');
+  const {
+    user,
+    account,
+    workspaces,
+    members,
+    teams,
+    teamMembers,
+    connections,
+    numbers,
+    numberAssignees,
+    privacySettings,
+    topics,
+    tags,
+    contacts,
+    contactPhones,
+    kbDocuments,
+    kbVersions,
+    kbGaps,
+  } = schema;
+  /** Midnight, `days` ago, on a clock in Paris. */
+  const midnight = (days: number) => {
+    const day = new Date(now - days * DAY).toLocaleDateString('sv-SE', { timeZone: TIMEZONE });
+    const utc = Date.parse(`${day}T00:00:00Z`);
+    const shift = Date.parse(
+      `${new Date(utc).toLocaleString('sv-SE', { timeZone: TIMEZONE }).replace(' ', 'T')}Z`,
+    );
+    return utc - (shift - utc);
+  };
+  const today = new Date(midnight(0) + 12 * HOUR).getUTCDay() || 7;
+  const firstDay = (WEEKS - 1) * 7 + today - 1;
+  const opened = midnight(firstDay + 40);
+  const at = (ms: number) => new Date(ms);
+
+  // --- The organization ---
+  const people = PEOPLE.map(([key, name, role, weight]) => ({ key, name, role, weight, id: idAt(opened) }));
+  const claire = people[0]!;
+  const topicIds = TOPICS.map(() => idAt(opened));
+  const tagIds = TAGS.map(() => idAt(opened));
+  const pageIds = PAGES.map(() => idAt(opened));
+  const gapIds = GAPS.map(() => idAt(now - 20 * DAY));
+  const teamIds = [idAt(opened), idAt(opened)];
+  const lines = [
+    { id: idAt(opened), e164: '+33199004210', label: 'Ventes' },
+    { id: idAt(opened), e164: '+33199004211', label: 'Service clients' },
+  ];
+  const connectionId = idAt(opened);
+  const hash = await hashPassword(password);
+  await db.transaction(async (tx) => {
+    await tx.insert(user).values(
+      people.map((p) => ({
+        id: `demo-${p.key}`,
+        name: p.name,
+        email: `${p.key}@demo.example`,
+        emailVerified: true,
+      })),
+    );
+    await tx.insert(account).values(
+      people.map((p) => ({
+        id: `demo-${p.key}`,
+        userId: `demo-${p.key}`,
+        accountId: `demo-${p.key}`,
+        providerId: 'credential',
+        password: hash,
+      })),
+    );
+    await tx
+      .insert(workspaces)
+      .values({ id: WORKSPACE, name: 'Atelier Lumen (démonstration)', createdAt: at(opened) });
+    await tx.insert(members).values(
+      people.map((p) => ({
+        id: p.id,
+        workspaceId: WORKSPACE,
+        userId: `demo-${p.key}`,
+        role: p.role,
+        createdAt: at(opened),
+      })),
+    );
+    await tx
+      .insert(teams)
+      .values(
+        ['Ventes', 'Service clients'].map((name, i) => ({ id: teamIds[i]!, workspaceId: WORKSPACE, name })),
+      );
+    await tx
+      .insert(teamMembers)
+      .values(people.slice(1).map((p, i) => ({ teamId: teamIds[i % 2]!, memberId: p.id })));
+    const secret = seal(config.APP_SECRET, {
+      host: 'carrier-sim:5060',
+      username: 'opencall',
+      password: 'opencall-sim',
+      transport: 'udp',
+      allowedAddresses: [],
+    });
+    await tx
+      .insert(connections)
+      .values({ id: connectionId, workspaceId: WORKSPACE, kind: 'simulator', label: 'Simulator', secret });
+    await tx.insert(numbers).values(
+      lines.map((n) => ({
+        ...n,
+        workspaceId: WORKSPACE,
+        connectionId,
+        timezone: TIMEZONE,
+        businessHours: HOURS,
+        recordMode: 'sample' as const,
+        recordPercent: 60,
+        analyseCalls: true,
+        guidePath: 'methode/appel.md',
+      })),
+    );
+    await tx
+      .insert(numberAssignees)
+      .values(lines.flatMap((n) => people.map((p) => ({ numberId: n.id, memberId: p.id }))));
+    await tx.insert(privacySettings).values({
+      workspaceId: WORKSPACE,
+      transcription: true,
+      summaries: true,
+      sentiment: true,
+      coaching: true,
+      privacyContact: 'donnees@demo.example',
+      staffInformedAt: at(opened),
+      staffInformedBy: claire.id,
+    });
+    await tx.insert(topics).values(
+      TOPICS.map(([name, description], position) => ({
+        id: topicIds[position]!,
+        workspaceId: WORKSPACE,
+        name,
+        description,
+        position,
+      })),
+    );
+    await tx
+      .insert(tags)
+      .values(TAGS.map(([name, color], i) => ({ id: tagIds[i]!, workspaceId: WORKSPACE, name, color })));
+    const pages = PAGES.map((page, i) => ({
+      ...page,
+      id: pageIds[i]!,
+      workspaceId: WORKSPACE,
+      updatedBy: claire.id,
+    }));
+    await tx.insert(kbDocuments).values(pages);
+    await tx.insert(kbVersions).values(
+      pages.map(({ id, path, title, say, body }) => ({
+        workspaceId: WORKSPACE,
+        documentId: id,
+        version: 1,
+        path,
+        title,
+        say,
+        body,
+        memberId: claire.id,
+        reason: 'edit' as const,
+      })),
+    );
+    await tx
+      .insert(kbGaps)
+      .values(GAPS.map((question, i) => ({ id: gapIds[i]!, workspaceId: WORKSPACE, question })));
+  });
+
+  // --- The customers. 06 39 98 is kept for fiction by the French regulator ---
+  const customers = Array.from({ length: 420 }, (_, i) => {
+    const last = pick(LAST_NAMES);
+    return {
+      remote: `+3363998${String((i * 23 + 101) % 10_000).padStart(4, '0')}`,
+      // A third of the callers are not in the contacts.
+      contact:
+        i % 3 === 2
+          ? null
+          : {
+              id: idAt(opened + i * MINUTE),
+              workspaceId: WORKSPACE,
+              firstName: pick(FIRST_NAMES),
+              lastName: last,
+              company: roll() < 0.7 ? `${pick(TRADES)} ${last}` : '',
+              createdAt: at(opened + i * MINUTE),
+            },
+    };
+  });
+  const known = customers.flatMap((c) => (c.contact ? [{ ...c.contact, e164: c.remote }] : []));
+  await db.insert(contacts).values(known.map(({ e164, ...contact }) => contact));
+  await db
+    .insert(contactPhones)
+    .values(known.map((c) => ({ workspaceId: WORKSPACE, contactId: c.id, e164: c.e164 })));
+
+  // --- Twelve weeks of calls ---
+  const rows = {
+    calls: [] as Row<typeof schema.calls>[],
+    events: [] as Row<typeof schema.callEvents>[],
+    transfers: [] as Row<typeof schema.callTransfers>[],
+    recordings: [] as Row<typeof schema.recordings>[],
+    transcripts: [] as Row<typeof schema.transcripts>[],
+    insights: [] as Row<typeof schema.callInsights>[],
+    notes: [] as Row<typeof schema.notes>[],
+    callTags: [] as Row<typeof schema.callTags>[],
+    metrics: [] as Row<typeof schema.callMetrics>[],
+    coaching: [] as Row<typeof schema.coachingNotes>[],
+    gapCalls: [] as Row<typeof schema.kbGapCalls>[],
+    reviews: [] as Row<typeof schema.callReviews>[],
+  };
+  const advised = new Map<string, number>();
+
+  type Customer = (typeof customers)[number];
+  type Person = (typeof people)[number];
+  const someone = (): Person => {
+    let left = roll() * people.reduce((sum, p) => sum + p.weight, 0);
+    return (
+      people.find((p) => {
+        left -= p.weight;
+        return left < 0;
+      }) ?? people[2]!
+    );
+  };
+  const filled = () => {
+    const place = below(SLOTS.place.length);
+    const slots: Record<string, string> = {
+      product: pick(SLOTS.product),
+      quantity: pick(SLOTS.quantity),
+      day: pick(SLOTS.day),
+      order: pick(SLOTS.order),
+      place: SLOTS.place[place]!,
+      site: SLOTS.site[place]!,
+    };
+    return (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => slots[key]!);
+  };
+
+  /** Times of the words: about 15 letters a second, with a breath between two people. */
+  const speak = (said: { voice: Voice; text: string }[]): TranscriptSegment[] => {
+    let clock = between(400, 1200);
+    return said.map(({ voice, text }) => {
+      const startMs = Math.round(clock);
+      const words: NonNullable<TranscriptSegment['words']> = text.split(' ').map((word) => {
+        const from = Math.round(clock);
+        clock += 90 + word.length * 62;
+        return [from, Math.round(clock) - 20, word, roll() < 0.02 ? 1 : 0];
+      });
+      const endMs = Math.round(clock);
+      clock += between(250, 1500);
+      return { voice, startMs, endMs, text, words };
+    });
+  };
+  /** Loudness, four times a second. */
+  const draw = (segments: TranscriptSegment[], durationMs: number): [number[], number[]] => {
+    const side = (voice: Voice) => {
+      const values = new Array<number>(Math.ceil(durationMs / 250)).fill(0);
+      for (const s of segments)
+        if (s.voice === voice)
+          for (let i = Math.floor(s.startMs / 250); i <= s.endMs / 250 && i < values.length; i++)
+            values[i] = Math.round(between(25, 90));
+      return values;
+    };
+    return [side('them'), side('us')];
+  };
+  const sound = (
+    callId: string,
+    kind: 'call' | 'voicemail',
+    startMs: number,
+    durationMs: number,
+    segments: TranscriptSegment[],
+  ) => {
+    const id = idAt(startMs + 1);
+    rows.recordings.push({
+      id,
+      callId,
+      kind,
+      status: 'ready',
+      file: `${FOLDER}/${id}.mp3`,
+      durationMs,
+      startedAt: at(startMs),
+      separated: kind === 'call',
+      peaks: draw(segments, durationMs),
+      sizeBytes: durationMs,
+      createdAt: at(startMs),
+    });
+    rows.transcripts.push({
+      recordingId: id,
+      workspaceId: WORKSPACE,
+      callId,
+      status: 'done',
+      language: 'fr',
+      segments,
+      body: segments.map((s) => s.text).join(' '),
+      createdAt: at(startMs + durationMs),
+      updatedAt: at(startMs + durationMs),
+    });
+    return id;
+  };
+
+  interface Placed {
+    id: string;
+    startMs: number;
+    endMs: number;
+  }
+  const place = (
+    customer: Customer | null,
+    startMs: number,
+    durationMs: number,
+    call: Partial<Row<typeof schema.calls>>,
+  ): Placed | null => {
+    const id = idAt(startMs);
+    const endMs = startMs + durationMs;
+    if (endMs > now) return null;
+    const age = now - startMs;
+    rows.calls.push({
+      id,
+      workspaceId: WORKSPACE,
+      numberId: lines[below(5) < 3 ? 0 : 1]!.id,
+      contactId: customer?.contact?.id ?? null,
+      direction: 'inbound',
+      status: 'ended',
+      remote: customer?.remote ?? 'anonymous',
+      room: `demo-${id}`,
+      remoteIdentity: 'demo',
+      startedAt: at(startMs),
+      endedAt: at(endMs),
+      archivedAt: roll() < (age > 3 * DAY ? 0.97 : 0.35) ? at(Math.min(endMs + 5 * MINUTE, now)) : null,
+      ...call,
+    });
+    if (age < KEEP_SOUND) {
+      const event = (type: string, ms: number, actorId: string | null = null) =>
+        rows.events.push({ id: idAt(ms), callId: id, type, actorId, createdAt: at(ms) });
+      event('started', startMs, call.direction === 'outbound' ? call.agentId : null);
+      if (call.answeredAt) event('answered', call.answeredAt.getTime(), call.agentId);
+      event('ended', endMs);
+    }
+    return { id, startMs, endMs };
+  };
+
+  /** A conversation, with what it left behind. */
+  const talk = (customer: Customer, startMs: number, direction: 'inbound' | 'outbound', agent: Person) => {
+    const script = pick(SCRIPTS);
+    const say = filled();
+    const brief = roll() < 0.22;
+    // A few words about something else, when the subject changes. `places` finds the lines of the script again.
+    const breaks = script.chapters.map(([, line]) => line).filter((line) => line > 0);
+    const left = [...ASIDES];
+    const asides = Array.from({ length: below(8) }, () => ({
+      before: pick(breaks),
+      lines: left.splice(below(left.length), 1)[0]!,
+    }));
+    const said: { voice: Voice; text: string }[] = [];
+    const places = script.lines.map(([voice, text], line) => {
+      for (const aside of asides)
+        if (aside.before === line) said.push(...aside.lines.map(([voice, text]) => ({ voice, text })));
+      return said.push({ voice, text: say(text) }) - 1;
+    });
+    const segments = speak(said);
+    const talkMs = brief ? Math.round(between(8, 50) * SECOND) : segments.at(-1)!.endMs + 900;
+    const waitMs = Math.round(between(4, 22) * SECOND);
+    const answeredAt = at(startMs + waitMs);
+    const age = now - startMs;
+    const recorded = !brief && roll() < 0.6;
+    const analysed = !brief && roll() < 0.9;
+    const dated = roll() < 0.78;
+    const handedOver = roll() < 0.04 ? someone() : agent;
+    const [noted, reviewed, late, tone] = [roll(), roll(), roll(), roll()];
+    const call = place(customer, startMs, waitMs + talkMs, {
+      direction,
+      outcome: 'answered',
+      agentId: handedOver.id,
+      assigneeId: agent.id,
+      answeredAt,
+      capture: recorded ? 'recording' : 'none',
+      noticeAt: recorded ? answeredAt : null,
+    });
+    if (!call) return null;
+    const { id } = call;
+    if (handedOver !== agent)
+      rows.transfers.push({
+        callId: id,
+        fromId: agent.id,
+        toId: handedOver.id,
+        mode: 'warm',
+        status: 'completed',
+      });
+    if (noted < 0.3 && !brief)
+      rows.notes.push({
+        id: idAt(call.endMs),
+        callId: id,
+        authorId: handedOver.id,
+        body: say(script.note),
+        atMs: recorded && noted < 0.1 ? segments[places[1]!]!.startMs : null,
+        createdAt: at(call.endMs),
+      });
+    if (script.tag !== undefined && noted > 0.55 && !brief)
+      rows.callTags.push({ callId: id, tagId: tagIds[script.tag]! });
+    if (!recorded || !analysed) return call;
+
+    const recordingId =
+      age < KEEP_SOUND
+        ? sound(id, 'call', answeredAt.getTime(), talkMs, segments)
+        : idAt(answeredAt.getTime());
+    const proof = (line: number): Evidence => {
+      const s = segments[places[line]!]!;
+      return { recordingId, atMs: s.startMs, voice: s.voice, quote: s.text };
+    };
+    const { next, objection, question, decision } = script;
+    const due =
+      next?.days && dated
+        ? new Date(midnight(Math.floor((now - startMs) / DAY) - next.days) + 12 * HOUR)
+        : null;
+    const dueDay = due?.toLocaleDateString('sv-SE', { timeZone: TIMEZONE }) ?? null;
+    // Kept promises, except a few of the last two weeks.
+    const kept = due && due.getTime() < now && (age > 14 * DAY || late > 0.12);
+    const [sentiment, felt] = tone < 0.7 ? script.sentiment : (['neutral', script.sentiment[1]] as const);
+    const content: InsightContent = {
+      summary: say(script.summary),
+      why: say(script.why),
+      outcome: { text: script.outcome[0], evidence: proof(script.outcome[1]) },
+      decisions: decision ? [{ text: decision[0], evidence: proof(decision[1]) }] : [],
+      nextSteps: next ? [{ text: next.text, ours: true, due: dueDay, evidence: proof(next.line) }] : [],
+      objections: objection
+        ? [
+            {
+              kind: objection.kind,
+              evidence: proof(objection.line),
+              answer: objection.answer === null ? null : proof(objection.answer),
+            },
+          ]
+        : [],
+      sentiment: { value: sentiment, evidence: proof(felt) },
+      chapters: script.chapters.map(([title, line]) => ({ title, atMs: segments[places[line]!]!.startMs })),
+      questions: question
+        ? [
+            {
+              text: question.text,
+              evidence: proof(question.line),
+              documentId: question.page === undefined ? null : pageIds[question.page]!,
+            },
+          ]
+        : [],
+      speaksToAi: false,
+    };
+    rows.insights.push({
+      callId: id,
+      workspaceId: WORKSPACE,
+      status: 'done',
+      content,
+      topicId: tone > 0.94 ? null : topicIds[script.topic]!,
+      sentiment,
+      nextStep: next?.text ?? null,
+      nextStepDue: due,
+      nextStepDoneAt: kept ? due : null,
+      correctedBy: noted > 0.97 ? handedOver.id : null,
+      correctedAt: noted > 0.97 ? at(call.endMs + HOUR) : null,
+      model: 'demo',
+      promptVersion: 1,
+      createdAt: at(call.endMs),
+      updatedAt: at(call.endMs),
+    });
+    if (question?.gap !== undefined && age < KEEP_SOUND) {
+      const { quote, atMs } = proof(question.line);
+      rows.gapCalls.push({ gapId: gapIds[question.gap]!, callId: id, workspaceId: WORKSPACE, quote, atMs });
+    }
+    if (age < KEEP_SOUND) {
+      const total = (voice: Voice) =>
+        segments.filter((s) => s.voice === voice).reduce((sum, s) => sum + s.endMs - s.startMs, 0);
+      const longest = (voice: Voice) =>
+        Math.max(...segments.filter((s) => s.voice === voice).map((s) => s.endMs - s.startMs));
+      rows.metrics.push({
+        callId: id,
+        workspaceId: WORKSPACE,
+        usMs: total('us'),
+        themMs: total('them'),
+        usLongestMs: longest('us'),
+        themLongestMs: longest('them'),
+        usWordsPerMin: 155 + below(30),
+        usInterrupts: below(4),
+        silenceMs: talkMs - total('us') - total('them'),
+        answerDelayMs: 600 + below(500),
+        createdAt: at(call.endMs),
+      });
+      // Four conversations a week for each person, as in the settings.
+      const turn = `${handedOver.id} ${Math.floor((firstDay * DAY - age) / (7 * DAY))}`;
+      if ((advised.get(turn) ?? 0) < 4) {
+        advised.set(turn, (advised.get(turn) ?? 0) + 1);
+        rows.coaching.push({
+          workspaceId: WORKSPACE,
+          callId: id,
+          memberId: handedOver.id,
+          status: 'done',
+          advice: script.advice.map(({ line, ...advice }) => ({
+            ...advice,
+            evidence: proof(line),
+            documentId: advice.skill === 'price' || advice.skill === 'discovery' ? pageIds[4]! : null,
+            feedback: late > 0.8 ? ('useful' as const) : null,
+          })),
+          model: 'demo',
+          promptVersion: 1,
+          createdAt: at(call.endMs),
+        });
+      }
+      if (reviewed < 0.04 && handedOver !== claire)
+        rows.reviews.push({
+          workspaceId: WORKSPACE,
+          callId: id,
+          memberId: handedOver.id,
+          reviewerId: claire.id,
+          good: 'Ton calme, et la suite est annoncée clairement.',
+          improve: 'Reformuler la demande avant de répondre.',
+          createdAt: at(Math.min(call.endMs + DAY, now)),
+        });
+    }
+    return call;
+  };
+
+  /** Nobody answers. Somebody calls back most of the time. */
+  const miss = (customer: Customer | null, startMs: number, closed: boolean) => {
+    const message = roll() < (closed ? 0.6 : 0.35);
+    const say = filled();
+    const [text, why, next] = pick(VOICEMAILS);
+    const segments = speak([{ voice: 'them', text: say(text) }]);
+    const spoken = segments[0]!.endMs + 700;
+    const greeting = Math.round(between(14, 36) * SECOND);
+    const hungUp = !message && roll() < 0.12;
+    const assigned = roll() < 0.35 ? someone().id : null;
+    const age = now - startMs;
+    // After a week, whoever is not reached is filed.
+    const [calledBack, filed] = [roll() < (age < 2 * DAY ? 0.5 : 0.82), roll() < 0.93 && age > 6 * DAY];
+    const call = place(customer, startMs, hungUp ? 3 * SECOND : greeting + (message ? spoken : 0), {
+      outcome: message ? 'voicemail' : 'missed',
+      missedReason: closed ? 'out_of_hours' : hungUp ? 'abandoned' : roll() < 0.3 ? 'abandoned' : 'timeout',
+      assigneeId: assigned,
+      archivedAt: filed ? at(startMs + 5 * DAY) : null,
+    });
+    if (call && message && age < KEEP_VOICEMAIL) {
+      sound(call.id, 'voicemail', startMs + greeting, spoken, segments);
+      rows.insights.push({
+        callId: call.id,
+        workspaceId: WORKSPACE,
+        status: 'done',
+        content: {
+          summary: say(why),
+          why: say(why),
+          outcome: { text: '', evidence: null },
+          decisions: [],
+          nextSteps: [],
+          objections: [],
+          sentiment: { value: 'unclear', evidence: null },
+          chapters: [],
+          questions: [],
+          speaksToAi: false,
+        },
+        nextStep: next ? say(next) : null,
+        nextStepDoneAt: age > 2 * DAY ? at(startMs + DAY) : null,
+        model: 'demo',
+        createdAt: at(call.endMs),
+        updatedAt: at(call.endMs),
+      });
+    }
+    if (!customer || hungUp || !calledBack) return;
+    // Back to work at nine the next morning when we were closed.
+    let back = startMs + between(8, 200) * MINUTE;
+    const clock = (ms: number) =>
+      Number(new Date(ms).toLocaleString('en-GB', { timeZone: TIMEZONE, hour: '2-digit' }));
+    if (clock(back) >= 18) back += (24 - clock(back) + 9) * HOUR;
+    else if (clock(back) < 9) back += (9 - clock(back)) * HOUR;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (roll() < 0.68) return void talk(customer, back, 'outbound', someone());
+      ring(customer, back, someone());
+      back += between(60, 300) * MINUTE;
+      if (clock(back) >= 18 || clock(back) < 9) back += 15 * HOUR;
+    }
+  };
+  const ring = (customer: Customer, startMs: number, agent: Person) =>
+    place(customer, startMs, Math.round(between(15, 40) * SECOND), {
+      direction: 'outbound',
+      outcome: roll() < 0.85 ? 'no_answer' : 'busy',
+      agentId: agent.id,
+      assigneeId: agent.id,
+    });
+
+  for (let day = firstDay; day >= 0; day--) {
+    const start = midnight(day);
+    const weekday = new Date(start + 12 * HOUR).getUTCDay() || 7;
+    if (weekday === 7) continue;
+    const growth = 0.85 + (0.3 * (firstDay - day)) / firstDay;
+    const received = Math.round((weekday === 6 ? 3 : weekday === 1 ? 31 : 25) * growth);
+    // Each call starts from its own seed: what one of them draws never changes the next ones.
+    const sow = (i: number) => {
+      seed = day * 1000 + i;
+      roll();
+    };
+    for (let i = 0; i < received; i++) {
+      sow(i);
+      // Two waves, in the morning and in the afternoon, and a few calls outside opening hours.
+      const hour = roll() < 0.09 ? pick([7, 8, 18, 19]) : 9 + ((roll() + roll()) / 2) * 9;
+      const startMs = Math.round(start + (hour + (Number.isInteger(hour) ? roll() : 0)) * HOUR);
+      const customer = roll() < 0.05 ? null : pick(customers);
+      const closed = weekday === 6 || hour < 9 || hour >= 18;
+      // Everybody has lunch at the same time.
+      const alone = hour >= 12 && hour < 14 ? 0.42 : weekday === 1 && hour < 11 ? 0.2 : 0.07;
+      if (closed || roll() < alone) miss(customer, startMs, closed);
+      else if (customer) talk(customer, startMs, 'inbound', someone());
+    }
+    if (weekday === 6) continue;
+    for (let i = Math.round(24 * growth); i > 0; i--) {
+      sow(500 + i);
+      const startMs = Math.round(start + (9.2 + roll() * 8.4) * HOUR);
+      const customer = pick(customers);
+      if (roll() < 0.42) talk(customer, startMs, 'outbound', someone());
+      else ring(customer, startMs, someone());
+    }
+  }
+
+  const insert = async <T extends PgTable>(table: T, list: Row<T>[]) => {
+    for (let i = 0; i < list.length; i += 500) await db.insert(table).values(list.slice(i, i + 500));
+  };
+  await insert(schema.calls, rows.calls);
+  await Promise.all([
+    insert(schema.callEvents, rows.events),
+    insert(schema.callTransfers, rows.transfers),
+    insert(schema.recordings, rows.recordings).then(() => insert(schema.transcripts, rows.transcripts)),
+    insert(schema.callInsights, rows.insights),
+    insert(schema.notes, rows.notes),
+    insert(schema.callTags, rows.callTags),
+    insert(schema.callMetrics, rows.metrics),
+    insert(schema.coachingNotes, rows.coaching),
+    insert(schema.kbGapCalls, rows.gapCalls),
+    insert(schema.callReviews, rows.reviews),
+  ]);
+  await db.execute(sql`analyze`);
+  const files = await hum(rows.recordings);
+  console.log(`Atelier Lumen is ready: ${rows.calls.length} calls, ${rows.transcripts.length} transcripts, ${files} sound files, in ${((performance.now() - started) / 1000).toFixed(1)} s.
+Sign in at ${config.APP_URL} with the password ${password}
+${people.map((p) => `  ${`${p.key}@demo.example`.padEnd(22)}${p.role}`).join('\n')}
+To place calls from its two numbers: docker compose restart api`);
+}
+
+/** A soft hum in place of voices, cut to the length of each recording. */
+async function hum(recordings: Row<typeof schema.recordings>[]): Promise<number> {
+  const recent = recordings.toSorted((a, b) => b.id!.localeCompare(a.id!)).slice(0, FILES);
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  try {
+    await mkdir(folder, { recursive: true });
+    const wave =
+      'aevalsrc=0.12*sin(2*PI*170*t)*abs(sin(2*PI*1.3*t))*gt(sin(2*PI*0.17*t)\\,-0.4):s=8000:d=600';
+    // 8 kbit/s, a constant rate: one millisecond is one byte.
+    const { stdout } = await promisify(execFile)(
+      'ffmpeg',
+      [
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        wave,
+        '-b:a',
+        '8k',
+        '-write_xing',
+        '0',
+        '-id3v2_version',
+        '0',
+        '-f',
+        'mp3',
+        '-',
+      ],
+      { encoding: 'buffer', maxBuffer: 10_000_000 },
+    );
+    for (const { file, durationMs } of recent) {
+      const path = join(config.STORAGE_DIR, file!);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, stdout.subarray(0, durationMs!));
+    }
+    return (await readdir(folder)).length;
+  } catch (error) {
+    console.warn(`The recordings have no sound: ${(error as Error).message}`);
+    return 0;
+  }
+}

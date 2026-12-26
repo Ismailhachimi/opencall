@@ -1,11 +1,11 @@
 'use client';
 import { type NoticeTextsView, type NumberView, readyMadeNotice } from '@opencall/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useLanguage, useT } from '@/lib/i18n';
 import { Button, Choice, Failure, IconButton, Skeleton, Textarea } from '@/ui/kit';
-import { Trash2 } from 'lucide-react';
 import { Notice, Refusal } from '../parts';
 import { Listen } from './listen';
 import { type Speaker, usePrompt } from './prompts';

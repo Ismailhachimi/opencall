@@ -61,7 +61,11 @@ export function Recording({
               'Assez pour former l’équipe, sans tout garder.',
             )}
           </ModeRow>
-          <ModeRow {...row('all')} disabled={!owner && mode !== 'all'} title={t('All of them', 'Tous les appels')}>
+          <ModeRow
+            {...row('all')}
+            disabled={!owner && mode !== 'all'}
+            title={t('All of them', 'Tous les appels')}
+          >
             {owner || mode === 'all'
               ? t(
                   'Only when somebody requires it from you, such as an insurer.',
@@ -105,7 +109,10 @@ export function Recording({
                 rows={2}
                 maxLength={400}
                 disabled={!owner}
-                placeholder={t('Our insurer requires it, contract of…', 'Notre assureur l’exige, contrat du…')}
+                placeholder={t(
+                  'Our insurer requires it, contract of…',
+                  'Notre assureur l’exige, contrat du…',
+                )}
                 value={form.recordReason ?? ''}
                 onChange={(e) => onChange({ recordReason: e.target.value })}
               />

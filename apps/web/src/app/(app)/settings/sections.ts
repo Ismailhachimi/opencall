@@ -23,7 +23,10 @@ export function useSections() {
     {
       href: '/settings/privacy',
       label: t('Recording and privacy', 'Enregistrement et vie privée'),
-      about: t('What is kept, for how long, who listened', 'Ce qui est gardé, combien de temps, qui a écouté'),
+      about: t(
+        'What is kept, for how long, who listened',
+        'Ce qui est gardé, combien de temps, qui a écouté',
+      ),
       needs: 'supervisor',
     },
     {

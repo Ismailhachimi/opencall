@@ -41,7 +41,11 @@ import { ReviewsController } from './conversation/reviews/reviews.controller.js'
 import { SpokenCalls } from './conversation/spoken.js';
 import { IntegrationsController } from './integrations/integrations.controller.js';
 import { WebhookDispatcher } from './integrations/webhook-dispatcher.js';
+import { Gaps } from './knowledge/gaps.js';
+import { Imports } from './knowledge/imports.js';
+import { KnowledgeController } from './knowledge/knowledge.controller.js';
 import { Knowledge } from './knowledge/knowledge.js';
+import { Pages } from './knowledge/pages.js';
 import { AccessLog } from './privacy/access-log.js';
 import { Eraser } from './privacy/eraser.js';
 import { Erasure } from './privacy/erasure.js';
@@ -52,6 +56,10 @@ import { PhoneRules } from './privacy/rules.js';
 import { PrivacySettings } from './privacy/settings.js';
 import { Presence } from './realtime/presence.js';
 import { Realtime } from './realtime/realtime.js';
+import { Callbacks } from './reports/callbacks.js';
+import { Lists } from './reports/lists.js';
+import { CallbacksController, ReportsController } from './reports/reports.controller.js';
+import { Weekly } from './reports/weekly.js';
 import { Allowance } from './telephony/allowance.js';
 import { NumberShop } from './telephony/number-shop.js';
 import { TelephonyController } from './telephony/telephony.controller.js';
@@ -121,12 +129,15 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     LiveKitController,
     ContactsController,
     AnalyticsController,
+    ReportsController,
+    CallbacksController,
     IntegrationsController,
     PrivacyController,
     AiController,
     InsightsController,
     CoachingController,
     ReviewsController,
+    KnowledgeController,
   ],
   providers: [
     { provide: AUTH, inject: [CONFIG, DB, Mailer], useFactory: createAuth },
@@ -141,6 +152,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Allowance,
     NumberShop,
     CallViews,
+    Callbacks,
+    Lists,
+    Weekly,
     Timers,
     Media,
     Recorder,
@@ -156,6 +170,9 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Insights,
     Coaching,
     Recovery,
+    Pages,
+    Gaps,
+    Imports,
     CallEngine,
     PrivacySettings,
     PhoneRules,

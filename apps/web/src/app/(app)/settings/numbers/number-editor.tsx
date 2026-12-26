@@ -203,7 +203,10 @@ export function NumberEditor({ number, onClose }: { number: NumberView; onClose:
               'Played before music, while your team rings.',
               'Joué avant la musique, pendant que l’équipe sonne.',
             )}
-            example={t('Welcome, somebody will be with you soon.', 'Bienvenue, quelqu’un vous répond bientôt.')}
+            example={t(
+              'Welcome, somebody will be with you soon.',
+              'Bienvenue, quelqu’un vous répond bientôt.',
+            )}
           />
           <PromptEditor
             number={number}

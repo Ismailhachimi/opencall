@@ -44,7 +44,15 @@ export function Section({
 }
 
 /** The name of a list and what adds to it, above the line where the rows begin. */
-export function ListHead({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) {
+export function ListHead({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2 border-b border-ink pb-2">
       <h2 className="text-md">{title}</h2>
@@ -111,7 +119,9 @@ export function ModeRow({
       />
       <span className="min-w-0">
         <span className="block font-semibold">{title}</span>
-        {children && <span className={`block text-sm ${disabled && !checked ? '' : 'text-soft'}`}>{children}</span>}
+        {children && (
+          <span className={`block text-sm ${disabled && !checked ? '' : 'text-soft'}`}>{children}</span>
+        )}
       </span>
     </label>
   );
@@ -190,11 +200,7 @@ export function Picker({
   const t = useT();
   const [search, setSearch] = useState('');
   const many = items.length > MANY;
-  const plain = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase();
+  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const shown = items.filter((i) => plain(i.name).includes(plain(search)));
   const chosen = items.filter((i) => value.includes(i.id)).length;
   return (
