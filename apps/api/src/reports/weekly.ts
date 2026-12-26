@@ -68,6 +68,12 @@ export class Weekly {
     const cells = grid
       .map(({ weekday, hour, missed, answered }) => ({ weekday, hour, missed, calls: missed + answered }))
       .filter((c) => c.calls);
+    const reachOf = weeks.map((w) => {
+      const row = reach.find((r) => r.monday === w.monday);
+      const reached = row?.reached ?? 0;
+      return { week: w.week, dialled: reached + (row?.never ?? 0), reached };
+    });
+    const usual = reachOf.slice(1, 5);
     return {
       week: week.week,
       from: week.from.toISOString(),
@@ -83,11 +89,10 @@ export class Weekly {
         openHours: await this.openHours(scope, week, cells),
       },
       reach: {
-        weeks: weeks.toReversed().map((w) => {
-          const row = reach.find((r) => r.monday === w.monday);
-          const reached = row?.reached ?? 0;
-          return { week: w.week, dialled: reached + (row?.never ?? 0), reached };
-        }),
+        weeks: reachOf.toReversed(),
+        usual: usual.some((w) => w.dialled)
+          ? { dialled: median(usual.map((w) => w.dialled))!, reached: median(usual.map((w) => w.reached))! }
+          : null,
       },
       ...found,
       people,
@@ -105,7 +110,7 @@ export class Weekly {
         sql`select count(*)::int as people from ${source('missed', scope, before)}`,
       ),
       this.rows<{ calls: number }>(sql`
-        select count(*)::int as calls from ${source('calls', scope, week)} where x.missed and not x.callable`),
+        select ${size('missed.hidden', scope)} as calls from ${source('calls', scope, week)}`),
       this.rows<{ remote: string; since: string }>(sql`
         select x.remote, x.started_at as since from ${source('missed', scope, week)}
         where ${SETS['missed.untried'].where(scope, {})} order by x.started_at limit 5`),

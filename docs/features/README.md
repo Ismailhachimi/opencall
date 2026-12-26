@@ -17,7 +17,7 @@
 | Inbox with notes, tags, person in charge, done              | yes            | partly         |
 | Contacts recognised when they call                          | yes            | yes            |
 | Greetings read from typed text (English, French)            | yes            | yes            |
-| Live view, analytics                                        | yes            | partly         |
+| Live view, weekly report                                    | yes            | yes            |
 | Webhooks and API keys                                       | yes            | yes            |
 | Several organizations per person                            | yes            | yes            |
 | Roles: owner, admin, supervisor, agent                      | yes, fixed     | yes            |

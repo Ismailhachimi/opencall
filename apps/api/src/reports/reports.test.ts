@@ -153,6 +153,7 @@ describe.skipIf(!url)('reports', () => {
     await same(r.lost.later, { set: 'missed.later' });
     await same(r.lost.tried, { set: 'missed.tried' });
     await same(r.lost.untried, { set: 'missed.untried' });
+    await same(r.lost.hidden, { set: 'missed.hidden' });
     expect(r.lost.sameDay + r.lost.later + r.lost.tried + r.lost.untried).toBe(r.lost.people.value);
     for (const w of r.answered.weeks) {
       await same(w.answered, { set: 'open.answered', week: w.week });

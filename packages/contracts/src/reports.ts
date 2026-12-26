@@ -10,6 +10,7 @@ export const CALL_SETS = [
   'missed.later',
   'missed.tried',
   'missed.untried',
+  'missed.hidden',
   'open.answered',
   'open.missed',
   'conversations',
@@ -87,7 +88,7 @@ export interface WeeklyReport {
     later: number;
     tried: number;
     untried: number;
-    /** Withheld numbers cannot be called back. */
+    /** Calls, not people: withheld numbers cannot be told apart, nor called back. */
     hidden: number;
     oldest: MissedPerson[];
   };
@@ -97,7 +98,11 @@ export interface WeeklyReport {
     grid: { weekday: number; hour: number; missed: number; calls: number }[];
     openHours: { from: number; to: number; weekdays: number[] };
   };
-  reach: { weeks: { week: string; dialled: number; reached: number }[] };
+  reach: {
+    weeks: { week: string; dialled: number; reached: number }[];
+    /** The middle of the four whole weeks before. Null without any call in them. */
+    usual: { dialled: number; reached: number } | null;
+  };
   /**
    * Null when nothing is analysed, and under 4 people or 20 analysed conversations. `analysed` of `conversations`.
    * The topic without id gathers the conversations that match none.

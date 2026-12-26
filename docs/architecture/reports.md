@@ -8,7 +8,7 @@ Every group of calls has a name (`CallSet`) and **one SQL definition**, in `sets
 
 | Source, one row per...                  | Sets                                                                               |
 | --------------------------------------- | ---------------------------------------------------------------------------------- |
-| call                                    | `open.answered`, `open.missed`, `conversations`                                    |
+| call                                    | `open.answered`, `open.missed`, `missed.hidden`, `conversations`                   |
 | person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                |
 | person we dialled                       | `reach.reached`, `reach.never`                                                     |
 | conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date) |
