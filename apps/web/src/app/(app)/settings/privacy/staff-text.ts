@@ -42,7 +42,7 @@ export function staffText(language: 'fr' | 'en', rules: Rules, numbers: Recorded
       '',
       'Vos responsables peuvent aussi écouter un appel en direct : [périodes].',
       recorded.length > 0 &&
-        'Vous pouvez couper l’enregistrement d’un appel personnel, avec la touche « Enregistré » du téléphone.',
+        'Pour un appel personnel, choisissez « Ne pas enregistrer cet appel » pendant l’appel.',
       s.transcription && 'Un logiciel met par écrit les appels enregistrés et les messages vocaux.',
       s.summaries && 'Il en écrit un résumé et note le motif de l’appel. Vous pouvez le corriger.',
       s.sentiment &&
@@ -77,8 +77,7 @@ export function staffText(language: 'fr' | 'en', rules: Rules, numbers: Recorded
     ...which,
     '',
     'Your managers may also listen to a call live: [periods].',
-    recorded.length > 0 &&
-      'You can stop the recording of a personal call, with the “Recorded” key of the phone.',
+    recorded.length > 0 && 'For a personal call, choose “Do not record this call” during the call.',
     s.transcription && 'Software writes down recorded calls and voicemails.',
     s.summaries && 'It writes a summary and notes why the person called. You can correct it.',
     s.sentiment &&

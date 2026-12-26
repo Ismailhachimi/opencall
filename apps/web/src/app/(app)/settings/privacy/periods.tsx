@@ -33,8 +33,8 @@ export function Periods({ privacy }: { privacy: PrivacyView }) {
     <Section
       title={t('How long it is kept', 'Combien de temps on garde')}
       intro={t(
-        'Past this date, everything is deleted by itself, every night.',
-        'Passé ce délai, tout est supprimé automatiquement, chaque nuit.',
+        'Past this date, everything is deleted by itself, within the hour.',
+        'Passé ce délai, tout est supprimé automatiquement, dans l’heure.',
       )}
     >
       <form

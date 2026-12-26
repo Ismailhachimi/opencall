@@ -37,8 +37,6 @@ function Numbers() {
   const { data: connections = [] } = useQuery({
     queryKey: ['numbers', 'connections'],
     queryFn: () => api<ConnectionView[]>('/connections'),
-    // A trunk may stop being registered at any time, and nothing announces it.
-    refetchInterval: (query) => (query.state.data?.some((c) => c.registration) ? 15_000 : false),
   });
   const [dialog, setDialog] = useState<'connect' | 'add' | null>(null);
   const [connected, setConnected] = useState<string>();

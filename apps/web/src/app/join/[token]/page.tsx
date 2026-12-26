@@ -9,6 +9,7 @@ import { AuthPage } from '@/ui/auth-page';
 import { Credentials } from '@/ui/credentials';
 import { Button, Loading } from '@/ui/kit';
 import { openOrganization } from '@/ui/organizations';
+import { Refusal } from '@/ui/refusal';
 
 export default function Join() {
   const t = useT();
@@ -23,6 +24,7 @@ export default function Join() {
   const join = useMutation({
     mutationFn: () => post(`/join/${token}`),
     onSuccess: () => openOrganization(),
+    meta: { shown: true },
   });
   if (invitation.isPending) return <Loading />;
   if (!invitation.data) {
@@ -36,9 +38,12 @@ export default function Join() {
   return (
     <AuthPage title={t(`Join ${workspace}`, `Rejoindre ${workspace}`)} intro={me ? me.user.email : undefined}>
       {me ? (
-        <Button busy={join.isPending} onClick={() => join.mutate()}>
-          {t('Join', 'Rejoindre')}
-        </Button>
+        <div className="grid justify-items-start gap-5">
+          <Refusal error={join.error} />
+          <Button busy={join.isPending} onClick={() => join.mutate()}>
+            {t('Join', 'Rejoindre')}
+          </Button>
+        </div>
       ) : (
         <>
           <Credentials key={mode} mode={mode} email={email} onDone={() => join.mutateAsync()} />

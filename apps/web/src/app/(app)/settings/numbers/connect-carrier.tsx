@@ -219,6 +219,14 @@ export function ConnectCarrier({ onDone }: { onDone: (id: string) => void }) {
         </>
       )}
       <Refusal error={connect.error} />
+      {connect.isPending && kind === 'sip' && register && (
+        <p role="status" className="text-soft">
+          {t(
+            'We are asking the carrier. It may take a few seconds.',
+            'Nous interrogeons l’opérateur. Cela peut prendre quelques secondes.',
+          )}
+        </p>
+      )}
       <Button type="submit" busy={connect.isPending}>
         {connect.isPending ? t('Connecting…', 'Connexion…') : t('Connect', 'Connecter')}
       </Button>

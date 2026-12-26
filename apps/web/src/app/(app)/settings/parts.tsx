@@ -1,10 +1,11 @@
 'use client';
 import { Copy, Search } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { useSay } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { Button, Check, Dialog, SearchField, Textarea } from '@/ui/kit';
 import { toast } from '@/ui/toast';
+
+export { Refusal } from '@/ui/refusal';
 
 /** One part of the settings: its name, one sentence that says where things stand, then the work. */
 export function Page({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
@@ -75,17 +76,6 @@ export const Notice = ({
     {children}
   </div>
 );
-
-/** Why something was refused, next to the control that asked. For a mutation with `meta: { shown: true }`. */
-export function Refusal({ error }: { error: Error | null }) {
-  const say = useSay();
-  if (!error) return null;
-  return (
-    <p role="alert" className="font-semibold text-stop">
-      {say(error)}
-    </p>
-  );
-}
 
 /** One choice among a few that each need a sentence. */
 export function ModeRow({
