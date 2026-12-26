@@ -210,6 +210,13 @@ test('private advice stays with the person, whoever asks and however', async ({ 
     expect(progress).toMatchObject({ conversations: 0, recent: [], focus: null });
   }
 
+  // A colleague is told that there is a summary, and for whom.
+  const page = await world.sit(other, `/calls/${id}`);
+  await expect(
+    page.getByText('The summary is for the people of this call and their supervisors.'),
+  ).toBeVisible();
+  await expect(page.getByText('No summary')).toHaveCount(0);
+
   // Everything else that a manager can open.
   for (const person of [world.owner, admin, supervisor]) {
     for (const path of [

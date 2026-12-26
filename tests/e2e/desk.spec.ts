@@ -275,6 +275,11 @@ test('a short call back is told as it was, and can be enough', async ({ world })
   await expect(row).toBeHidden();
   await expect(page.getByTestId('call-row')).toBeHidden();
   expect((await detail(world, missed.id)).archivedAt).toBeTruthy();
+  // What is done asks nothing any more.
+  await page.getByRole('tab', { name: 'Done' }).click();
+  const done = page.getByTestId('call-row').filter({ hasText: 'Picked up' });
+  await expect(done).toBeVisible();
+  await expect(done).not.toContainText('Why this call?');
 });
 
 test('one person after the other: done opens the next one', async ({ world }) => {
