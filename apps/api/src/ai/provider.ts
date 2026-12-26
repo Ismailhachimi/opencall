@@ -1,4 +1,6 @@
+import { pipeline, Readable, Transform } from 'node:stream';
 import type { z } from 'zod';
+import { type Forbidden, PrivateAddressError, request } from '../common/private-address.js';
 import type { Usage } from './prices.js';
 
 export interface ProviderRequest {
@@ -62,19 +64,54 @@ export function fromStatus(status: number, detail: string): ProviderError {
   );
 }
 
-const NEVER_SENT =
-  /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|CERT|SSL/;
+const NEVER_SENT = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|connect ETIMEDOUT|CERT|SSL/;
 export function fromNetwork(error: unknown): ProviderError {
   const chain: string[] = [];
   for (let e = error as Error & { code?: string }; e; e = e.cause as typeof e) {
+    if (e instanceof ProviderError) return e;
+    if (e instanceof PrivateAddressError) return new ProviderError(e.message, 'address', false);
     chain.push(`${e.code ?? ''} ${e.message ?? e}`.trim());
   }
   const message = chain.join(' < ');
   return new ProviderError(message, null, true, !NEVER_SENT.test(message));
 }
 
+/** Twice what the longest answer takes when it comes word by word. */
+const MAX_BYTES = 10 * 1024 * 1024;
+
+/** An organization chooses the address: neither our network nor our memory may be at its mercy. */
+export const safeFetch =
+  (forbidden: Forbidden) =>
+  async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+    const answer = await request(new URL(url as string), forbidden, {
+      method: init.method,
+      // Not compressed: a small answer cannot become a huge one.
+      headers: { ...Object.fromEntries(new Headers(init.headers)), 'accept-encoding': 'identity' },
+      body: init.body as string,
+      signal: init.signal ?? undefined,
+    });
+    let size = 0;
+    const limited = new Transform({
+      transform(chunk: Buffer, _, done) {
+        size += chunk.length;
+        if (size > MAX_BYTES) done(new ProviderError('The answer is too large', null, false, true));
+        else done(null, chunk);
+      },
+    });
+    pipeline(answer, limited, () => {});
+    const headers = Object.entries(answer.headers).map(([name, value]) => [name, String(value)]);
+    const status = answer.statusCode!;
+    // A Response refuses to have a body with these.
+    const empty = status === 204 || status === 205 || status === 304;
+    if (empty) answer.destroy();
+    const body = empty ? null : (Readable.toWeb(limited) as ReadableStream);
+    return new Response(body, { status, headers: headers as [string, string][] });
+  };
+export type Fetch = ReturnType<typeof safeFetch>;
+
 /** For the providers that speak plain HTTP. */
 export async function post(
+  fetch: Fetch,
   url: string,
   headers: Record<string, string>,
   body: unknown,
@@ -87,7 +124,6 @@ export async function post(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
-      redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     });
     text = await response.text();

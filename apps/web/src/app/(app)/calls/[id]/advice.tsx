@@ -21,8 +21,8 @@ export function Advice({ coaching }: { coaching: CoachingView }) {
       {advice.length > 0 && (
         <p className="mt-1 text-sm text-soft">
           {t(
-            'Only you see these. They are written automatically: you know better.',
-            'Vous seul voyez ces conseils. Ils sont écrits automatiquement : vous savez mieux.',
+            'In OpenCall, only you see these. They are written automatically: you know better.',
+            'Dans OpenCall, vous seul voyez ces conseils. Ils sont écrits automatiquement : vous savez mieux.',
           )}
         </p>
       )}
@@ -155,8 +155,8 @@ function Opinion({
 function noneText({ status, reason }: CoachingView, t: T): string {
   if (status === 'pending' || status === 'running')
     return t(
-      'Being written. It will appear here by itself, and only for you.',
-      'En cours d’écriture. Ils apparaîtront ici tout seuls, et pour vous seul.',
+      'Being written. It will appear here by itself.',
+      'En cours d’écriture. Ils apparaîtront ici tout seuls.',
     );
   const texts: Record<string, string> = {
     off: t('Private advice is switched off.', 'Les conseils privés sont désactivés.'),

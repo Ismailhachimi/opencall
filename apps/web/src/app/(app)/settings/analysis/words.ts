@@ -27,6 +27,11 @@ export function problem(reason: string | null, t: T): string {
         'The limit of the month is reached. Raise it to go on.',
         'La limite du mois est atteinte. Augmentez-la pour continuer.',
       );
+    case 'server_limit':
+      return t(
+        'The limit of the month is reached. The person who runs this server sets it. With your own key, you choose your own limit.',
+        'La limite du mois est atteinte. Elle est fixée par la personne qui gère ce serveur. Avec votre propre clé, vous choisissez la vôtre.',
+      );
     case 'no_provider':
       return t('Choose a provider first.', 'Choisissez d’abord un fournisseur.');
     default:

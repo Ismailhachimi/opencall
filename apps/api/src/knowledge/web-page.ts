@@ -1,32 +1,12 @@
-import { lookup } from 'node:dns';
-import { request as http, type IncomingMessage, type RequestOptions } from 'node:http';
-import { request as https } from 'node:https';
-import { isIP, type LookupFunction } from 'node:net';
+import type { IncomingMessage } from 'node:http';
 import { UnprocessableEntityException } from '@nestjs/common';
-import { isPrivateAddress } from '../common/private-address.js';
+import { type Forbidden, isPrivateAddress, PrivateAddressError, request } from '../common/private-address.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 15_000;
 
 const refuse = (message: string) => new UnprocessableEntityException(message);
-const PRIVATE = 'This address is on a private network';
-
-type Forbidden = (ip: string) => boolean;
-
-/**
- * The connection goes to the very address that was checked. Looking a name up twice, once to check and once to
- * connect, would let its owner answer differently the second time.
- */
-const checked =
-  (forbidden: Forbidden): LookupFunction =>
-  (hostname, options, callback) =>
-    lookup(hostname, { ...options, all: true }, (error, addresses) => {
-      if (error) return callback(error, '', 0);
-      if (addresses.some((a) => forbidden(a.address))) return callback(refuse(PRIVATE), '', 0);
-      if (options.all) return callback(null, addresses);
-      callback(null, addresses[0]!.address, addresses[0]!.family);
-    });
 
 /** Reads one page that a person asked for. People choose the address, so it must not lead to our own network. */
 export async function readWebPage(
@@ -63,6 +43,7 @@ export async function readWebPage(
     throw refuse('This page redirects too many times');
   } catch (error) {
     if (error instanceof UnprocessableEntityException) throw error;
+    if (error instanceof PrivateAddressError) throw refuse(error.message);
     throw refuse(signal.aborted ? 'This page takes too long to answer' : 'This page cannot be reached');
   }
 }
@@ -70,18 +51,10 @@ export async function readWebPage(
 function get(url: URL, forbidden: Forbidden, signal: AbortSignal): Promise<IncomingMessage> {
   if (!['http:', 'https:'].includes(url.protocol)) throw refuse('Only http and https addresses can be read');
   if (url.username || url.password) throw refuse('Remove the password from this address');
-  // An address written as numbers is never looked up, so it is checked here.
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(host) && forbidden(host)) throw refuse(PRIVATE);
-  const options: RequestOptions = {
-    agent: false,
+  return request(url, forbidden, {
     signal,
-    lookup: checked(forbidden),
     // Not compressed: a small answer cannot become a huge one.
     headers: { 'User-Agent': 'OpenCall', Accept: 'text/html, text/plain', 'Accept-Encoding': 'identity' },
-  };
-  return new Promise((resolve, reject) => {
-    (url.protocol === 'https:' ? https : http)(url, options, resolve).on('error', reject).end();
   });
 }
 

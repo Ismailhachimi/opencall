@@ -46,8 +46,8 @@ export function Uses({ privacy }: { privacy: PrivacyView }) {
       key: 'coaching',
       label: t('Private advice', 'Conseils personnels'),
       hint: t(
-        'For the person who took the call. You will not see them, and nobody else will.',
-        'Pour la personne qui a pris l’appel. Ni vous ni personne d’autre ne les verrez.',
+        'For the person who took the call. In OpenCall, nobody else sees them, not even you.',
+        'Pour la personne qui a pris l’appel. Dans OpenCall, personne d’autre ne les voit, pas même vous.',
       ),
     },
   ];

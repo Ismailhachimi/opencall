@@ -9,7 +9,7 @@ Until now a number recorded every call or none. Phones rang while the welcome me
 ## Decision
 
 1. **Told first.** On a call that may be recorded, nobody rings before the end of the notice. The star key refuses. On an outgoing call our side says it, then presses "Told, record".
-2. **Off by default**, then four modes: off, by hand, a random share (10 % proposed), all. "All" needs an owner and a written reason. We chose 10 %: no text gives a figure.
+2. **Off by default**, then four modes: off, by hand, a random share (10 % proposed, 50 % at most), all. "All" needs an owner and a written reason. We chose 10 %: no text gives a figure.
 3. **A refusal deletes** what was recorded and is remembered for that phone number.
 4. **Everything has an age.** "Forever" is not offered.
 

@@ -54,6 +54,11 @@ const SAYINGS: [start: string, en: string, fr: string][] = [
   ['File too large', 'This file is larger than 10 MB.', 'Ce fichier dépasse 10 Mo.'],
   ['Empty file', 'This file is empty.', 'Ce fichier est vide.'],
   ['This file takes too long', 'This file takes too long to read.', 'Ce fichier est trop long à lire.'],
+  [
+    'This file needs too much memory',
+    'This file is too heavy to read once unpacked.',
+    'Ce fichier est trop lourd à lire une fois décompressé.',
+  ],
   ['This file cannot be read', 'This file cannot be read.', 'Ce fichier ne peut pas être lu.'],
   ['Not a Markdown or text file', 'neither Markdown nor text', 'ni Markdown ni texte'],
   ['This path cannot be used', 'this name cannot be used', 'ce nom ne peut pas servir'],

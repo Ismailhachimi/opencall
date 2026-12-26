@@ -58,6 +58,14 @@ export function Spending({ settings: s }: { settings: AiSettingsView }) {
               style={{ width: `${used * 100}%` }}
             />
           </div>
+          {s.serverLimitReached && used < 1 && (
+            <p className="mt-2 font-semibold text-stop">
+              {t(
+                'Your limit is not reached, but the one of this server is, for all its organizations together. Nothing more is written until next month, unless you connect your own key.',
+                'Votre limite n’est pas atteinte, mais celle de ce serveur l’est, toutes organisations confondues. Plus rien n’est écrit jusqu’au mois prochain, sauf si vous connectez votre propre clé.',
+              )}
+            </p>
+          )}
           {used >= 1 && (
             <p className="mt-2 font-semibold text-stop">
               {t(

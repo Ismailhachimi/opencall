@@ -215,6 +215,8 @@ export interface AiSettingsView {
   prices: Record<string, { input: number; output: number }> | null;
   monthlyLimitUsd: number;
   spentUsd: number;
+  /** All organizations together used up what the server may spend on its own key. Not the fault of this one. */
+  serverLimitReached: boolean;
   coachingPerWeek: number;
   language: 'fr' | 'en';
   pausedReason: string | null;
