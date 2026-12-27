@@ -1,7 +1,7 @@
 {
   "name": "opencall",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Open source business phone system: shared numbers, browser softphone, routing, voicemail, recording",
   "license": "MIT",
   "homepage": "https://github.com/Ismailhachimi/opencall",

@@ -1,7 +1,7 @@
 # Publishing a version
 
 1. In `CHANGELOG.md`, rename `## Unreleased` to `## 0.3.0, 2027-01-31`. What people must know before updating comes first.
-2. Write the same number in every `package.json`: `grep -rl '"version": "0.2.0"' --include=package.json --exclude-dir=node_modules .`
+2. Write the same number in every `package.json`: `grep -rl '"version": "0.2.1"' --include=package.json --exclude-dir=node_modules .`
 3. `pnpm audit`, `make check`, `make e2e`. Take the pictures again if screens changed: `make screenshots`.
 4. Push to `next`. GitHub runs the same checks: both must be green, `main` refuses anything else.
 5. Move `main` forward, then name the version:
