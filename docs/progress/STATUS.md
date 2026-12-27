@@ -6,7 +6,7 @@ Updated 2026-12-27. **The second version works on one machine, against a simulat
 
 | Check                                                          | Result                                                                               |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Unit tests (`make check`), database tests included             | 630 pass                                                                             |
+| Unit tests (`make check`), database tests included             | 631 pass                                                                             |
 | End-to-end scenarios (`make e2e`), real SIP calls              | 178 pass in one run, on 2026-12-27, in 8 minutes                                     |
 | Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                             |
 | Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it             |

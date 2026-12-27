@@ -107,8 +107,8 @@ export function WhenNobodyAnswers({
               </Button>
               <p className="mt-1.5 text-sm text-soft">
                 {t(
-                  'From this computer, before you save. Nothing is kept.',
-                  'Depuis cet ordinateur, avant de valider. Rien n’est gardé.',
+                  'From this device, before you save. Nothing is kept.',
+                  'Depuis cet appareil, avant de valider. Rien n’est gardé.',
                 )}
               </p>
             </div>
