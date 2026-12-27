@@ -6,6 +6,7 @@ What changes for people who use or host OpenCall. The format follows [Keep a Cha
 
 ### Fixed
 
+- A click could be lost, with an error 502, when it came about six seconds after the last one: the gateway used a connection that the API was closing
 - With Dokploy, browsers and the carrier can reach the server at two addresses, `PUBLIC_IP` and `SIP_PUBLIC_IP`: the site and the sound of browsers can stay behind a VPN
 
 ### New

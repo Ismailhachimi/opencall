@@ -18,13 +18,23 @@
 		-Server
 	}
 	handle /api/* {
-		reverse_proxy opencall-api:4000
+		reverse_proxy opencall-api:4000 {
+			# Shorter than Node, which closes a quiet connection after 5 seconds: a click sent at that moment would be lost (502).
+			transport http {
+				keepalive 4s
+			}
+		}
 	}
 	# Signalling only: audio goes straight to LiveKit over UDP.
 	handle /rtc* {
 		reverse_proxy opencall-livekit:7880
 	}
 	handle {
-		reverse_proxy opencall-web:3000
+		reverse_proxy opencall-web:3000 {
+			# Same.
+			transport http {
+				keepalive 4s
+			}
+		}
 	}
 }
