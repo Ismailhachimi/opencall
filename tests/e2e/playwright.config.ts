@@ -11,7 +11,8 @@ export default defineConfig({
   // Needs the real speech service: docs/runbooks/development.md
   grepInvert: process.env.SPEECH ? undefined : /@speech/,
   forbidOnly: !!process.env.CI,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // On GitHub, a failure is also written on the page of the run, where anybody can read it.
+  reporter: [['list'], ['html', { open: 'never' }], ...(process.env.CI ? [['github'] as const] : [])],
   // Breaks services on purpose, so it runs alone, after everything else.
   projects: [
     { name: 'calls', testIgnore: 'resilience.spec.ts' },
