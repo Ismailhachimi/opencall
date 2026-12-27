@@ -10,6 +10,7 @@ What changes for people who use or host OpenCall. The format follows [Keep a Cha
 - A recorded call put on hold said "Paused" and offered to record again, though its recording goes on
 - Mute pressed at the very moment when a hold ends is no longer lost
 - When the recorder does not start, the bar says so, and one click tries again
+- A call that was on hold sometimes stayed in two recordings when it was also transcribed
 - Somebody who has just accepted an invitation no longer appears twice in the team for a moment
 
 ## 0.2.0, 2026-12-27

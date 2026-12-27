@@ -14,6 +14,7 @@ import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Route } from '../../ai/router.js';
 import { AiSettings } from '../../ai/settings.js';
 import { SoundRefused, Speech, SpeechStopped } from '../../ai/speech.js';
+import { WholeRecording } from '../../calls/whole-recording.js';
 import { DB } from '../../common/infra.module.js';
 import { cutPieces, listen, type Moment, type Piece, silenceMoments } from '../../common/sound.js';
 import { Storage } from '../../common/storage.js';
@@ -63,6 +64,7 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly settings: AiSettings,
     private readonly pipeline: Pipeline,
     private readonly realtime: Realtime,
+    private readonly whole: WholeRecording,
   ) {}
 
   async onApplicationBootstrap() {
@@ -174,6 +176,8 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     if (transcript.status !== 'pending' && transcript.status !== 'running') return;
     // Comes back when the call is over.
     if (call.status !== 'ended' || (await this.stillRecording(call.id))) return;
+    // A part that is being written down can no longer be joined to the others: the whole call first.
+    if (recording.kind === 'call' && (await this.joined(recordingId, call.id))) return;
 
     const by = await this.speech.route(call.workspaceId);
     const skip = !job.workspaceOn ? 'off' : recording.kind === 'call' && !job.numberOn ? 'number_off' : null;
@@ -310,6 +314,18 @@ export class Transcripts implements OnApplicationBootstrap, OnApplicationShutdow
     if (all.some((s) => s === 'pending' || s === 'running') || all.every((s) => s === 'skipped')) return;
 
     await this.pipeline.add('insight', callId);
+  }
+
+  /** True when this part is now in a whole recording. That one comes next. */
+  private async joined(recordingId: string, callId: string): Promise<boolean> {
+    await this.whole.join(callId);
+    const rows = await this.db
+      .select({ id: transcripts.recordingId, status: transcripts.status })
+      .from(transcripts)
+      .where(eq(transcripts.callId, callId));
+    if (rows.some((r) => r.id === recordingId)) return false;
+    for (const { id, status } of rows) if (status === 'pending') await this.pipeline.add('transcribe', id);
+    return true;
   }
 
   private async stillRecording(callId: string): Promise<boolean> {

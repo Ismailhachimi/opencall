@@ -8,6 +8,8 @@ import { createDb, schema } from '@opencall/db';
 import { and, eq } from 'drizzle-orm';
 import { EgressInfo, EgressStatus } from 'livekit-server-sdk';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AiSettings } from '../ai/settings.js';
+import type { Speech } from '../ai/speech.js';
 import type { Assistant } from '../assistant/assistant.js';
 import type { Context } from '../auth/context.js';
 import type { Config } from '../common/config.js';
@@ -15,6 +17,7 @@ import { INBOUND_PREFIX, type LiveKit } from '../common/livekit.js';
 import { joinSounds } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
 import type { Pipeline } from '../conversation/pipeline.js';
+import { Transcripts } from '../conversation/transcripts/transcripts.js';
 import type { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
 import { Eraser } from '../privacy/eraser.js';
 import { PhoneRules } from '../privacy/rules.js';
@@ -402,6 +405,67 @@ describe.skipIf(!url)('calls, when something is lost', () => {
       expect((await rows()).map((r) => r.status)).toEqual(['ready', 'ready']);
       expect(parts.map((p) => p.onDisk())).toEqual([true, true]);
     }
+  });
+
+  it('does not write down a part that is about to be joined, but does when joining fails', async () => {
+    const { transcripts } = schema;
+    const { workspaceId } = ctx;
+    await db.insert(schema.privacySettings).values({ workspaceId, transcription: true });
+    await db.update(schema.numbers).set({ analyseCalls: true }).where(eq(schema.numbers.id, numberId));
+    const add = vi.fn(async (_step: string, _id: string) => {});
+    let run = async (_id: string) => {};
+    const handle = (_: string, _n: number, work: typeof run) => {
+      run = work;
+    };
+    const pipeline = { add, handle };
+    const speech = { route: async () => ({ route: { model: 'test' } }), hear: async () => [] };
+    const settings = { onResume: () => {} };
+    const words = new Transcripts(
+      db,
+      storage,
+      speech as unknown as Speech,
+      settings as unknown as AiSettings,
+      pipeline as unknown as Pipeline,
+      { changed: () => {} } as unknown as Realtime,
+      whole,
+    );
+    await words.onApplicationBootstrap();
+    words.onApplicationShutdown();
+    const statuses = async (callId: string) =>
+      (await db.select().from(transcripts).where(eq(transcripts.callId, callId))).map((t) => t.status);
+
+    // The queue is quicker than the joining: before it, then in the middle of it.
+    for (const begun of [false, true]) {
+      const { call, rows } = await inParts();
+      const [part] = await rows();
+      let joining = Promise.resolve();
+      if (begun) {
+        await new Promise<void>((started) => {
+          vi.mocked(joinSounds).mockImplementationOnce(async (_parts, _ms, _music, to) => {
+            started();
+            await wait(200);
+            await writeFile(to, 'whole');
+          });
+          joining = whole.join(call.id);
+        });
+      }
+      add.mockClear();
+      await run(part!.id);
+      await joining;
+      const [one, ...others] = await rows();
+      expect(others, begun ? 'during the joining' : 'before the joining').toEqual([]);
+      expect(await statuses(call.id)).toEqual(['pending']);
+      expect(add.mock.calls, 'the whole is next').toEqual([['transcribe', one!.id]]);
+      await run(one!.id);
+      expect(await statuses(call.id)).toEqual(['done']);
+    }
+
+    const broken = await inParts();
+    vi.mocked(joinSounds).mockRejectedValueOnce(new Error('no ffmpeg'));
+    const [part] = await broken.rows();
+    await run(part!.id);
+    expect(await broken.rows()).toHaveLength(2);
+    expect((await statuses(broken.call.id)).sort()).toEqual(['done', 'pending']);
   });
 
   it('keeps nothing of a call refused while its parts were being joined', async () => {

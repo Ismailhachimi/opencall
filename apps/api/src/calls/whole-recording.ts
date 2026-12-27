@@ -70,6 +70,7 @@ export function breaksOf(
 @Injectable()
 export class WholeRecording implements OnApplicationBootstrap {
   private readonly log = new Logger(WholeRecording.name);
+  private readonly joining = new Map<string, Promise<void>>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -95,8 +96,19 @@ export class WholeRecording implements OnApplicationBootstrap {
     await this.eraser.recordings(joined);
   }
 
-  /** A failure leaves the parts as they are: they are played one after the other. */
+  /**
+   * One at a time for a call, and each looks again: the last part may have been finished meanwhile. When this is over,
+   * the parts are one recording, or stay as they are.
+   */
   async join(callId: string): Promise<void> {
+    const work = (this.joining.get(callId) ?? Promise.resolve()).then(() => this.makeOne(callId));
+    this.joining.set(callId, work);
+    await work;
+    if (this.joining.get(callId) === work) this.joining.delete(callId);
+  }
+
+  /** Never throws. A failure leaves the parts as they are: they are played one after the other. */
+  private async makeOne(callId: string): Promise<void> {
     try {
       const parts = await this.partsOf(this.db, callId);
       const [first] = parts;
