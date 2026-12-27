@@ -42,7 +42,7 @@ The first start builds everything and takes several minutes.
 | **Carriers**            | Twilio, with numbers bought from the app, any SIP trunk, and flat-rate lines that ask for a registration                                                              |
 | **The rest**            | Live view, silent listening, several organizations, four roles, webhooks, API, recordings on disk or on S3                                                            |
 
-In English and French, light and dark. Everything works without a language model: summaries and advice are optional, and the model can be Anthropic, a service compatible with OpenAI, or Ollama on your machine.
+In English and French, light and dark. Everything works without a language model: summaries, advice and the assistant are optional. Paste a key of Claude, OpenAI, Mistral or ElevenLabs, or use Ollama on your machine for the summaries.
 
 Not there yet: mobile apps, ready-made CRM links, text messages. See the [full comparison with Aircall](docs/features/README.md).
 

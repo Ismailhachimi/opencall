@@ -2,9 +2,9 @@
 
 What changes for people who use or host OpenCall. The format follows [Keep a Changelog](https://keepachangelog.com).
 
-## Unreleased
+## 0.2.0, 2026-12-27
 
-The second version: new interface, conversations turned into text, a knowledge base, a weekly report.
+New interface, conversations turned into text, a knowledge base, a weekly report, your own models and keys, and an assistant for the hours when nobody can answer. Not tried yet on the public phone network, nor with a real language model: [what is checked](docs/progress/STATUS.md).
 
 ### Read this before updating
 
@@ -28,9 +28,6 @@ The second version: new interface, conversations turned into text, a knowledge b
 - Your messages read by a voice of ElevenLabs or Mistral, that you listen to before choosing. All the messages can be read again at once
 - A pause after each conversation before the next call rings, if you want one: Settings, Organization. Callers wait with music, and anybody can end their own pause
 - The public page about calls names the companies whose software gets them
-- Fixed: a call that arrived at the very moment of the regular check, every 20 seconds, was hung up at once. Rare, but in every version so far
-- Fixed: two people who bought an included number at the same moment could both get an error
-- Fixed: a page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
 - Every message of the server is now in French too
 - Before any number, one click makes a made-up customer call you. A pretend number says that nobody can dial it
 - After a call, the message to the customer is already written: one sentence for each promise, each with its second to listen to. It opens in your own email or as a text, and never leaves by itself
@@ -51,7 +48,16 @@ The second version: new interface, conversations turned into text, a knowledge b
 - A device can ring while OpenCall is closed, once its owner says so: a phone in a pocket, a computer with no OpenCall page open. It needs https. On an iPhone, OpenCall is first added to the home screen
 - `make demo`: an invented company to look around
 
-## First version, 2026-12-26
+### Fixed
+
+- A call that arrived at the very moment of the regular check, every 20 seconds, was hung up at once. Rare, but in every version so far
+- Two people who bought an included number at the same moment could both get an error
+- A page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
+- Known flaws in the libraries that read web pages and archives: `domutils` and `adm-zip` updated
+
+## 0.1.0, 2026-12-26
+
+The first version.
 
 - Calls in the browser, shared numbers, opening hours, phone menu, greetings, voicemail, recording, transfers, silent listening
 - Team inbox, contacts, live view, analytics, webhooks and API

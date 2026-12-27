@@ -17,3 +17,7 @@ minimumReleaseAgeExclude:
 # drizzle-kit still brings an abandoned loader that asks for an esbuild with a known flaw (GHSA-67mh-4wv8-2f99).
 overrides:
   "@esbuild-kit/core-utils>esbuild": 0.25.12
+  # linkedom reads the web pages that people import: a hostile one could keep the server busy (GHSA-pvqx-4ghw-x6gp).
+  domutils: ^4.0.3
+  # Only used by an install script that we block. Newer than what onnxruntime-node asks for, for its known flaws.
+  adm-zip: ^0.6.1
