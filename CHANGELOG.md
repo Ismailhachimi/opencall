@@ -2,11 +2,15 @@
 
 What changes for people who use or host OpenCall. The format follows [Keep a Changelog](https://keepachangelog.com).
 
-## Unreleased
+## 0.2.2, 2026-12-27
 
 ### Fixed
 
 - With Dokploy, browsers and the carrier can reach the server at two addresses, `PUBLIC_IP` and `SIP_PUBLIC_IP`: the site and the sound of browsers can stay behind a VPN
+
+### New
+
+- A guide to keep OpenCall behind a VPN, with the script that closes its ports: `docs/runbooks/vpn.md`
 
 ## 0.2.1, 2026-12-27
 

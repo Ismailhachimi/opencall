@@ -2,7 +2,7 @@
 
 **Status:** not yet run on a public server. The files are valid and the public address setting was checked locally; HTTPS and a real carrier were not. Expect to adjust.
 
-With Dokploy, follow [dokploy.md](dokploy.md) instead.
+With Dokploy, follow [dokploy.md](dokploy.md) instead. For your team only, behind a VPN: [vpn.md](vpn.md).
 
 ## You need
 

@@ -68,4 +68,4 @@ Who speaks how long goes in `call_metrics`, only when private advice is on for t
 | 5070 udp         | SIP with carriers that want a registration, only with the profile `register` | your carrier only |
 | 10300-10500 udp  | Audio with them                                                              | your carrier      |
 
-200 RTP ports are enough for about 100 simultaneous phone calls.
+200 RTP ports are enough for about 100 simultaneous phone calls. Behind a VPN, only the last four are open, and to the carrier alone: [vpn.md](../runbooks/vpn.md).

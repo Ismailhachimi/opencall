@@ -51,7 +51,7 @@ class TwilioSilent extends BadRequestException {}
 /** Missing or unsuitable identity file, or address. */
 const PAPERS_REFUSED = new Set([21615, 21631, 21649, 21651]);
 
-/** Where Twilio sends calls from. https://www.twilio.com/docs/sip-trunking/ip-addresses */
+/** Where Twilio sends calls from. https://www.twilio.com/docs/sip-trunking/ip-addresses. Also in scripts/vpn-firewall.sh */
 export const TWILIO_SIGNALING = [
   '54.172.60.0/30',
   '54.244.51.0/30',

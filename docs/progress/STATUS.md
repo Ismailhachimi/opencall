@@ -4,19 +4,20 @@ Updated 2026-12-27. **The second version works on one machine, against a simulat
 
 ## How it was checked
 
-| Check                                                          | Result                                                                               |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Unit tests (`make check`), database tests included             | 645 pass                                                                             |
-| End-to-end scenarios (`make e2e`), real SIP calls              | 183 pass, on 2026-12-27, in 9 minutes                                                |
-| Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                             |
-| Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it             |
-| Review by other eyes: server (24 faults), screens (32 faults)  | all corrected, with tests where possible                                             |
-| Every page read again as an agent, a supervisor and an owner   | wrong numbers, dead buttons, words that differ: corrected, with tests where possible |
-| Five people erased by number, in the demonstration             | no trace of the number in any table                                                  |
-| Private advice                                                 | no route, export, webhook or key gives it                                            |
-| 20,000 contacts                                                | found in 3 to 37 ms                                                                  |
-| 200,000 invented calls, on a laptop, without summaries         | report in 62 ms; 95,577 old calls deleted in 8.6 s, without blocking the server      |
-| Dokploy file, first version, started behind a real Traefik     | site and API answer. Not repeated since                                              |
+| Check                                                          | Result                                                                                                      |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Unit tests (`make check`), database tests included             | 645 pass                                                                                                    |
+| End-to-end scenarios (`make e2e`), real SIP calls              | 183 pass, on 2026-12-27, in 9 minutes                                                                       |
+| Real speech to text, French and English (`@speech`, on demand) | 12 of 12 calls written on the right side                                                                    |
+| Update of a first version that holds calls and a recording     | starts with the old settings file, nothing lost, 15 scenarios pass on it                                    |
+| Review by other eyes: server (24 faults), screens (32 faults)  | all corrected, with tests where possible                                                                    |
+| Every page read again as an agent, a supervisor and an owner   | wrong numbers, dead buttons, words that differ: corrected, with tests where possible                        |
+| Five people erased by number, in the demonstration             | no trace of the number in any table                                                                         |
+| Private advice                                                 | no route, export, webhook or key gives it                                                                   |
+| 20,000 contacts                                                | found in 3 to 37 ms                                                                                         |
+| 200,000 invented calls, on a laptop, without summaries         | report in 62 ms; 95,577 old calls deleted in 8.6 s, without blocking the server                             |
+| Dokploy file, first version, started behind a real Traefik     | site and API answer. Not repeated since                                                                     |
+| Behind a VPN: two addresses, and the firewall script           | 11 simulated calls with two addresses; the script against an imitated carrier and stranger. No real VPN yet |
 
 **The [assistant](../architecture/assistant.md) was tried with an imitated language model**: its answers are written in advance, and come at the speed of a small real one. The rest was real: SIP calls from the simulator, LiveKit, Piper, and Parakeet for the measures below. The end-to-end scenarios imitate the hearing too. From the end of the caller's voice to the first sound of the answer: 1.26 s in the middle, 1.41 s for the slow turns, over 24 turns and 4 calls at once ([details](../decisions/0015-assistant.md)). Real calls check the request in the morning list, the star key, an interruption, a hang-up, two callers at once, and the voicemail after a refused key, a slow model, no money left and a worker that dies.
 

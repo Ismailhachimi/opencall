@@ -2,6 +2,8 @@
 
 **Status:** `compose.dokploy.yaml` was started locally behind a real Traefik, next to another project using the same service names. Pages, sign-up, WebSocket and LiveKit signalling worked. Not yet run on a real Dokploy, and no call was made through this setup.
 
+To keep it for your team only, read [vpn.md](vpn.md) first.
+
 ## You need
 
 - A VPS with 2 cores, 4 GB of memory free, a public IPv4. Building also needs about 10 GB of disk
@@ -31,16 +33,16 @@ On your computer, in the project. It prints the settings with new secrets and sa
 
 Keep a copy in your password manager. Replacing `APP_SECRET` later means connecting carriers again.
 
-| Variable                     | Leave empty if                                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `SMTP_URL`, `EMAIL_FROM`     | You send invitation links yourself. There is then no password reset                                   |
-| `MANAGED_TWILIO_*`           | Each organization connects its own Twilio. Otherwise **your account pays**                            |
-| `SIP_PUBLIC_IP`              | People and the carrier reach the server at the same address. Otherwise: [behind a VPN](#behind-a-vpn) |
-| `COMPOSE_PROFILES`           | Your carrier does not want a registration. Otherwise `register`                                       |
-| `OPEN_SIGNUP`                | Keep `false`: people come by invitation                                                               |
-| `MISTRAL_API_KEY` and others | Each organization connects its own keys. Otherwise see [analysis.md](analysis.md)                     |
-| `SPEECH_URL`, `SPEECH_KEY`   | Calls are not turned into text. Otherwise see [speech.md](speech.md)                                  |
-| `S3_BUCKET`                  | Recordings stay on the disk. Otherwise: [storage.md](storage.md)                                      |
+| Variable                     | Leave empty if                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `SMTP_URL`, `EMAIL_FROM`     | You send invitation links yourself. There is then no password reset                      |
+| `MANAGED_TWILIO_*`           | Each organization connects its own Twilio. Otherwise **your account pays**               |
+| `SIP_PUBLIC_IP`              | People and the carrier reach the server at the same address. Otherwise: [vpn.md](vpn.md) |
+| `COMPOSE_PROFILES`           | Your carrier does not want a registration. Otherwise `register`                          |
+| `OPEN_SIGNUP`                | Keep `false`: people come by invitation                                                  |
+| `MISTRAL_API_KEY` and others | Each organization connects its own keys. Otherwise see [analysis.md](analysis.md)        |
+| `SPEECH_URL`, `SPEECH_KEY`   | Calls are not turned into text. Otherwise see [speech.md](speech.md)                     |
+| `S3_BUCKET`                  | Recordings stay on the disk. Otherwise: [storage.md](storage.md)                         |
 
 ## 3. Create the application
 
@@ -64,19 +66,6 @@ Keep a copy in your password manager. Replacing `APP_SECRET` later means connect
 | It rings, no sound in the browser        | 7882 udp closed, or wrong `PUBLIC_IP`              |
 | Browser is fine, the phone hears nothing | 10000-10200 udp closed                             |
 | Deploy fails on a port                   | Another service of the VPS uses 5060, 7881 or 7882 |
-
-## Behind a VPN
-
-The whole site can stay private: no outside service calls it over HTTP. Only the page for customers about recording is then out of their reach: give the address of your own page in Settings, Recording and privacy.
-
-The sound of browsers does not go through Traefik. It goes to `PUBLIC_IP`, the carrier to `SIP_PUBLIC_IP`:
-
-```ini
-PUBLIC_IP=100.64.0.1
-SIP_PUBLIC_IP=203.0.113.10
-```
-
-The first is the address of the server in the VPN: 7881 and 7882 then stay closed on the internet. The second is its public address, needed as soon as a carrier is connected: Twilio is told to send its calls there. Set it **before** connecting Twilio.
 
 ## Changing it
 
