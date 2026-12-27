@@ -14,9 +14,9 @@ import { Button } from '@/ui/kit';
 import { run } from './run';
 import { recording, usePhone } from './store';
 
-export function useCaptureName(capture: CallCapture) {
+export function useCaptureName(capture: CallCapture, failed: boolean) {
   const t = useT();
-  if (capture === 'recording') return t('Recorded', 'Enregistré');
+  if (capture === 'recording' && !failed) return t('Recording', 'Appel enregistré');
   if (capture === 'paused') return t('Paused', 'En pause');
   return t('Not recorded', 'Non enregistré');
 }
@@ -70,7 +70,7 @@ function Gap({ gap, numberId, admin }: { gap: RecordingGap; numberId?: string; a
 
 export function RecordingPanel({ call, onDone }: { call: Current; onDone: () => void }) {
   const t = useT();
-  const { capture, noticeGiven } = call;
+  const { capture, noticeGiven, recordingFailed } = call;
   const busy = usePhone((s) => s.busy);
   /** Closes at once: the panel would offer the opposite, at the same place, before it closes. */
   const act = (action: Parameters<typeof recording>[0]) => {
@@ -86,13 +86,29 @@ export function RecordingPanel({ call, onDone }: { call: Current; onDone: () => 
   return (
     <div className="grid gap-3 p-4">
       {call.recordingGap && <Gap gap={call.recordingGap} numberId={call.number?.id} admin={admin} />}
-      {capture === 'recording' && (
+      {capture === 'recording' && recordingFailed && (
+        <>
+          <p>{t('The recorder did not start.', 'L’enregistreur n’a pas démarré.')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={() => act('start')}>
+              {t('Try again', 'Réessayer')}
+            </Button>
+            {refuse}
+          </div>
+        </>
+      )}
+      {capture === 'recording' && !recordingFailed && (
         <>
           <p>
-            {t(
-              'Pause while the customer gives a card number or anything private.',
-              'Mettez en pause pendant un numéro de carte ou une information privée.',
-            )}
+            {call.onHold
+              ? t(
+                  'The recording goes on, with the music that they hear. What is said during the hold is not kept.',
+                  'L’enregistrement continue, avec la musique que la personne entend. Ce qui se dit pendant l’attente n’est pas gardé.',
+                )
+              : t(
+                  'Pause while the customer gives a card number or anything private.',
+                  'Mettez en pause pendant un numéro de carte ou une information privée.',
+                )}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => act('pause')}>

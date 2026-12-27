@@ -20,7 +20,9 @@ stateDiagram-v2
 ```
 
 - `planCapture` decides once, when the call starts. The random share is drawn there.
-- `captureNow` says what is true at this moment. A hold, a transfer or a colleague who is never recorded interrupts the recording without changing the decision, so it goes on by itself afterwards. A pause made by a person stays.
+- `captureNow` is what people read. On hold it still says `recording`: the recording of the call goes on, with the time and the music of the hold. `paused` only means that a person paused it, and it stays so after a hold.
+- `shouldRecord` tells the recorder to stop during a hold, a transfer or the call of a colleague who is never recorded: nothing said then is written. It starts again by itself.
+- If the recorder does not start, `recordingFailed` says so to the person on the phone, who can try again.
 - `syncRecorder` in the engine compares the two with the recorder and starts or stops it, one step at a time per call. It can run twice or late.
 - If the notice could not be played, the call goes on and is not recorded.
 

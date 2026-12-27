@@ -2,6 +2,15 @@
 
 What changes for people who use or host OpenCall. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## Unreleased
+
+### Fixed
+
+- During a recorded call, a red lamp blinks beside the voices, and a red line runs under all that is recorded
+- A recorded call put on hold said "Paused" and offered to record again, though its recording goes on
+- Mute pressed at the very moment when a hold ends is no longer lost
+- When the recorder does not start, the bar says so, and one click tries again
+
 ## 0.2.0, 2026-12-27
 
 New interface, conversations turned into text, a knowledge base, a weekly report, your own models and keys, and an assistant for the hours when nobody can answer. Not tried yet on the public phone network, nor with a real language model: [what is checked](docs/progress/STATUS.md).

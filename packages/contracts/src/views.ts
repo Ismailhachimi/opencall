@@ -272,6 +272,8 @@ export interface LiveState {
         noticeGiven: boolean;
         /** What to change on the number so that its calls can be recorded. */
         recordingGap: RecordingGap | null;
+        /** It should be recorded, and the recorder does not work. */
+        recordingFailed: boolean;
         /** A recording of this call would be turned into text: the sentence says it. */
         transcribed: boolean;
         /** Page of the knowledge base chosen for this number. */

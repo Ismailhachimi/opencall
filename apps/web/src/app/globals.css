@@ -162,6 +162,13 @@
   --text-timer: 22px;
   --text-timer--line-height: 28px;
 
+  --animate-lamp: lamp 1.2s ease-in-out infinite;
+  @keyframes lamp {
+    50% {
+      opacity: 0.2;
+    }
+  }
+
   --radius-*: initial;
   --radius-sm: 2px; /* marks, checkboxes, switch thumb */
   --radius-md: 3px; /* every control and dialog */

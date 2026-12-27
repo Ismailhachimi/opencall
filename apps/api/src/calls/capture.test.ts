@@ -39,7 +39,7 @@ describe('what happens now', () => {
   it('records a conversation', () => expect(shouldRecord(now)).toBe(true));
   it('stops on hold and during a consultation, without forgetting the decision', () => {
     expect(shouldRecord({ ...now, onHold: true })).toBe(false);
-    expect(captureNow({ ...now, onHold: true })).toBe('paused');
+    expect(captureNow(now), 'the recording of the call goes on').toBe('recording');
   });
   it('stays paused after a hold if somebody paused it', () => {
     expect(captureNow({ ...now, capture: 'paused' })).toBe('paused');

@@ -914,14 +914,17 @@ export class CallEngine implements OnApplicationBootstrap {
 
   /** Answers only when the recorder has obeyed: somebody may be about to say a card number. */
   private async changeRecording(callId: string, fn: Parameters<CallEngine['change']>[1]) {
-    await this.change(callId, async (tx, call, fx) => {
+    const agentId = await this.change(callId, async (tx, call, fx) => {
       await fn(tx, call, fx);
       fx.tell(call.agentId);
+      return call.agentId;
     });
     await this.syncRecorder(callId).catch((error) => {
       this.log.error(`Recorder of call ${callId}: ${error}`);
       throw new ServiceUnavailableException('The recorder did not answer. Try again');
     });
+    // Only now is it known whether the recorder started.
+    if (agentId) await this.pushLive([agentId]);
   }
 
   private async neverRecorded(tx: Tx | Db, call: Call): Promise<boolean> {
@@ -1380,7 +1383,10 @@ export class CallEngine implements OnApplicationBootstrap {
     if (!call) return;
     // Refused while this file was being written.
     if (kind === 'call' && call.capture === 'refused') return this.syncRecorder(callId);
-    if (kind === 'call' && !ready) await this.recorder.forgetEmpty(callId);
+    if (kind === 'call' && !ready) {
+      await this.recorder.forgetEmpty(callId);
+      if (call.agentId && call.status !== 'ended') await this.pushLive([call.agentId]);
+    }
     // The recorder ended by itself, or resuming found the old file still open: the conversation goes on in another.
     if (kind === 'call' && ready) await this.syncRecorder(callId).catch((e) => this.log.error(e));
     if (kind === 'voicemail') {

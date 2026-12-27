@@ -29,7 +29,7 @@ A **precision instrument**, for people who are on the phone all day: controls st
 5. **Help the person, never grade them.** No score, no ranking.
 6. **It works with nothing recorded.** Recording is off by default: look at every screen that way too.
 7. Flat areas touch and share a 1 px line. An `ink` line opens a section, a `rule` line separates rows. No card, shadow, gradient or transparency.
-8. Nothing moves except the live trace, the timer and the playhead.
+8. Nothing moves except the live trace, the red lamp of a recording, the timer and the playhead.
 
 ## Tokens
 

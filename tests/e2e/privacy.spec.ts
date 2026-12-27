@@ -172,7 +172,7 @@ test('pausing leaves no trace of what is said, and a hold pauses by itself', asy
   await wait(3000);
 
   await hold(true);
-  expect(await capture()).toBe('paused');
+  expect(await capture(), 'a hold is part of the recording').toBe('recording');
   await wait(3000);
   await hold(false);
   expect(await capture()).toBe('recording');

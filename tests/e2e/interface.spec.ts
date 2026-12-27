@@ -44,11 +44,19 @@ test('a call without the mouse: controls come with the call, and none moves', as
   await expect(status).toHaveText('On hold');
   expect(await places(page), 'on hold').toEqual(talking);
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveAttribute('aria-pressed', 'true');
+  // The server says that the hold is over before it answers our request. Mute must not wait for that answer.
+  await page.route('**/hold', async (route) => {
+    const response = await route.fetch();
+    await page.waitForTimeout(1500);
+    await route.fulfill({ response });
+  });
   await page.keyboard.press('h');
   await expect(status).toHaveText('In conversation');
   await page.keyboard.press('m');
   await expect(page.getByRole('button', { name: 'Muted' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('m');
+  await expect(page.getByRole('button', { name: 'Hold' }), 'the answer has come').toBeEnabled();
+  await page.unroute('**/hold');
 
   // The first free colleague that matches: type, then Enter to talk first.
   await expect(page.getByRole('button', { name: 'Transfer' })).toBeEnabled();
@@ -369,7 +377,7 @@ test('recording from the bar: told, paused, resumed, then refused', async ({ wor
   const capture = async () => (await world.live()).current?.capture;
 
   await page.getByRole('button', { name: 'Told, record' }).click();
-  const key = page.getByRole('region', { name: 'Phone' }).getByRole('button', { name: 'Recorded' });
+  const key = page.getByRole('region', { name: 'Phone' }).getByRole('button', { name: 'Recording' });
   await expect(key).toBeVisible();
   await expect(page.getByRole('button', { name: 'Told, record' })).toHaveCount(0);
 

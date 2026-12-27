@@ -24,21 +24,22 @@ export function planCapture(call: {
 
 interface Situation {
   capture: CallCapture;
-  onHold: boolean;
   /** The person holding the call is never recorded. */
   neverRecord: boolean;
 }
 
 /**
- * What is true at this moment. `calls.capture` keeps what was decided; a hold or a transfer interrupts the
- * recording without changing the decision, so that it goes on by itself, or stays paused if somebody paused it.
+ * What people read. `calls.capture` keeps what was decided. A hold does not change it: the recording of the call goes
+ * on, with the time and the music of the hold. `paused` only means that somebody paused it.
  */
-export function captureNow({ capture, onHold, neverRecord }: Situation): CallCapture {
+export function captureNow({ capture, neverRecord }: Situation): CallCapture {
   if (capture === 'refused') return 'refused';
-  if (neverRecord) return 'none';
-  return capture === 'recording' && onHold ? 'paused' : capture;
+  return neverRecord ? 'none' : capture;
 }
 
-/** Must the recorder be running? Never while two colleagues talk before a transfer: the call is then on hold. */
-export const shouldRecord = (s: Situation & { talking: boolean }) =>
-  s.talking && captureNow(s) === 'recording';
+/**
+ * Must the recorder be running? Never on hold, where people do not know that they are heard, nor while two colleagues
+ * talk before a transfer: the call is then on hold too.
+ */
+export const shouldRecord = (s: Situation & { onHold: boolean; talking: boolean }) =>
+  s.talking && !s.onHold && captureNow(s) === 'recording';

@@ -2,6 +2,7 @@
 import { formatPhone, type MemberPresence } from '@opencall/contracts';
 import {
   Circle,
+  CircleAlert,
   CircleDot,
   CirclePause,
   Grid3x3,
@@ -291,6 +292,8 @@ interface KeyView {
   tone?: string;
   /** Cannot be used now. */
   off: boolean;
+  /** The server is answering. Only for a key that asks it: a lost press on Mute, and people hear what they should not. */
+  waits?: boolean;
   /** Something is on: the key is inverted. */
   pressed?: boolean;
   /** Opens a panel. */
@@ -300,9 +303,10 @@ interface KeyView {
 
 function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) => void): KeyView[] {
   const t = useT();
-  const { mode, current, muted, here } = useCallState();
+  const { mode, current, muted, here, busy, audio } = useCallState();
   const capture = current?.capture ?? 'none';
-  const name = useCaptureName(capture);
+  const failed = !!current?.recordingFailed;
+  const name = useCaptureName(capture, failed);
   const talking = mode === 'talking' || mode === 'held';
   const admin = useCan('admin');
   /** Nothing can be recorded, and something can be done about it: the panel says what. */
@@ -313,8 +317,20 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
     name: 'recording',
     label: name,
     shortcut: 'R',
-    icon: capture === 'recording' ? CircleDot : capture === 'paused' ? CirclePause : Circle,
-    tone: capture === 'recording' ? 'text-bar-rec' : capture === 'paused' ? 'text-signal' : undefined,
+    icon: failed
+      ? CircleAlert
+      : capture === 'recording'
+        ? CircleDot
+        : capture === 'paused'
+          ? CirclePause
+          : Circle,
+    tone:
+      failed || capture === 'paused'
+        ? 'text-signal'
+        : capture === 'recording'
+          ? // On a phone there is no room for the lamp: the key blinks in its place.
+            'text-bar-rec max-lg:animate-lamp'
+          : undefined,
     off: !here || !talking || (capture === 'none' && !gap) || capture === 'refused',
     open: panel === 'recording',
     act: toggle('recording'),
@@ -325,6 +341,8 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
     shortcut: 'M',
     icon: muted ? MicOff : Mic,
     off: !here,
+    // While it connects, the microphone is closed and opened by itself.
+    waits: audio === 'connecting',
     pressed: muted,
     act: () => run(phone.toggleMute),
   };
@@ -334,6 +352,7 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
     shortcut: 'H',
     icon: held ? Play : Pause,
     off: !here || !talking || !!current?.transfer,
+    waits: busy,
     pressed: held,
     act: () => run(() => phone.hold(!current?.onHold)),
   };
@@ -355,8 +374,7 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
     open: panel === 'transfer',
     act: toggle('transfer'),
   };
-  const busy = phone.usePhone((s) => s.busy);
-  const on = (key: KeyView) => !key.off && !busy;
+  const on = (key: KeyView) => !key.off && !key.waits;
   useShortcut('M', mute.act, on(mute));
   useShortcut('H', hold.act, on(hold));
   useShortcut('K', digits.act, on(digits));
@@ -371,8 +389,7 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   ];
 }
 
-function Key({ label, shortcut, icon: Icon, tone, off, pressed, open, act }: KeyView) {
-  const busy = phone.usePhone((s) => s.busy);
+function Key({ label, shortcut, icon: Icon, tone, off, waits, pressed, open, act }: KeyView) {
   const look = off
     ? 'text-on-bar-soft'
     : pressed || open
@@ -385,7 +402,7 @@ function Key({ label, shortcut, icon: Icon, tone, off, pressed, open, act }: Key
         aria-keyshortcuts={shortcut}
         aria-pressed={pressed}
         aria-expanded={open}
-        disabled={off || busy}
+        disabled={off || waits}
         onClick={act}
         className={`flex min-w-0 flex-col items-center justify-center gap-1 border-l border-bar-line text-sm max-xl:text-xs max-lg:flex-1 max-lg:first:border-l-0 lg:w-15 lg:shrink-0 xl:w-18 ${look}`}
       >
@@ -442,14 +459,46 @@ function Middle() {
       )
     );
   }
-  if (mode === 'held') {
-    return (
-      <Two under={<HoldTime call={current!} />}>
-        {t('They hear music, and not you.', 'La personne entend une musique, pas vous.')}
-      </Two>
-    );
-  }
-  return here ? <Trace callId={current!.id} /> : null;
+  const held = mode === 'held';
+  const recorded = current!.capture === 'recording' && !current!.recordingFailed;
+  return (
+    <>
+      <Lamp call={current!} />
+      {held && <Two under={<HoldTime call={current!} />}>{t('They hear the music', 'La musique joue')}</Two>}
+      {here && (
+        <Trace
+          callId={current!.id}
+          held={held}
+          recorded={recorded}
+          // Beside the words if there is room for both.
+          className={held ? 'hidden min-w-24 @xs:block' : ''}
+        />
+      )}
+    </>
+  );
+}
+
+/** The red lamp of a recorder. It stays on during a hold, which is part of the recording. */
+function Lamp({ call }: { call: NonNullable<ReturnType<typeof useCallState>['current']> }) {
+  const t = useT();
+  if (call.capture !== 'recording' && call.capture !== 'paused') return null;
+  const on = call.capture === 'recording' && !call.recordingFailed;
+  return (
+    <span
+      data-testid="lamp"
+      className={`flex shrink-0 items-center gap-2 font-semibold ${on ? 'text-bar-rec' : 'text-signal'}`}
+    >
+      <span
+        aria-hidden
+        className={`size-3 rounded-full ${on ? 'animate-lamp bg-bar-rec' : 'border-2 border-signal'}`}
+      />
+      {on
+        ? 'REC'
+        : call.recordingFailed
+          ? t('Not recording', 'Rien n’est enregistré')
+          : t('REC paused', 'REC en pause')}
+    </span>
+  );
 }
 
 /** How long they have been waiting this time. The other clock is the one of the whole call. */

@@ -171,7 +171,7 @@ export class CallViews {
       capture:
         call.status === 'ended'
           ? call.capture
-          : captureNow({ capture: call.capture, onHold: call.onHold, neverRecord: !!r.neverRecord }),
+          : captureNow({ capture: call.capture, neverRecord: !!r.neverRecord }),
       why: reasons.get(call.id)?.text ?? null,
       whyKind: reasons.get(call.id)?.kind ?? null,
       whyAt: reasons.get(call.id)?.at.toISOString() ?? null,
@@ -339,6 +339,9 @@ export class CallViews {
         guidePath: numbers.guidePath,
         recordMode: numbers.recordMode,
         hasNotice: sql<boolean>`exists (select 1 from ${prompts} where ${prompts.numberId} = ${numbers.id} and ${prompts.kind} = 'notice')`,
+        lastPart: sql<
+          string | null
+        >`(select ${recordings.status} from ${recordings} where ${recordings.callId} = ${calls.id} and ${recordings.kind} = 'call' order by ${recordings.createdAt} desc limit 1)`,
         transcribed: sql<boolean>`coalesce(${privacySettings.transcription} and ${numbers.analyseCalls}, false)`,
       })
       .from(calls)
@@ -355,6 +358,7 @@ export class CallViews {
               direction: call.direction,
             })
           : null,
+      recordingFailed: call.capture === 'recording' && row?.lastPart === 'failed',
       guidePath: row?.guidePath ?? null,
       transcribed: row?.transcribed ?? false,
     };

@@ -128,7 +128,14 @@ test('during a call the voice of the customer is drawn, and no recording pushes 
   await expect.poll(() => bars('us'), { message: 'our side' }).toBeGreaterThan(5);
 
   const { id } = (await world.live()).current!;
+  const lamp = page.getByTestId('lamp');
+  const tape = async () => (await page.getByTestId('live-tape').getAttribute('d')) ?? '';
+  const start = (path: string) => Number(/M([\d.]+)/.exec(path)?.[1]);
+  await expect(lamp).toHaveCount(0);
+  expect(await tape(), 'nothing is recorded yet').toBe('');
+  await wait(1500);
   await world.recorder(id, 'start');
+  await expect(lamp).toHaveText('REC');
   await wait(1500);
   const top = async () => (await page.getByLabel('New note').boundingBox())!.y;
   const at = await top();
@@ -138,13 +145,22 @@ test('during a call the voice of the customer is drawn, and no recording pushes 
   ] as const) {
     await page.keyboard.press(press);
     await expect(status(page)).toHaveText(then);
+    await expect(lamp, 'a hold is part of the recording').toHaveText('REC');
+    await expect(page.getByRole('button', { name: 'Recording', exact: true })).toBeVisible();
     await wait(1200);
   }
   expect((await detail(world, id)).recordings.length).toBe(2);
   // What was drawn before the hold is still there, and the hold is marked.
-  const first = async () => Number(/M([\d.]+)/.exec((await drawn('them').getAttribute('d')) ?? '')?.[1]);
-  const mark = /M([\d.]+)/.exec((await page.getByTestId('live-hold').getAttribute('d')) ?? '');
-  expect(await first(), 'the voice from before the hold').toBeLessThan(Number(mark?.[1]));
+  const voice = start((await drawn('them').getAttribute('d')) ?? '');
+  const red = await tape();
+  const held = start((await page.getByTestId('live-hold').getAttribute('d')) ?? '');
+  expect(voice, 'the voice from before the recording').toBeLessThan(start(red));
+  expect(start(red), 'recorded before the hold').toBeLessThan(held);
+  expect(red.split('M').length - 1, 'one red line, hold included').toBe(1);
+  await world.recorder(id, 'pause');
+  await expect(lamp).toHaveText('REC paused');
+  await world.recorder(id, 'resume');
+  await expect(lamp).toHaveText('REC');
   expect(await top()).toBe(at);
   await expect(sheet(page).getByText('Recording')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hang up' }).click();

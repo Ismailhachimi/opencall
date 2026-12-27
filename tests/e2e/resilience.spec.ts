@@ -97,6 +97,34 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
+test('the recorder is down: the bar says so, and one click tries again', async ({ world }) => {
+  await world.addNumber({ recordMode: 'manual' });
+  const page = await world.sit(world.owner);
+  await world.ring();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click();
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  const { id } = (await world.live()).current!;
+  const phone = page.getByRole('region', { name: 'Phone' });
+  docker('stop', '-t', '0', 'opencall-e2e-egress-1');
+  try {
+    await world.recorder(id, 'start');
+    await expect(page.getByTestId('lamp')).toHaveText('Not recording');
+    await phone.getByRole('button', { name: 'Not recorded' }).click();
+    await expect(phone.getByText('The recorder did not start.')).toBeVisible();
+  } finally {
+    docker('start', 'opencall-e2e-egress-1');
+  }
+  await expect(async () => {
+    const again = page.getByRole('button', { name: 'Try again' });
+    if (!(await again.isVisible())) await phone.getByRole('button', { name: 'Not recorded' }).click();
+    await again.click({ timeout: 2000 });
+    await expect(page.getByTestId('lamp')).toHaveText('REC', { timeout: 6000 });
+  }).toPass({ timeout: 60_000 });
+  await wait(2500);
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  await world.lastCall((c) => c.recordings.some((r) => r.status === 'ready'));
+});
+
 test('a number that recorded every call before an update goes on, with a notice', async ({ world }) => {
   await world.addNumber();
   // As the first version left it: neither a notice nor a reason.
