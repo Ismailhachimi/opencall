@@ -21,7 +21,7 @@ It speaks English (Penhallow Lighting, London). `DEMO_LANGUAGE=fr make demo` rep
 
 It refuses to run unless `SIMULATOR=true` and `APP_URL` is this machine. Two runs on the same day give the same calls. The recordings are a hum, and only the 150 latest have one.
 
-The report tests need a database of their own, which they fill: `TEST_DATABASE_URL=postgres://... pnpm test`.
+Some tests need Postgres and are skipped without it: `TEST_DATABASE_URL=postgres://... pnpm test`. Each test file gets a new database on that server, deleted at the end.
 
 ## Pictures of the docs
 

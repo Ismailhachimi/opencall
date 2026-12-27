@@ -1,3 +1,5 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { globalSetup: './test/database.ts' } });
+export default defineConfig({
+  test: { globalSetup: './test/database.ts', setupFiles: './test/own-database.ts' },
+});
