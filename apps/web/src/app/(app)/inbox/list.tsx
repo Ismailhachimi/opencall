@@ -24,9 +24,10 @@ import { AnnounceOffer } from '../announce';
 import { PretendCall, useCanPretend } from '../settings/numbers/pretend-call';
 import { isWaiting, useMarkAllDone } from './actions';
 import { FirstSteps } from './first-steps';
+import { RecordingStopped, WhatIsRecorded } from './recording';
 import { CallRow, CurrentRow, PersonRow, PromiseRow } from './rows';
 
-type View = 'todo' | 'missed' | 'voicemail' | 'all' | 'archived';
+type View = 'todo' | 'missed' | 'voicemail' | 'recorded' | 'all' | 'archived';
 
 export function CallList({
   selected,
@@ -121,14 +122,19 @@ export function CallList({
             ? t('No match', 'Aucun résultat')
             : groups
               ? t('Nothing to do', 'Rien à traiter')
-              : t('Nothing here', 'Rien ici')
+              : view === 'recorded'
+                ? t('No recorded call', 'Aucun appel enregistré')
+                : t('Nothing here', 'Rien ici')
         }
       >
-        {groups &&
+        {groups ? (
           t(
             'Every call that ends lands here until someone marks it done.',
             'Chaque appel terminé arrive ici jusqu’à ce que quelqu’un le marque comme traité.',
-          )}
+          )
+        ) : view === 'recorded' && !asked ? (
+          <WhatIsRecorded />
+        ) : null}
       </Empty>
     );
   } else {
@@ -248,6 +254,7 @@ export function CallList({
                 { key: 'todo', label: t('To handle', 'À traiter') },
                 { key: 'missed', label: t('Missed', 'Manqués') },
                 { key: 'voicemail', label: t('Voicemail', 'Messagerie') },
+                { key: 'recorded', label: t('Recorded', 'Enregistrés') },
                 { key: 'all', label: t('All', 'Tous') },
                 { key: 'archived', label: t('Done', 'Traités') },
               ]}
@@ -309,6 +316,7 @@ export function CallList({
         )}
         {view === 'todo' && !searching && (
           <>
+            <RecordingStopped />
             <AnnounceOffer />
             <FirstSteps />
           </>

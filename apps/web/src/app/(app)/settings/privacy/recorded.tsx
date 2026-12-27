@@ -1,5 +1,5 @@
 'use client';
-import type { NumberView } from '@opencall/contracts';
+import { type NumberView, recordingGap } from '@opencall/contracts';
 import Link from 'next/link';
 import { percent } from '@/lib/format';
 import { type Language, type T, useLanguage, useT } from '@/lib/i18n';
@@ -17,14 +17,16 @@ export const modeName = (n: NumberView, t: T, language: Language) =>
     all: t('Every call', 'Tous les appels'),
   })[n.recordMode];
 
-/** Without a notice the server does not record who calls, whatever was chosen. The editor of the number says the same. */
-export const noticeMissing = (n: NumberView) =>
-  ['sample', 'all'].includes(n.recordMode) && !n.prompts.some((p) => p.kind === 'notice');
-export const noticeMissingText = (t: T) =>
-  t(
-    'the notice is missing, so incoming calls are not recorded',
-    'l’annonce manque, donc les appels reçus ne sont pas enregistrés',
-  );
+/** What keeps the server from recording, whatever was chosen. The editor of the number says the same. */
+export function gapText(n: NumberView, t: T): string | null {
+  const gap = recordingGap({ ...n, hasNotice: n.prompts.some((p) => p.kind === 'notice') });
+  if (gap === 'notice')
+    return t(
+      'the notice is missing, so incoming calls are not recorded',
+      'l’annonce manque, donc les appels reçus ne sont pas enregistrés',
+    );
+  return null;
+}
 
 /** Number by number, what is recorded. Changed in the settings of each number. */
 export function Recorded() {
@@ -48,7 +50,7 @@ export function Recorded() {
               </span>
               <span className={`min-w-0 flex-1 ${n.recordMode === 'off' ? 'text-soft' : ''}`}>
                 {modeName(n, t, language)}
-                {noticeMissing(n) && <span className="text-wait">, {noticeMissingText(t)}</span>}
+                {gapText(n, t) && <span className="text-wait">, {gapText(n, t)}</span>}
               </span>
               <Link
                 href={`/settings/numbers?number=${n.id}`}

@@ -97,6 +97,7 @@ export class CallsController {
       todo: and(isNull(calls.archivedAt), q.view === 'todo' ? await this.leftToFile(ctx) : undefined),
       missed: and(eq(calls.direction, 'inbound'), unanswered),
       voicemail: eq(calls.outcome, 'voicemail'),
+      recorded: this.views.recorded(ctx),
       archived: isNotNull(calls.archivedAt),
     };
     const list = await this.views.find(

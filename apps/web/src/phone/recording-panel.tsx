@@ -1,8 +1,15 @@
 'use client';
-import { type CallCapture, companyLanguage, type LiveState, spokenNotice } from '@opencall/contracts';
+import {
+  type CallCapture,
+  companyLanguage,
+  type LiveState,
+  type RecordingGap,
+  spokenNotice,
+} from '@opencall/contracts';
+import Link from 'next/link';
 import { french } from '@/lib/french';
 import { useT } from '@/lib/i18n';
-import { useMe } from '@/lib/queries';
+import { useCan, useMe } from '@/lib/queries';
 import { Button } from '@/ui/kit';
 import { run } from './run';
 import { recording, usePhone } from './store';
@@ -32,6 +39,35 @@ export function Notice({ call, className }: { call: Current; className?: string 
   );
 }
 
+/** The number is not ready to record. Said during the call, because that is when people look for it. */
+function Gap({ gap, numberId, admin }: { gap: RecordingGap; numberId?: string; admin: boolean }) {
+  const t = useT();
+  return (
+    <>
+      <p>
+        {gap === 'off'
+          ? t('This number does not record calls.', 'Ce numéro n’enregistre pas les appels.')
+          : t(
+              'This number has no notice that callers hear: calls received are not recorded.',
+              'Ce numéro n’a pas d’annonce pour prévenir l’appelant : les appels reçus ne sont pas enregistrés.',
+            )}
+      </p>
+      {admin && numberId ? (
+        <Link href={`/settings/numbers?number=${numberId}`} className="link justify-self-start">
+          {t('Change it for the next calls', 'Changer pour les prochains appels')}
+        </Link>
+      ) : (
+        <p className="text-sm text-soft">
+          {t(
+            'An admin can change it, in Settings, Numbers.',
+            'Un admin peut le changer, dans Réglages, Numéros.',
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function RecordingPanel({ call, onDone }: { call: Current; onDone: () => void }) {
   const t = useT();
   const { capture, noticeGiven } = call;
@@ -46,8 +82,10 @@ export function RecordingPanel({ call, onDone }: { call: Current; onDone: () => 
       {t('Do not record this call', 'Ne pas enregistrer cet appel')}
     </Button>
   );
+  const admin = useCan('admin');
   return (
     <div className="grid gap-3 p-4">
+      {call.recordingGap && <Gap gap={call.recordingGap} numberId={call.number?.id} admin={admin} />}
       {capture === 'recording' && (
         <>
           <p>

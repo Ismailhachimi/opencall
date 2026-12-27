@@ -4,7 +4,9 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import {
   atLeast,
@@ -21,7 +23,7 @@ import {
   voicemailNotice,
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { ModelRouter, type Route } from '../ai/router.js';
 import { AssistantStages } from '../assistant/stages.js';
 import type { Context } from '../auth/context.js';
@@ -36,7 +38,9 @@ type Prompt = typeof prompts.$inferSelect;
 
 /** Keeps what callers are told in line with what is really done to their call. */
 @Injectable()
-export class Notices {
+export class Notices implements OnApplicationBootstrap {
+  private readonly log = new Logger(Notices.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly privacy: PrivacySettings,
@@ -47,7 +51,7 @@ export class Notices {
 
   /**
    * Before the settings of a number change. A number that records callers by itself needs a notice: the ready-made
-   * one is spoken now if there is none. Recording every call needs an owner and a written reason.
+   * one is spoken now if there is none. Recording every call needs an owner, who may write why.
    * Returns what else to write.
    */
   async beforeUpdate(ctx: Context, id: string, input: UpdateNumberInput) {
@@ -57,17 +61,38 @@ export class Notices {
     const reason = (input.recordReason === undefined ? number.recordReason : input.recordReason) || null;
     const all = mode === 'all';
     const changed = all && (number.recordMode !== 'all' || reason !== number.recordReason);
-    if (changed) {
-      if (!reason) throw new BadRequestException('Write why every call must be recorded');
-      if (!atLeast(ctx.role, 'owner')) {
-        throw new ForbiddenException('Only owners can decide to record every call');
-      }
+    if (changed && !atLeast(ctx.role, 'owner')) {
+      throw new ForbiddenException('Only owners can decide to record every call');
     }
     await this.align(ctx.workspaceId, [
       { ...number, recordMode: mode, analyseCalls: input.analyseCalls ?? number.analyseCalls },
     ]);
     if (!all) return { recordReason: null, recordReasonBy: null, recordReasonAt: null };
     return changed ? { recordReason: reason, recordReasonBy: ctx.memberId, recordReasonAt: new Date() } : {};
+  }
+
+  /**
+   * Numbers that recorded with a version that had no notice go on recording, now that callers are told. The voice may
+   * start after us.
+   */
+  onApplicationBootstrap() {
+    void this.addMissing(10).catch((error) => this.log.warn(error.message));
+  }
+  async addMissing(tries: number): Promise<void> {
+    const notice = this.db.select({ id: prompts.numberId }).from(prompts).where(eq(prompts.kind, 'notice'));
+    const rows = await this.db
+      .select({ id: numbers.id, workspaceId: numbers.workspaceId, label: numbers.label })
+      .from(numbers)
+      .where(and(inArray(numbers.recordMode, ['sample', 'all']), notInArray(numbers.id, notice)));
+    let left = 0;
+    for (const { id, workspaceId, label } of rows) {
+      await this.refresh(workspaceId, { numberId: id }).catch((error) => {
+        left++;
+        this.log.warn(`${label} records nobody until its notice is read: ${error.message}`);
+      });
+    }
+    if (left && tries > 1)
+      setTimeout(() => void this.addMissing(tries - 1).catch(() => undefined), 15_000).unref();
   }
 
   /** Something in the sentences changed: the name of the company, the site, transcription, the welcome message. */

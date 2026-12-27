@@ -2,7 +2,7 @@
 import type { RecordMode } from '@opencall/contracts';
 import Link from 'next/link';
 import { useLanguage, useT } from '@/lib/i18n';
-import { useCan, useMe, usePrivacy } from '@/lib/queries';
+import { useCan, usePrivacy } from '@/lib/queries';
 import { Field, Input, Switch, Textarea } from '@/ui/kit';
 import { ModeRow, Section } from '../parts';
 import { NoticeEditor, useNoticeTexts } from './notice-editor';
@@ -32,7 +32,6 @@ export function Recording({
   const { language } = useLanguage();
   const { number } = messages;
   const owner = useCan('owner');
-  const french = useMe().data?.workspace?.country === 'FR';
   const { data: privacy } = usePrivacy();
   const { data: texts } = useNoticeTexts(number.id);
   const { recordMode: mode } = form;
@@ -82,8 +81,8 @@ export function Recording({
           >
             {owner || mode === 'all'
               ? t(
-                  'Only when somebody requires it from you, such as an insurer.',
-                  'Seulement si on vous l’impose, comme un assureur.',
+                  'Calls received are recorded by themselves, once the caller has heard the notice.',
+                  'Les appels reçus s’enregistrent tout seuls, après l’annonce à l’appelant.',
                 )
               : t('Only an owner can choose this.', 'Seul un propriétaire peut faire ce choix.')}
           </ModeRow>
@@ -110,23 +109,15 @@ export function Recording({
         )}
         {mode === 'all' && (
           <Field
-            label={t('Why every call?', 'Pourquoi tous les appels ?')}
-            hint={
-              french
-                ? t(
-                    'Your name and the date are kept with this reason. Training the team is not enough: the French authority has fined companies for it.',
-                    'Votre nom et la date sont gardés avec cette raison. Former l’équipe ne suffit pas : la CNIL a sanctionné des entreprises pour cela.',
-                  )
-                : t(
-                    'Your name and the date are kept with this reason. Training the team is rarely a good enough reason to record everybody.',
-                    'Votre nom et la date sont gardés avec cette raison. Former l’équipe est rarement une raison suffisante pour enregistrer tout le monde.',
-                  )
-            }
+            label={t('Why every call? (optional)', 'Pourquoi tous les appels ? (facultatif)')}
+            hint={t(
+              'Kept with your name and the date, in case somebody asks.',
+              'Gardé avec votre nom et la date, si on vous le demande un jour.',
+            )}
           >
             {(id) => (
               <Textarea
                 id={id}
-                required
                 rows={2}
                 maxLength={400}
                 disabled={!owner}
@@ -148,7 +139,10 @@ export function Recording({
           <div>
             <h3 className="font-semibold">
               {byItself
-                ? t('When you are the one calling, say', 'Quand c’est vous qui appelez, dites')
+                ? t(
+                    'When you are the one calling, say this, then press “Told, record”',
+                    'Quand c’est vous qui appelez, dites ceci, puis appuyez sur « Prévenu, enregistrer »',
+                  )
                 : t('The sentence to say', 'La phrase à dire')}
             </h3>
             <p className="mt-1 bg-sheet px-3 py-2">{texts.spoken[language]}</p>

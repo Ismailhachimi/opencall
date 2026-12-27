@@ -17,7 +17,7 @@ import { clock, phoneName } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useDesk } from '@/lib/media';
 import { secondsSince, useNow } from '@/lib/now';
-import { useMe, useMembers } from '@/lib/queries';
+import { useCan, useMe, useMembers } from '@/lib/queries';
 import { Panel, Tooltip } from '@/ui/kit';
 import { Logo } from '@/ui/logo';
 import { ContextRow, ringText } from './context-row';
@@ -304,6 +304,9 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   const capture = current?.capture ?? 'none';
   const name = useCaptureName(capture);
   const talking = mode === 'talking' || mode === 'held';
+  const admin = useCan('admin');
+  /** Nothing can be recorded, and something can be done about it: the panel says what. */
+  const gap = !!current?.recordingGap && (admin || current.recordingGap !== 'off');
   const held = mode === 'held' && !current?.transfer;
   const toggle = (which: PanelName) => () => setPanel(panel === which ? null : which);
   const recorded: KeyView = {
@@ -312,7 +315,7 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
     shortcut: 'R',
     icon: capture === 'recording' ? CircleDot : capture === 'paused' ? CirclePause : Circle,
     tone: capture === 'recording' ? 'text-bar-rec' : capture === 'paused' ? 'text-signal' : undefined,
-    off: !here || !talking || capture === 'none' || capture === 'refused',
+    off: !here || !talking || (capture === 'none' && !gap) || capture === 'refused',
     open: panel === 'recording',
     act: toggle('recording'),
   };
@@ -361,7 +364,11 @@ function useKeys(panel: PanelName | null, setPanel: (panel: PanelName | null) =>
   useShortcut('R', recorded.act, on(recorded));
   // Until somebody answers, there is nothing to hold, transfer or record. These come first in the row: the others keep
   // their place.
-  return [...(talking ? [...(capture === 'none' ? [] : [recorded]), hold, transfer] : []), mute, digits];
+  return [
+    ...(talking ? [...(capture === 'none' && !gap ? [] : [recorded]), hold, transfer] : []),
+    mute,
+    digits,
+  ];
 }
 
 function Key({ label, shortcut, icon: Icon, tone, off, pressed, open, act }: KeyView) {

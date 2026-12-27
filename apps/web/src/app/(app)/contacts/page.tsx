@@ -30,7 +30,7 @@ function Contacts() {
   const [importing, setImporting] = useState(address.has('import'));
   const [adding, setAdding] = useState(false);
   return (
-    <div className="grid h-full grid-rows-[minmax(0,1fr)] xl:grid-cols-[560px_minmax(0,1fr)]">
+    <div className="grid h-full grid-rows-[minmax(0,1fr)] xl:grid-cols-[600px_minmax(0,1fr)]">
       {(wide || !selected) && (
         <ContactList
           selected={selected}

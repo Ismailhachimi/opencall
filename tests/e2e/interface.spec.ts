@@ -37,7 +37,7 @@ test('a call without the mouse: controls come with the call, and none moves', as
   await page.keyboard.press('a');
   await expect(status).toHaveText('In conversation');
   const talking = await places(page);
-  expect(talking, 'mute, hold, keys, transfer, hang up').toHaveLength(5);
+  expect(talking, 'recording, hold, transfer, mute, keys, hang up').toHaveLength(6);
   expect(talking.at(-1), 'hang up is where decline was').toBe(decline);
 
   await page.keyboard.press('h');

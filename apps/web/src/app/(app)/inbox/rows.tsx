@@ -1,5 +1,6 @@
 'use client';
 import type { CallbacksView, CallView, LiveState } from '@opencall/contracts';
+import { CirclePlay } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   asksWhy,
@@ -16,7 +17,7 @@ import {
 } from '@/lib/format';
 import { type T, useLanguage, useT } from '@/lib/i18n';
 import { secondsSince, useNow } from '@/lib/now';
-import { useMe } from '@/lib/queries';
+import { useCan, useMe } from '@/lib/queries';
 import { CallSign } from '@/ui/call-sign';
 import { Tag } from '@/ui/tag';
 import { Found } from '../knowledge/found';
@@ -39,6 +40,7 @@ function Row({
   tone = '',
   sign,
   reason,
+  recorded,
   tags,
   current,
   selected,
@@ -55,6 +57,8 @@ function Row({
   /** Who called whom. */
   sign?: Pick<CallView, 'direction' | 'outcome'>;
   reason: ReactNode;
+  /** The conversation can be listened to. */
+  recorded?: boolean;
   tags?: CallView['tags'];
   /** The call in progress. */
   current?: boolean;
@@ -89,6 +93,15 @@ function Row({
         <span className={`num whitespace-nowrap text-right ${tone}`}>{time}</span>
         <span className="col-span-3 -mt-1 flex min-w-0 items-center gap-2 text-sm text-soft">
           {sign && <CallSign call={sign} />}
+          {recorded && (
+            <span
+              className="shrink-0 text-them"
+              title={t('Recorded: open it to listen', 'Enregistré : ouvrez pour écouter')}
+            >
+              <CirclePlay size={14} aria-hidden />
+              <span className="sr-only">{t('Recorded. ', 'Enregistré. ')}</span>
+            </span>
+          )}
           <span className="num truncate">
             {draft && (
               <span className="font-semibold text-ink">
@@ -156,6 +169,7 @@ export function CallRow({
   const { language } = useLanguage();
   const { data: me } = useMe();
   const you = me?.member?.id;
+  const hearsAll = useCan('supervisor');
   const person = call.assignee ?? call.agent;
   return (
     <Row
@@ -167,6 +181,7 @@ export function CallRow({
       time={when(call.startedAt, language)}
       sign={call}
       reason={reasonOf(call, t, you)}
+      recorded={call.hasRecording && call.outcome === 'answered' && (hearsAll || call.agent?.id === you)}
       tags={call.tags}
       selected={selected}
       onSelect={onSelect}

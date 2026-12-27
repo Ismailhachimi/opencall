@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Button } from '@/ui/kit';
-import { modeName, noticeMissing, noticeMissingText } from '../privacy/recorded';
+import { gapText, modeName } from '../privacy/recorded';
 import { type Reach, whatCallersGet } from './callers';
 import { TestCall } from './test-call';
 
@@ -40,7 +40,7 @@ export function NumberRow({
         <span className="block text-sm text-soft">
           {t('Recorded: ', 'Enregistré : ')}
           {modeName(n, t, language).toLowerCase()}
-          {noticeMissing(n) && <span className="text-wait">, {noticeMissingText(t)}</span>}
+          {gapText(n, t) && <span className="text-wait">, {gapText(n, t)}</span>}
         </span>
       </span>
       <span className="num sm:w-36">{formatPhone(n.e164, country)}</span>

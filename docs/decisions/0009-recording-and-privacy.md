@@ -9,7 +9,7 @@ Until now a number recorded every call or none. Phones rang while the welcome me
 ## Decision
 
 1. **Told first.** On a call that may be recorded, nobody rings before the end of the notice. The star key refuses. On an outgoing call our side says it, then presses "Told, record".
-2. **Off by default**, then four modes: off, by hand, a random share (10 % proposed, 50 % at most), all. "All" needs an owner and a written reason. We chose 10 %: no text gives a figure.
+2. **Off by default**, then four modes: off, by hand, a random share (10 % proposed, 50 % at most), all. "All" needs an owner, who may write why (required until 2026-12-27, see below). We chose 10 %: no text gives a figure.
 3. **A refusal deletes** what was recorded and is remembered for that phone number.
 4. **Everything has an age.** "Forever" is not offered.
 
@@ -30,7 +30,7 @@ The other way is to ring at once and connect only when the notice ends. The pers
 
 ## Consequences
 
-- A number set to record before this version has no notice and no reason: it stops recording until an owner writes one. Nobody is recorded unaware in the meantime.
+- A number set to record before this version has no notice: a ready-made one is added when the server starts, and it goes on recording. At first it also needed a written reason, and silently stopped without one. The first person who updated thought that recording was gone. The choice belongs to whoever hosts OpenCall: we inform, and only the notice is required.
 - An organization that used an earlier version, which deleted nothing, gets 30 days after the update before the first deletion. The settings page says the date. Waiting for somebody to confirm would have kept everything for ever where nobody does.
 - The recorder cannot pause a file. A pause ends one and resuming starts another, so a call can have several recordings, and the first 0.7 to 0.9 seconds after each start are missing.
 - Holds and the talk between colleagues before a transfer are no longer recorded.

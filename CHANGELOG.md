@@ -9,7 +9,7 @@ New interface, conversations turned into text, a knowledge base, a weekly report
 ### Read this before updating
 
 - **Old data now gets deleted.** The first version kept everything. Recordings now live 30 days, voicemails 90, calls 365. After the update nothing is deleted for its age during 30 days: choose your periods in Settings, Recording and privacy.
-- **Numbers that recorded calls stop recording** until they have a notice that callers hear, and a written reason if every call is recorded. Set it number by number.
+- **Callers now hear a notice before they are recorded.** Numbers that recorded calls go on, with a ready-made notice that you can change in Settings, Numbers. On the calls that you make, say the sentence on the screen, then press "Told, record".
 - `GET /api/calls?view=todo` no longer lists calls of ours that nobody picked up, nor missed calls of people we have spoken with since. They are in `view=all`. `waitSec` of a voicemail stops when the message begins.
 - The page and the route of analytics are gone: `GET /api/reports/weekly` replaces `GET /api/analytics`.
 - Webhooks: the new event `contact.erased` is added to those you have. It carries `numbers` and no `call`.
@@ -50,6 +50,8 @@ New interface, conversations turned into text, a knowledge base, a weekly report
 
 ### Fixed
 
+- A number that cannot record no longer hides it: during the call, the key says why and opens the right setting. Admins also see it above the list of calls
+- Recorded calls are easy to find: they have their own list, and a sign in the others
 - A call that arrived at the very moment of the regular check, every 20 seconds, was hung up at once. Rare, but in every version so far
 - Two people who bought an included number at the same moment could both get an error
 - A page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail

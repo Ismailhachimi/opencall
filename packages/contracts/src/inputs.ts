@@ -169,7 +169,7 @@ export const noteInput = z.object({
 });
 export const tagInput = z.object({ name, color: z.string().regex(/^#[0-9a-f]{6}$/i) });
 export const listCallsInput = z.object({
-  view: z.enum(['todo', 'all', 'missed', 'voicemail', 'archived']).default('todo'),
+  view: z.enum(['todo', 'all', 'missed', 'voicemail', 'recorded', 'archived']).default('todo'),
   mine: z.stringbool().default(false),
   /** The calls that this person took or is in charge of. `none`: those that nobody took. */
   who: z.union([id, z.literal('none')]).optional(),

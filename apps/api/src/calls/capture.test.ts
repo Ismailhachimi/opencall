@@ -4,7 +4,6 @@ import { captureNow, planCapture, shouldRecord } from './capture.js';
 const call = {
   mode: 'all' as const,
   percent: 10,
-  reason: 'Required by law',
   direction: 'inbound' as const,
   hasNotice: true,
   refusedBefore: false,
@@ -18,8 +17,6 @@ describe('planCapture', () => {
   });
   it('records nobody without a notice', () =>
     expect(planCapture({ ...call, hasNotice: false })).toBe('none'));
-  it('records every call only with a reason', () =>
-    expect(planCapture({ ...call, reason: null })).toBe('none'));
   it('is off when off', () => expect(planCapture({ ...call, mode: 'off' })).toBe('none'));
   it('respects a refusal in every mode', () => {
     for (const mode of ['manual', 'sample', 'all'] as const) {

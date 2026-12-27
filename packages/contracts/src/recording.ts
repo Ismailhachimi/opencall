@@ -153,3 +153,17 @@ export interface PersonExportView {
     sentiment: string | null;
   }[];
 }
+
+/** Why the settings of a number keep its calls from being recorded. */
+export type RecordingGap = 'off' | 'notice';
+export function recordingGap(number: {
+  recordMode: RecordMode;
+  hasNotice: boolean;
+  /** Without a direction: what a page of the settings should tell. */
+  direction?: 'inbound' | 'outbound';
+}): RecordingGap | null {
+  if (number.recordMode === 'off') return 'off';
+  if (number.recordMode === 'manual') return null;
+  // When we call, our side says it.
+  return number.hasNotice || number.direction === 'outbound' ? null : 'notice';
+}

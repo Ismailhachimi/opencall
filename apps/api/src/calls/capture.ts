@@ -7,8 +7,6 @@ import type { CallCapture, Direction, RecordMode } from '@opencall/contracts';
 export function planCapture(call: {
   mode: RecordMode;
   percent: number;
-  /** Mode `all` without a written reason does not record. */
-  reason: string | null;
   direction: Direction;
   /** The number has a notice to play. */
   hasNotice: boolean;
@@ -19,7 +17,6 @@ export function planCapture(call: {
 }): 'none' | 'play' | 'say' {
   if (call.mode === 'off' || call.refusedBefore) return 'none';
   if (call.mode === 'manual') return 'say';
-  if (call.mode === 'all' && !call.reason) return 'none';
   if (call.mode === 'sample' && call.draw >= call.percent) return 'none';
   if (call.direction === 'outbound') return 'say';
   return call.hasNotice ? 'play' : 'none';

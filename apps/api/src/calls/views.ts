@@ -10,6 +10,7 @@ import {
   type RequestView,
   type ReviewView,
   type Role,
+  recordingGap,
 } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { aliasedTable, and, asc, desc, eq, gt, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
@@ -37,6 +38,7 @@ const {
   callReviews,
   topics,
   privacySettings,
+  prompts,
 } = schema;
 const agent = aliasedTable(members, 'agent');
 const agentUser = aliasedTable(user, 'agent_user');
@@ -236,6 +238,14 @@ export class CallViews {
         or t.to_id = ${memberId}::uuid and t.status in ('accepted', 'completed'))))`;
   }
 
+  /** Conversations that this person can listen to now. Messages have their own list. */
+  recorded(viewer: Viewer & { workspaceId: string }): SQL {
+    return sql`${calls.id} in (select c.id from calls c join recordings r on r.call_id = c.id
+      where c.workspace_id = ${viewer.workspaceId}::uuid and r.kind = 'call' and r.status = 'ready'
+        and c.capture <> 'refused'
+        and ${atLeast(viewer.role, 'supervisor') ? sql`true` : this.heardBy(viewer.memberId)})`;
+  }
+
   /** Whether this person may listen to the conversation, and read what was said. */
   async mayHear(viewer: Viewer & { workspaceId: string }, callId: string): Promise<boolean> {
     const { rows } = await this.db.execute(sql`
@@ -317,6 +327,8 @@ export class CallViews {
       .select({
         noticeAt: calls.noticeAt,
         guidePath: numbers.guidePath,
+        recordMode: numbers.recordMode,
+        hasNotice: sql<boolean>`exists (select 1 from ${prompts} where ${prompts.numberId} = ${numbers.id} and ${prompts.kind} = 'notice')`,
         transcribed: sql<boolean>`coalesce(${privacySettings.transcription} and ${numbers.analyseCalls}, false)`,
       })
       .from(calls)
@@ -325,6 +337,14 @@ export class CallViews {
       .where(eq(calls.id, call.id));
     return {
       noticeGiven: call.capture !== 'eligible' || !!row?.noticeAt,
+      recordingGap:
+        call.capture === 'none' && row?.recordMode
+          ? recordingGap({
+              recordMode: row.recordMode,
+              hasNotice: row.hasNotice,
+              direction: call.direction,
+            })
+          : null,
       guidePath: row?.guidePath ?? null,
       transcribed: row?.transcribed ?? false,
     };

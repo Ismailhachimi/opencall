@@ -287,6 +287,55 @@ test('"do not record this call" deletes what was already recorded', async ({ wor
   expect(await world.lastCall()).toMatchObject({ capture: 'refused', recordings: [] });
 });
 
+test('a call that cannot be recorded says why, and where to change it', async ({ world }) => {
+  await world.addNumber();
+  // Its notice could not be made.
+  sql(`update numbers set record_mode = 'all' where id = '${world.number.id}'`);
+  const page = await world.sit(world.owner);
+  await expect(page.getByText('the notice is missing, so incoming calls are not recorded.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Recorded' }).click();
+  await expect(page.getByText('No recorded call')).toBeVisible();
+  await world.ring();
+  await answer(page);
+  const phone = page.getByRole('region', { name: 'Phone' });
+  await phone.getByRole('button', { name: 'Not recorded' }).click();
+  await expect(
+    page.getByText('This number has no notice that callers hear: calls received are not recorded.'),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Change it for the next calls' }).click();
+  await expect(page).toHaveURL(new RegExp(`/settings/numbers\\?number=${world.number.id}`));
+  await page.getByRole('radio', { name: 'I decide during the call' }).check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => (await ok(world.owner.api.get('/api/numbers')))[0].recordMode).toBe('manual');
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  await expect(page.getByRole('button', { name: 'New call' })).toBeVisible();
+
+  // Recorded this time: it has its own list, where one click is enough to listen.
+  const id = await world.call();
+  await world.recorder(id, 'start');
+  await wait(2500);
+  await hangUp(world, id);
+  await world.lastCall((c) => c.recordings[0]?.status === 'ready');
+  await page.goto('/inbox');
+  await expect(page.getByText('the notice is missing')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Recorded' }).click();
+  await expect(page.getByTestId('call-row')).toHaveCount(1);
+  await expect(page.getByTestId('call-row')).toContainText('Recorded.');
+  await page.getByTestId('call-row').click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+
+  // An agent cannot change it: a number that does not record shows them no key for it.
+  await world.configure({ recordMode: 'off' });
+  const bob = await world.hire('Bob Agent');
+  await world.call(bob);
+  expect((await world.live(bob)).current).toMatchObject({ capture: 'none', recordingGap: 'off' });
+  const other = await world.sit(bob);
+  await expect(other.getByRole('button', { name: 'Hang up' })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Not recorded' })).toHaveCount(0);
+  // Nor hears the conversations of others.
+  expect(await ok(bob.api.get('/api/calls?view=recorded'))).toEqual([]);
+});
+
 test('a person who must never be recorded is not', async ({ world }) => {
   await world.addNumber(EVERY_CALL);
   await world.say('notice', 'This call may be recorded.');
@@ -309,7 +358,7 @@ test('a person who must never be recorded is not', async ({ world }) => {
   await ok(bob.api.post(`/api/calls/${id}/hangup`));
 });
 
-test('recording needs a decision, a reason, and callers who are told', async ({ world }) => {
+test('recording needs a decision, and callers who are told', async ({ world }) => {
   await world.addNumber();
   const ada = await world.hire('Ada Admin', 'admin');
   const number = `/api/numbers/${world.number.id}`;
@@ -318,7 +367,6 @@ test('recording needs a decision, a reason, and callers who are told', async ({ 
     const [view]: NumberView[] = await ok(world.owner.api.get('/api/numbers'));
     return view!.prompts.find((p) => p.kind === 'notice')?.text;
   };
-  expect(await set(world.owner, { recordMode: 'all' }), 'no reason').toBe(400);
   expect(await set(ada, EVERY_CALL), 'not an owner').toBe(403);
   expect(await notice()).toBeUndefined();
   expect(await set(ada, { recordMode: 'sample', recordPercent: 20, analyseCalls: true })).toBe(200);

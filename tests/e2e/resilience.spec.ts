@@ -97,6 +97,28 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
+test('a number that recorded every call before an update goes on, with a notice', async ({ world }) => {
+  await world.addNumber();
+  // As the first version left it: neither a notice nor a reason.
+  sql(`update numbers set record_mode = 'all' where id = '${world.number.id}'`);
+  docker('restart', '-t', '5', 'opencall-e2e-api-1');
+  const notice = async () => {
+    const answer = await world.owner.api.get('/api/numbers');
+    if (!answer.ok()) return null;
+    return (await answer.json())[0].prompts.find((p: { kind: string }) => p.kind === 'notice')?.text;
+  };
+  await expect.poll(notice, { timeout: 40_000 }).toContain('enregistré');
+  const page = await world.sit(world.owner);
+  await world.ring();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click({ timeout: 30_000 });
+  await expect.poll(async () => (await world.live()).current?.capture).toBe('recording');
+  await wait(2500);
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  await world.lastCall((c) => c.recordings[0]?.status === 'ready');
+  await page.getByRole('tab', { name: 'Recorded' }).click();
+  await expect(page.getByTestId('call-row')).toHaveCount(1);
+});
+
 test('what is past its age is deleted, except a call kept for a dispute', async ({ world }) => {
   await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
   const record = async () => {

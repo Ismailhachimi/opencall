@@ -16,7 +16,7 @@ import type {
 } from './domain.js';
 import type { BusinessHours } from './hours.js';
 import type { ConnectSipInput } from './inputs.js';
-import type { CallCapture, RecordMode } from './recording.js';
+import type { CallCapture, RecordingGap, RecordMode } from './recording.js';
 
 export interface WorkspaceView {
   id: string;
@@ -254,6 +254,8 @@ export interface LiveState {
         transfer: LiveTransfer | null;
         /** The person on the phone has been told, or needs not be. False: say the sentence, then confirm. */
         noticeGiven: boolean;
+        /** What to change on the number so that its calls can be recorded. */
+        recordingGap: RecordingGap | null;
         /** A recording of this call would be turned into text: the sentence says it. */
         transcribed: boolean;
         /** Page of the knowledge base chosen for this number. */

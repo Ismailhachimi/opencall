@@ -43,7 +43,7 @@ function Inbox() {
     return others.find((id) => id !== done);
   };
   return (
-    <div className="grid h-full grid-rows-[minmax(0,1fr)] xl:grid-cols-[560px_minmax(0,1fr)]">
+    <div className="grid h-full grid-rows-[minmax(0,1fr)] xl:grid-cols-[600px_minmax(0,1fr)]">
       {(wide || !shown) && <CallList selected={shown} onSelect={select} queue={queue} />}
       {shown ? (
         <PersonSheet

@@ -56,7 +56,7 @@ test('recording a few calls at random brings its notice, which cannot be removed
   expect(notice(await numberOf(world))).toBeUndefined();
 });
 
-test('recording everybody takes an owner and a reason', async ({ world }) => {
+test('recording everybody takes an owner, who may write why', async ({ world }) => {
   await world.addNumber();
   const admin = await world.hire('Ana Admin', 'admin');
   const path = `/settings/numbers?number=${world.number.id}`;
@@ -66,8 +66,9 @@ test('recording everybody takes an owner and a reason', async ({ world }) => {
 
   const page = await world.sit(world.owner, path);
   await page.getByRole('radio', { name: 'All of them' }).check();
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByLabel('Why every call?'), 'the browser asks for it').toBeFocused();
+  await save(page);
+  expect(await numberOf(world)).toMatchObject({ recordMode: 'all', recordReason: null });
+  expect(notice(await numberOf(world)), 'made by itself').toBeTruthy();
   await page.getByLabel('Why every call?').fill('Our insurer requires it');
   await save(page);
   expect(await numberOf(world)).toMatchObject({

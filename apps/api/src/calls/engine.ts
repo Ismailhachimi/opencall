@@ -802,7 +802,6 @@ export class CallEngine implements OnApplicationBootstrap {
     return planCapture({
       mode: number.recordMode,
       percent: number.recordPercent,
-      reason: number.recordReason,
       direction: call.direction,
       hasNotice,
       refusedBefore,
