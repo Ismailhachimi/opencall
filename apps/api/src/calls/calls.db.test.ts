@@ -293,10 +293,16 @@ describe.skipIf(!url)('calls, when something is lost', () => {
   it('deletes the file of a call erased while it was being finished', async () => {
     const call = await makeCall({ status: 'ended' });
     const { info, onDisk } = await recording(call, EGRESS_COMPLETE);
-    const work = makeRecorder().finish(info);
-    await db.delete(recordings).where(eq(recordings.callId, call.id));
-    expect(await work).toBeNull();
+    const { withLocal } = storage;
+    // Reading the size of the file comes after its row was found, and before it is saved.
+    const measuring = vi.spyOn(storage, 'withLocal').mockImplementationOnce(async (file, work) => {
+      await db.delete(recordings).where(eq(recordings.callId, call.id));
+      return withLocal.call(storage, file, work) as never;
+    });
+    expect(await makeRecorder().finish(info)).toBeNull();
+    expect(measuring).toHaveBeenCalled();
     expect(onDisk()).toBe(false);
+    measuring.mockRestore();
   });
 
   it('deletes a file that LiveKit closed after its call was erased, but not one that it only fails to name', async () => {
