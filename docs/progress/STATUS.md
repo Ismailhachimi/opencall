@@ -39,6 +39,7 @@ Updated 2026-12-27. **The second version works on one machine, against a simulat
 - Card numbers are removed from texts, not from the sound: pause the recording.
 - **On a trunk over UDP, and through the registration gateway, a very busy server can lose an arriving call.** The carrier repeats its request, and LiveKit SIP 1.30.0, the latest, drops both. Seen about once in 140 calls with test calls in parallel. Twilio is connected over TCP, which does not repeat. To report to LiveKit.
 - With 28 voicemails starting at once on a laptop, recorders started up to 15 seconds late and the beginning of messages was lost.
+- The tone does not wait for the recorder. After a greeting of two seconds, a very busy server loses the first words of the message. The greeting that we propose lasts long enough.
 - After the database is restored from a backup, refusals and do-not-call requests made since are lost. Erasures are applied again.
 - Recordings are not encrypted by OpenCall: encrypt the disk.
 - No payment: a plan has limits, nobody is charged.

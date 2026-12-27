@@ -96,8 +96,18 @@ test('a lost invitation gets a new link, and who joins rings like the others', a
   await expect(dialog).toBeHidden();
 
   // Nobody chose the numbers of Bob: he rings where everybody rings.
+  // The list of invitations is late: nobody is shown twice meanwhile.
+  let late = false;
+  await page.route('**/api/invitations', async (route) => {
+    late = true;
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.continue();
+  });
   await ok(join(link));
-  await expect(page.getByText(bob.email, { exact: true })).toBeVisible();
+  await expect.poll(() => late).toBe(true);
+  await expect(page.getByRole('combobox', { name: 'Role of Bob Agent' })).toBeVisible();
+  await expect(page.getByText(bob.email, { exact: true })).toHaveCount(1, { timeout: 500 });
+  await page.unroute('**/api/invitations');
   await expect(page.getByText('Rings on no number.')).toHaveCount(0);
   const his = await world.sit(bob);
   await world.ring();

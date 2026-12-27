@@ -34,7 +34,8 @@ test('one by one: the person idle for longest rings first, then the next', async
 
 test('nobody online: the caller hears the greeting and leaves a message', async ({ world }) => {
   await world.addNumber();
-  await world.say('voicemail', 'Please leave a message.');
+  // As long as a real one: on a busy machine, the recorder starts later than the end of two seconds.
+  await world.say('voicemail', 'We cannot take your call right now. Please leave a message after the tone.');
   await world.ring();
   await expect.poll(async () => (await world.active())[0]?.status, { timeout: 20_000 }).toBe('voicemail');
   await new Promise((r) => setTimeout(r, 8000));

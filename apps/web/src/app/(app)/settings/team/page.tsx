@@ -21,7 +21,7 @@ export default function TeamPage() {
   const { data: members, isError, refetch } = useMembers();
   const { data: teams = [], isSuccess: teamsKnown } = useTeams();
   const { data: numbers = [] } = useNumbers();
-  const { data: invitations = [] } = useQuery({
+  const { data: invited = [] } = useQuery({
     queryKey: ['members', 'invitations'],
     queryFn: () => api<InvitationView[]>('/invitations'),
   });
@@ -87,6 +87,9 @@ export default function TeamPage() {
     );
   }
   const people = members.length;
+  // Two answers of the server: between them, somebody who has just joined is in both.
+  const joined = new Set(members.map((m) => m.email.toLowerCase()));
+  const invitations = invited.filter((i) => !joined.has(i.email.toLowerCase()));
   const waiting = invitations.length;
   return (
     <Page
