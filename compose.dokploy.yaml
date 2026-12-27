@@ -77,7 +77,7 @@ services:
       - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-}
       - SIMULATOR=false
       - SIPGW_PASSWORD=${SIPGW_PASSWORD:-}
-      - SIP_PUBLIC_HOST=${PUBLIC_IP}:5060
+      - SIP_PUBLIC_HOST=${SIP_PUBLIC_IP:-${PUBLIC_IP}}:5060
       - SMTP_URL=${SMTP_URL:-}
       - SPEECH_KEY=${SPEECH_KEY:-}
       - SPEECH_MODEL=${SPEECH_MODEL:-parakeet-ultra}
@@ -372,7 +372,7 @@ services:
         sip_port: 5060
         rtp_port: 10000-10200
         # Address written in our SIP messages. Empty: the one of the container, right for the simulator.
-        nat_1_to_1_ip: "${PUBLIC_IP}"
+        nat_1_to_1_ip: "${SIP_PUBLIC_IP:-${PUBLIC_IP}}"
         allow_private_destinations: false
     image: livekit/sip:v1.30.0
     logging:
@@ -394,7 +394,7 @@ services:
         required: true
         restart: true
     environment:
-      PUBLIC_IP: ${PUBLIC_IP}
+      PUBLIC_IP: ${SIP_PUBLIC_IP:-${PUBLIC_IP}}
       SIPGW_PASSWORD: ${SIPGW_PASSWORD:-}
     image: opencall/sipgw
     logging:

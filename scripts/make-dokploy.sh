@@ -15,8 +15,8 @@ out=compose.dokploy.yaml
       -e 's|\${APP_URL}|https://${DOMAIN:?set DOMAIN}|' \
       -e 's|\${SITE_ADDRESS:-:80}|:80|' \
       -e 's|\${PUBLIC_IP:-127.0.0.1}|${PUBLIC_IP:?set PUBLIC_IP}|' \
-      -e 's|\${SIP_PUBLIC_IP:-}|${PUBLIC_IP}|' \
-      -e 's|\${SIP_PUBLIC_HOST:-}|${PUBLIC_IP}:5060|' \
+      -e 's|\${SIP_PUBLIC_IP:-}|${SIP_PUBLIC_IP:-${PUBLIC_IP}}|' \
+      -e 's|\${SIP_PUBLIC_HOST:-}|${SIP_PUBLIC_IP:-${PUBLIC_IP}}:5060|' \
       -e 's|\${SIMULATOR:-false}|false|' \
       -e 's|\${TRUSTED_PROXIES:-}|10.0.0.0/8 172.16.0.0/12 192.168.0.0/16|' \
       -e 's|\${LIVEKIT_API_KEY}|opencall|g' \

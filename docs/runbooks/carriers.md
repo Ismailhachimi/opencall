@@ -18,7 +18,7 @@ In Twilio, also check:
 - **A spending alert.** A stolen password can be expensive.
 - Outgoing calls show your number only if it belongs to the account or is verified there.
 
-Your server must be reachable from Twilio, so this does not work on a laptop. Twilio's addresses are listed in `apps/api/src/telephony/twilio.ts`: allow them on port 5060 and update the list if Twilio changes it. The audio comes from other addresses, on UDP 10000-10200.
+Your server must be reachable from Twilio, so this does not work on a laptop. Twilio's addresses are listed in `apps/api/src/telephony/twilio.ts`: allow them on port 5060 and update the list if Twilio changes it. The audio comes from `168.86.128.0/18`, on UDP 10000-10200: [their list](https://www.twilio.com/docs/sip-trunking/ip-addresses), read on 2026-12-27.
 
 ## Numbers paid by the server
 

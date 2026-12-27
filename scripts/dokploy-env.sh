@@ -5,6 +5,7 @@ secret() { openssl rand -hex 32; }
 cat <<EOF
 DOMAIN=${1:-calls.example.com}
 PUBLIC_IP=${2:-203.0.113.10}
+SIP_PUBLIC_IP=
 POSTGRES_PASSWORD=$(secret)
 APP_SECRET=$(secret)
 LIVEKIT_API_SECRET=$(secret)
