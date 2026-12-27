@@ -56,6 +56,7 @@ New interface, conversations turned into text, a knowledge base, a weekly report
 - A call put on hold gives one recording, no longer several. The hold is drawn at its place, and the player jumps over it
 - The recording holds the music that the customer heard on hold, never what was said then. Click on a hold to listen to it
 - The report says how many hung up while they waited, and lists them
+- The voice drawn during a call stays there after a hold, which is marked in yellow
 - The time on hold is counted: during the call, on its page, in the report, in the CSV file and in the webhooks. Past calls too
 - A call that arrived at the very moment of the regular check, every 20 seconds, was hung up at once. Rare, but in every version so far
 - Two people who bought an included number at the same moment could both get an error

@@ -141,6 +141,10 @@ test('during a call the voice of the customer is drawn, and no recording pushes 
     await wait(1200);
   }
   expect((await detail(world, id)).recordings.length).toBe(2);
+  // What was drawn before the hold is still there, and the hold is marked.
+  const first = async () => Number(/M([\d.]+)/.exec((await drawn('them').getAttribute('d')) ?? '')?.[1]);
+  const mark = /M([\d.]+)/.exec((await page.getByTestId('live-hold').getAttribute('d')) ?? '');
+  expect(await first(), 'the voice from before the hold').toBeLessThan(Number(mark?.[1]));
   expect(await top()).toBe(at);
   await expect(sheet(page).getByText('Recording')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hang up' }).click();

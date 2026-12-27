@@ -449,7 +449,7 @@ function Middle() {
       </Two>
     );
   }
-  return here ? <Trace /> : null;
+  return here ? <Trace callId={current!.id} /> : null;
 }
 
 /** How long they have been waiting this time. The other clock is the one of the whole call. */
