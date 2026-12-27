@@ -100,11 +100,11 @@ export class World {
       });
     page.on('pageerror', (error) => console.error(`[${person.name}]`, error));
     await page.goto(path);
-    // Without a number there is nothing to call with.
+    // Without a number there is nothing to call with. A call that rings already takes the place of the button.
     const ready = this.number.id
-      ? page.getByRole('button', { name: 'New call' })
+      ? page.getByRole('button', { name: 'New call' }).or(page.getByTestId('incoming'))
       : page.getByText('No number yet');
-    await expect(ready).toBeVisible();
+    await expect(ready.first()).toBeVisible();
     await expect(page.getByText('Connecting to the server…')).toBeHidden();
     return page;
   }
