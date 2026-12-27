@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import type { Mood } from './fake-model';
-import { ok, type World } from './helpers';
+import { loudness, ok, sql, type World } from './helpers';
 
 const inside = (service: string, command: string[], input: string | Buffer = '') =>
   execFileSync('docker', ['exec', '-i', `opencall-e2e-${service}-1`, ...command], { input, maxBuffer: 1e8 });
@@ -18,6 +18,38 @@ export function callerSays(world: World, sentences: string[], voice = 'fr_FR-siw
     inside('carrier-sim', ['sox', '-t', 'wav', '-', ...raw, `${file}.sln`], wav);
     if (sentence.startsWith('!')) inside('carrier-sim', ['touch', `${file}.over`]);
   }
+}
+
+/** How long the first words last, in seconds, from the first sound to the first silence of 0.8 s. */
+export function firstWords(samples: Float32Array, rate = 8000): number {
+  const size = rate / 20;
+  let [from, last] = [-1, -1];
+  for (let i = 0; (i + 1) * size <= samples.length; i++) {
+    if (loudness(samples.subarray(i * size, (i + 1) * size)) > 0.004) {
+      if (from < 0) from = i;
+      last = i;
+    } else if (from >= 0 && i - last > 16) break;
+  }
+  return (last + 1 - from) / 20;
+}
+/** The greeting of this number, as it was made. */
+export function greetingOf(world: World): Float32Array {
+  const file = sql(`select file from prompts where number_id = '${world.number.id}' and kind = 'assistant'`);
+  const wav = inside('api', [
+    'ffmpeg',
+    '-v',
+    'error',
+    '-i',
+    `/storage/${file}`,
+    '-ar',
+    '8000',
+    '-ac',
+    '1',
+    '-f',
+    's16le',
+    '-',
+  ]);
+  return Float32Array.from({ length: wav.length >> 1 }, (_, i) => wav.readInt16LE(i * 2) / 32768);
 }
 
 /** Always closed, with a public page and an internal one, and a language model of the tests. */

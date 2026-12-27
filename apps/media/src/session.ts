@@ -149,13 +149,18 @@ export class Session {
     const answered = new AbortController();
     const take = () => {
       const digit = this.digits.find((d) => step.digits.includes(d));
-      if (digit) answered.abort();
+      if (digit) {
+        answered.abort();
+        this.source.clearQueue();
+      }
       return digit ?? null;
     };
     this.digitPressed = take;
     const either = AbortSignal.any([stop, answered.signal]);
     for (let round = 0; round < step.repeat && !either.aborted; round++) {
       heard = await this.sendFile(step.file, either);
+      // Sent is not heard yet: what comes next would cut the last words.
+      if (!either.aborted) await this.source.waitForPlayout();
       await sleep(step.timeoutMs, either);
     }
     this.digitPressed = () => {};

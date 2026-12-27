@@ -1,7 +1,7 @@
 import type { AssistantView, CallbacksView } from '@opencall/contracts';
-import { callerSays, openAtNight, PRICE, plugModel } from './assistant';
+import { callerSays, firstWords, greetingOf, openAtNight, PRICE, plugModel } from './assistant';
 import { FakeModel } from './fake-model';
-import { expect, ok, sql, test, type World } from './helpers';
+import { expect, heardByPhone, ok, sql, test, type World } from './helpers';
 
 // One imitation of the model, on one port: these tests take turns.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -49,6 +49,11 @@ test('at night, a request is understood, read back, and waits in the morning lis
     from: { title: 'Tarifs', quote: PRICE.slice(0, -1) },
   });
   expect(done.talk.at(-1)!.text).toContain('Rien n’est encore confirmé');
+
+  // The question that ends it was cut: the caller did not know it was their turn.
+  const greeting = firstWords(greetingOf(world));
+  expect(greeting).toBeGreaterThan(8);
+  expect(firstWords(heardByPhone(world.caller)), 'heard to its last word').toBeGreaterThan(greeting - 0.15);
 
   const [asked] = model.of(key);
   expect(asked!.system).toContain(PRICE);
