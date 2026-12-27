@@ -26,7 +26,7 @@ export interface Timeline {
   peaks: [number[], number[]] | null;
   /** Long moments without any voice. */
   quiet: [number, number][];
-  /** Holds and pauses: nothing was kept, and the player jumps over them. */
+  /** Holds and pauses: what was said is not kept, and the player jumps over them. */
   breaks: RecordingBreak[];
 }
 const STEP_MS = 250;
@@ -75,9 +75,13 @@ function join(ready: RecordingView[], parts: Part[], durationMs: number): Timeli
   return sides;
 }
 
-/** Where to go on when nothing was kept at this place. */
+/** Somebody who plays further than this in a hold has chosen to hear its music. */
+const ENTRY_MS = 1000;
+/** Where to go on when the sound reaches a hold, or a pause. */
 export const afterBreak = (breaks: RecordingBreak[], ms: number): number | null =>
-  breaks.find((b) => ms >= b.fromMs && ms < b.toMs)?.toMs ?? null;
+  breaks.find(
+    (b) => ms >= b.fromMs && ms < (b.why === 'hold' ? Math.min(b.toMs, b.fromMs + ENTRY_MS) : b.toMs),
+  )?.toMs ?? null;
 
 /** Position on the page of a moment of one recording. Null: it was deleted. */
 export function placeOf({ parts }: Timeline, moment: Pick<Evidence, 'recordingId' | 'atMs'>): number | null {

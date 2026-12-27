@@ -1111,7 +1111,9 @@ export class CallEngine implements OnApplicationBootstrap {
       // While an outbound call rings, placeCall knows better why it stopped.
       if (call.direction === 'outbound' && call.status === 'ringing') return;
       await this.change(call.id, async (tx, call, fx) => {
-        if (call.status !== 'ended') await this.end(tx, call, fx);
+        if (call.status === 'ended') return;
+        if (call.onHold) await tx.update(calls).set({ leftOnHold: true }).where(eq(calls.id, call.id));
+        await this.end(tx, call, fx);
       });
       return;
     }

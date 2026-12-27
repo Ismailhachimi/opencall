@@ -16,6 +16,7 @@ export const CALL_SETS = [
   'open.answered',
   'open.missed',
   'conversations',
+  'hold.left',
   'calls.received',
   'calls.placed',
   'reach.dialled',
@@ -114,6 +115,8 @@ export interface WeeklyReport {
     onHoldSec: Average;
     /** How many conversations that is. */
     onHold: Count;
+    /** Calls where the customer hung up while they waited, however short. */
+    leftOnHold: Count;
   };
   lost: {
     people: Count;

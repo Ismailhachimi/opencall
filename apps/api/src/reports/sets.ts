@@ -131,7 +131,7 @@ export const holders = (s: Scope, { from, upTo }: Period) => sql`
 
 const oneByCall = (s: Scope, { from, upTo }: Period) => sql`
   select c.id, c.started_at, c.answered_at, c.ended_at, c.direction, c.outcome, c.missed_reason, ${missed} as missed, ${talked(s)} as talked,
-    c.on_hold_ms, ${callable} as callable
+    c.on_hold_ms, c.left_on_hold, ${callable} as callable
   from calls c
   where ${ended(s)} and c.started_at >= ${from} and c.started_at < ${upTo} and ${inScope(s)}`;
 
@@ -230,6 +230,7 @@ export const SETS: Record<CallSet, Definition> = {
     byHour: true,
   },
   conversations: { from: 'calls', where: () => sql`x.talked`, byPerson: true, byHour: true },
+  'hold.left': { from: 'calls', where: () => sql`x.left_on_hold`, byPerson: true },
   // Answered or missed, open or closed. Wrong numbers are neither: the headline can say "no calls" beside a 0.
   'calls.received': {
     from: 'calls',

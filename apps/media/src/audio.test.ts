@@ -1,8 +1,9 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { holdMusic } from '@opencall/contracts/music';
 import { describe, expect, it } from 'vitest';
-import { beep, holdMusic, RATE, readWav } from './audio.js';
+import { beep, RATE, readWav } from './audio.js';
 
 describe('audio', () => {
   it('finds the samples after an extra chunk, as ffmpeg writes them', async () => {

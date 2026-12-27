@@ -118,6 +118,7 @@ export class Weekly {
         talkSec: number | null;
         onHoldSec: number | null;
         onHold: number;
+        leftOnHold: number;
       }>(sql`
         select ${size('calls.received', scope)} as received, ${size('calls.placed', scope)} as placed,
           round(avg(extract(epoch from x.answered_at - x.started_at))
@@ -125,7 +126,8 @@ export class Weekly {
           round(avg(extract(epoch from x.ended_at - x.answered_at))
             filter (where ${SETS.conversations.where(scope, {})}))::int as "talkSec",
           round(avg(x.on_hold_ms) filter (where ${held}) / 1000)::int as "onHoldSec",
-          (count(*) filter (where ${held}))::int as "onHold"
+          (count(*) filter (where ${held}))::int as "onHold",
+          ${size('hold.left', scope)} as "leftOnHold"
         from ${source('calls', scope, period)}`);
       return row!;
     };
@@ -138,6 +140,7 @@ export class Weekly {
       talkSec: both('talkSec'),
       onHoldSec: both('onHoldSec'),
       onHold: both('onHold'),
+      leftOnHold: both('leftOnHold'),
     };
   }
 

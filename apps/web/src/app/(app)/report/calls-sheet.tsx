@@ -308,6 +308,8 @@ function describe(
       return { title: t('Never called back', 'Jamais rappelées'), onePerPerson: true };
     case 'missed.requests':
       return { title: t('Requests taken by the assistant', 'Demandes notées par l’assistant') };
+    case 'hold.left':
+      return { title: t('Hung up while on hold', 'Ont raccroché en attente') };
     case 'missed.hidden':
       return { title: t('Missed, from withheld numbers', 'Manqués, de numéros masqués') };
     case 'open.answered':

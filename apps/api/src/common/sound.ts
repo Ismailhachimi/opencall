@@ -1,8 +1,14 @@
 import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { holdMusic } from '@opencall/contracts/music';
 
 const run = promisify(execFile);
 const RATE = 16_000;
+/** Of the prompts and of our music. */
+const MUSIC_RATE = 48_000;
 /** Loudness is measured four times a second. */
 export const STEP_MS = 250;
 const STEP = (RATE * STEP_MS) / 1000;
@@ -105,23 +111,58 @@ export async function silenceMoments(from: string, to: string, moments: Moment[]
   await run('ffmpeg', ['-y', '-v', 'error', '-i', from, ...output], { timeout: 600_000 });
 }
 
+/** What the person on the phone heard from `fromMs` to `toMs`: this file in a loop, from its `skipMs`. */
+export interface Music {
+  /** Without a file, the music of OpenCall. */
+  path: string | null;
+  fromMs: number;
+  toMs: number;
+  skipMs: number;
+}
+
 /**
- * Makes one MP3 of several, each at its own time. What lies between them is silence: a time in the file is a time of
- * the call. `fromMs` counts from the beginning of the first one.
+ * Makes one MP3 of several, each at its own time, down to `durationMs`. What lies between them is silence, and the
+ * music that was played: a time in the file is a time of the call. `fromMs` counts from the beginning of the first one.
  */
-export async function joinSounds(parts: { path: string; fromMs: number }[], to: string): Promise<void> {
-  const inputs = parts.flatMap(({ path }) => ['-i', path]);
+export async function joinSounds(
+  parts: { path: string; fromMs: number }[],
+  durationMs: number,
+  music: Music[],
+  to: string,
+): Promise<void> {
+  const format = (layout: string) =>
+    `aformat=sample_fmts=fltp:sample_rates=${MUSIC_RATE}:channel_layouts=${layout}`;
+  const seconds = (ms: number) => (ms / 1000).toFixed(3);
   const chains = parts.map(({ fromMs }, i) => {
-    const next = parts[i + 1];
-    const seconds = next && ((next.fromMs - fromMs) / 1000).toFixed(3);
     // Exactly as long as the time until the next one, whatever the length that the file claims.
-    const fit = next ? `,apad=whole_dur=${seconds},atrim=end=${seconds}` : '';
-    return `[${i}:a:0]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo${fit}[p${i}]`;
+    const length = seconds((parts[i + 1]?.fromMs ?? durationMs) - fromMs);
+    return `[${i}:a:0]${format('stereo')},apad=whole_dur=${length},atrim=end=${length}[p${i}]`;
   });
-  const names = parts.map((_, i) => `[p${i}]`).join('');
-  const graph = [...chains, `${names}concat=n=${parts.length}:v=0:a=1[whole]`].join(';');
-  const output = ['-map', '[whole]', '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', to];
-  await run('ffmpeg', ['-y', '-v', 'error', ...inputs, '-filter_complex', graph, ...output], {
-    timeout: 600_000,
-  });
+  const voices = parts.map((_, i) => `[p${i}]`).join('');
+  chains.push(`${voices}concat=n=${parts.length}:v=0:a=1[voices]`);
+  for (const [i, { fromMs, toMs, skipMs }] of music.entries()) {
+    const cut = `atrim=${seconds(skipMs)}:${seconds(skipMs + toMs - fromMs)},asetpts=PTS-STARTPTS`;
+    // On our side: the customer hears it.
+    const place = `adelay=${Math.round(fromMs)},pan=stereo|c0=0*c0|c1=c0`;
+    chains.push(`[${parts.length + i}:a:0]${format('mono')},${cut},${place}[m${i}]`);
+  }
+  const all = `[voices]${music.map((_, i) => `[m${i}]`).join('')}`;
+  chains.push(`${all}amix=inputs=${1 + music.length}:duration=first:normalize=0[whole]`);
+
+  const folder = await mkdtemp(join(tmpdir(), 'opencall-music-'));
+  try {
+    const ours = join(folder, 'music.pcm');
+    if (music.some((m) => !m.path)) await writeFile(ours, Buffer.from(holdMusic().buffer));
+    const raw = ['-f', 's16le', '-ar', String(MUSIC_RATE), '-ac', '1'];
+    const inputs = [
+      ...parts.flatMap(({ path }) => ['-i', path]),
+      ...music.flatMap(({ path }) => ['-stream_loop', '-1', ...(path ? ['-i', path] : [...raw, '-i', ours])]),
+    ];
+    const output = ['-map', '[whole]', '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', to];
+    await run('ffmpeg', ['-y', '-v', 'error', ...inputs, '-filter_complex', chains.join(';'), ...output], {
+      timeout: 600_000,
+    });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }

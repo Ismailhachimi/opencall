@@ -42,6 +42,7 @@ function report({
       talkSec: { value: null, previous: null },
       onHoldSec: { value: null, previous: null },
       onHold: { value: 0, previous: 0 },
+      leftOnHold: { value: 0, previous: 0 },
     },
     lost: {
       ...l,

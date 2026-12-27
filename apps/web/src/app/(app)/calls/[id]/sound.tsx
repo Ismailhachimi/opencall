@@ -66,8 +66,8 @@ export function Sound({ markers }: { markers: Marker[] }) {
                   )}{' '}
           {timeline.breaks.length > 0 &&
             t(
-              'Grey: nothing was kept, the player jumps over it.',
-              'En gris : rien n’a été gardé, la lecture passe à la suite.',
+              'Grey: on hold or paused, the player jumps over it. Click on a hold to hear its music.',
+              'En gris : en attente ou en pause, la lecture passe à la suite. Cliquez dans une attente pour entendre sa musique.',
             )}
         </p>
       </div>

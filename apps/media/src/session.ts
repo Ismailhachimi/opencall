@@ -9,8 +9,9 @@ import {
   TrackSource,
 } from '@livekit/rtc-node';
 import { MEDIA_IDENTITY, type MediaEvent, type MediaScript, type MediaStep } from '@opencall/contracts';
+import { holdMusic } from '@opencall/contracts/music';
 import { AccessToken } from 'livekit-server-sdk';
-import { AHEAD_MS, beep, FRAME, holdMusic, RATE, readWav } from './audio.js';
+import { AHEAD_MS, beep, FRAME, RATE, readWav } from './audio.js';
 
 const BEEP = beep();
 const MUSIC = holdMusic();

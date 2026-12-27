@@ -256,6 +256,7 @@ export class Recorder {
 
   private async close(info: EgressInfo): Promise<Finished | null> {
     const [row] = await this.db.select().from(recordings).where(eq(recordings.egressId, info.egressId));
+    if (!row) await this.forget(info);
     if (row?.status !== 'recording') return null;
     const file = info.fileResults[0];
     const done = [EGRESS_COMPLETE, EGRESS_LIMIT_REACHED].includes(info.status);
@@ -343,6 +344,18 @@ export class Recorder {
         .add('transcribe', id)
         .catch((error) => this.log.warn(`Transcription of ${id} will start later: ${error}`));
     }
+  }
+
+  /** Erased before LiveKit had closed the file: it has just been written, and nothing else knows about it. */
+  private async forget(info: EgressInfo) {
+    const file = info.toJsonString().match(/recordings\/[\w/-]+\.mp3/)?.[0];
+    if (!file) return;
+    // A recorder whose name was lost is found by its file.
+    const [known] = await this.db
+      .select({ id: recordings.id })
+      .from(recordings)
+      .where(eq(recordings.file, file));
+    if (!known) await this.storage.remove(file);
   }
 
   private sizeOf(file: string): Promise<number> {

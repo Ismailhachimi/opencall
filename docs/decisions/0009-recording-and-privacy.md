@@ -32,6 +32,6 @@ The other way is to ring at once and connect only when the notice ends. The pers
 
 - A number set to record before this version has no notice: a ready-made one is added when the server starts, and it goes on recording. At first it also needed a written reason, and silently stopped without one. The first person who updated thought that recording was gone. The choice belongs to whoever hosts OpenCall: we inform, and only the notice is required.
 - An organization that used an earlier version, which deleted nothing, gets 30 days after the update before the first deletion. The settings page says the date. Waiting for somebody to confirm would have kept everything for ever where nobody does.
-- The recorder cannot pause a file. A pause ends one and resuming starts another, and the first 0.7 to 0.9 seconds after each start are missing. The parts become one file when the call ends, with the interruptions as silence: [media.md](../architecture/media.md).
+- The recorder cannot pause a file. A pause ends one and resuming starts another, and the first 0.7 to 0.9 seconds after each start are missing. The parts become one file when the call ends, with the music that the customer heard, or silence for a pause: [media.md](../architecture/media.md).
 - Holds and the talk between colleagues before a transfer are no longer recorded.
 - **Wrong choice** for a business that must prove every word by law: the start of each part is missing.

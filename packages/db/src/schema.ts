@@ -371,6 +371,8 @@ export const calls = pgTable(
     /** Holds that are over, transfers included: how long this person waited in all, and how many times. */
     onHoldMs: integer().notNull().default(0),
     onHoldCount: integer().notNull().default(0),
+    /** They hung up while they waited. */
+    leftOnHold: boolean().notNull().default(false),
     /** Went out through the server's own carrier account: counts in the monthly allowance. */
     managed: boolean().notNull().default(false),
     /** Version of the media script in force. Events carrying another version are stale. */

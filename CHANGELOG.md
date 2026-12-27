@@ -54,10 +54,13 @@ New interface, conversations turned into text, a knowledge base, a weekly report
 - A number that cannot record no longer hides it: during the call, the key says why and opens the right setting. Admins also see it above the list of calls
 - Recorded calls are easy to find: they have their own list, and a sign in the others
 - A call put on hold gives one recording, no longer several. The hold is drawn at its place, and the player jumps over it
+- The recording holds the music that the customer heard on hold, never what was said then. Click on a hold to listen to it
+- The report says how many hung up while they waited, and lists them
 - The time on hold is counted: during the call, on its page, in the report, in the CSV file and in the webhooks. Past calls too
 - A call that arrived at the very moment of the regular check, every 20 seconds, was hung up at once. Rare, but in every version so far
 - Two people who bought an included number at the same moment could both get an error
 - A page closed at the very moment it connected left its person available for ever, and callers rang for nobody. A call that came while a page reloaded went to voicemail
+- The sound of a call erased in the very second when it ended could stay on the disk
 - Known flaws in the libraries that read web pages and archives: `domutils` and `adm-zip` updated
 
 ## 0.1.0, 2026-12-26

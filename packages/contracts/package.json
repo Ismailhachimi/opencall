@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./music": {
+      "types": "./dist/music.d.ts",
+      "default": "./dist/music.js"
+    },
     "./net": {
       "types": "./dist/net.d.ts",
       "default": "./dist/net.js"

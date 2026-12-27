@@ -6,13 +6,13 @@ Code: `apps/api/src/reports`. Types: `packages/contracts/src/reports.ts`.
 
 Every group of calls has a name (`CallSet`) and **one SQL definition**, in `sets.ts`. The weekly report counts it, `GET /api/reports/calls?set=...` reads it, `GET /api/reports/calls/count` says how many there are in all, the file export writes it. To change what "missed" means, change it there, once.
 
-| Source, one row per...                  | Sets                                                                                                                  |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| call                                    | `calls.received`, `calls.placed`, `open.answered`, `open.missed`, `missed.hidden`, `missed.requests`, `conversations` |
-| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                                                   |
-| person we dialled                       | `reach.dialled`, `reach.reached`, `reach.never`                                                                       |
-| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date)                                    |
-| promise not kept yet, whatever the week | `promises.late`                                                                                                       |
+| Source, one row per...                  | Sets                                                                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| call                                    | `calls.received`, `calls.placed`, `open.answered`, `open.missed`, `missed.hidden`, `missed.requests`, `conversations`, `hold.left` |
+| person we missed                        | `missed.same_day`, `missed.later`, `missed.tried`, `missed.untried`                                                                |
+| person we dialled                       | `reach.dialled`, `reach.reached`, `reach.never`                                                                                    |
+| conversation with a summary             | `topic`, `next_step.dated`, `next_step.none` (no next step, or one without a date)                                                 |
+| promise not kept yet, whatever the week | `promises.late`                                                                                                                    |
 
 When a row is a person, the call in the list is the one to open: the first unanswered call, or the last conversation.
 
@@ -25,7 +25,7 @@ When a row is a person, the call in the list is the one to open: the first unans
 - **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted. A caller who talked with the [assistant](assistant.md) is missed too: nobody spoke with them yet. `missed.requests` counts those whose request it wrote down.
 - **Received**: answered or missed, open or closed. So a wrong number is not in it either.
 - **Average wait, average conversation**: over the calls answered, and over the conversations. An average opens no list.
-- **Average time on hold**: over the conversations that had a hold, with their number. Waiting during a transfer counts, a talk between two colleagues included. The time comes from `calls.on_hold_ms`, which the engine adds up by the clock of the database.
+- **Average time on hold**: over the conversations that had a hold, with their number. Waiting during a transfer counts, a talk between two colleagues included. Beside it, `hold.left`: the calls where the customer hung up meanwhile, however short. The time comes from `calls.on_hold_ms`, which the engine adds up by the clock of the database.
 - **Never reached**: called that week, without a conversation. The page gives the minimum length, because it is a setting.
 - **Missed while open**: the engine writes why a call was missed when it happens (`missed_reason`). Changing the opening hours does not change the past.
 - **Story**: from the first unanswered call of a person until somebody speaks with them, all their calls are one story. They called again and were answered, or we had a conversation with them. We look 30 days back. A person counts once a week, with their last story.

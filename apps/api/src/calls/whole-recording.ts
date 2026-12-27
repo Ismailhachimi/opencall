@@ -1,20 +1,24 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { RecordingBreak } from '@opencall/contracts';
 import { type Db, schema } from '@opencall/db';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { DB } from '../common/infra.module.js';
-import { joinSounds, listen, type Moment, toPeaks } from '../common/sound.js';
+import { joinSounds, listen, type Moment, type Music, toPeaks } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
 import { asides, type TimedEvent } from '../conversation/transcripts/asides.js';
 import { Eraser } from '../privacy/eraser.js';
 
-const { calls, recordings, transcripts } = schema;
+const { callEvents, calls, prompts, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
 
-/** Where each part goes in the whole, and what is silent between them. Null: we do not know when one of them began. */
-export function layOut(parts: Pick<Recording, 'startedAt' | 'durationMs'>[]) {
+/**
+ * Where each part goes in the whole, and what is missing between them. `until`: the customer still waited then, after
+ * the last one. Null: we do not know when one of them began.
+ */
+export function layOut(parts: Pick<Recording, 'startedAt' | 'durationMs'>[], until: Date | null = null) {
   const first = parts[0]?.startedAt?.getTime();
   const from: number[] = [];
   const gaps: Moment[] = [];
@@ -27,8 +31,23 @@ export function layOut(parts: Pick<Recording, 'startedAt' | 'durationMs'>[]) {
     from.push(at);
     end = at + durationMs;
   }
+  const last = until && first !== undefined ? until.getTime() - first : 0;
+  // Less is the time that a recorder takes to stop.
+  if (last - end >= 1000) {
+    gaps.push([end, last]);
+    end = last;
+  }
   return { from, gaps, durationMs: end };
 }
+
+/** What the customer heard where nothing was recorded. The music starts again at each hold. */
+export const musicIn = (gaps: Moment[], holds: Moment[]): Omit<Music, 'path'>[] =>
+  gaps.flatMap(([from, to]) =>
+    holds.flatMap(([begins, ends]) => {
+      const [fromMs, toMs] = [Math.max(from, begins), Math.min(to, ends)];
+      return toMs > fromMs ? [{ fromMs, toMs, skipMs: fromMs - begins }] : [];
+    }),
+  );
 
 /** The gaps of a recording, and what they were: a hold, or else somebody paused the recording. */
 export function breaksOf(
@@ -45,8 +64,8 @@ export function breaksOf(
 
 /**
  * One call, one recording. The recorder cannot pause: it stops during a hold or a pause, so that what is said then is
- * never written anywhere, and starts another file afterwards. When the call is over, this makes one file of them, with
- * silence as long as each interruption.
+ * never written anywhere, and starts another file afterwards. When the call is over, this makes one file of them, as
+ * long as the call: the music where the customer waited, silence where somebody paused the recording.
  */
 @Injectable()
 export class WholeRecording implements OnApplicationBootstrap {
@@ -80,9 +99,20 @@ export class WholeRecording implements OnApplicationBootstrap {
   async join(callId: string): Promise<void> {
     try {
       const parts = await this.partsOf(this.db, callId);
-      const plan = layOut(parts);
-      if (parts.length < 2 || !plan) return;
-      const file = parts[0]!.file.replace(/[^/]+$/, `${callId}-${randomUUID().slice(0, 8)}.mp3`);
+      const [first] = parts;
+      if (!first?.startedAt) return;
+      const [call] = await this.db.select().from(calls).where(eq(calls.id, callId));
+      const plan = layOut(parts, call?.leftOnHold ? call.endedAt : null);
+      if (!plan?.gaps.length && parts.length < 2) return;
+      if (!plan) return;
+      const events = await this.db
+        .select()
+        .from(callEvents)
+        .where(eq(callEvents.callId, callId))
+        .orderBy(asc(callEvents.id));
+      const heard = musicIn(plan.gaps, asides(events, first.startedAt, plan.durationMs));
+      const path = heard.length && call?.numberId ? await this.musicOf(call.numberId) : null;
+      const file = first.file.replace(/[^/]+$/, `${callId}-${randomUUID().slice(0, 8)}.mp3`);
       const made = { sizeBytes: 0, peaks: null as Recording['peaks'] };
       await this.storage.combine(
         parts.map((p) => p.file),
@@ -90,9 +120,15 @@ export class WholeRecording implements OnApplicationBootstrap {
         async (paths, to) => {
           await joinSounds(
             paths.map((path, i) => ({ path, fromMs: plan.from[i]! })),
+            plan.durationMs,
+            heard.map((m) => ({ ...m, path })),
             to,
           );
-          const [left, right] = await listen(to);
+          // The drawing shows voices.
+          const [left, right] = await listen(
+            to,
+            heard.map((m): Moment => [m.fromMs, m.toMs]),
+          );
           made.sizeBytes = (await stat(to)).size;
           made.peaks = [toPeaks(left), toPeaks(right)];
         },
@@ -107,6 +143,16 @@ export class WholeRecording implements OnApplicationBootstrap {
     } catch (error) {
       this.log.warn(`The recording of call ${callId} stays in parts: ${(error as Error).message}`);
     }
+  }
+
+  /** The one of this number. The media worker also plays ours when the file cannot be found. */
+  private async musicOf(numberId: string): Promise<string | null> {
+    const [own] = await this.db
+      .select({ file: prompts.file })
+      .from(prompts)
+      .where(and(eq(prompts.numberId, numberId), eq(prompts.kind, 'hold')));
+    const path = own && this.storage.path(own.file);
+    return path && existsSync(path) ? path : null;
   }
 
   /** Finished files of the conversation. None while another is being written, or if somebody keeps the call as it is. */

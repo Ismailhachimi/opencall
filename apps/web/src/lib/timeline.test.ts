@@ -58,6 +58,10 @@ it('places a hold, and where the sound comes back', () => {
   );
   expect(breaks).toEqual([{ ...hold, fromMs: 2500, toMs: 3500 }]);
   expect([2499, 2500, 3499, 3500].map((ms) => afterBreak(breaks, ms))).toEqual([null, 3500, 3500, null]);
+  // Somebody clicked in the middle of a long one: they hear the music. A pause has none.
+  const long = { ...hold, fromMs: 0, toMs: 9000 };
+  expect(afterBreak([long], 4000)).toBeNull();
+  expect(afterBreak([{ ...long, why: 'pause' }], 4000)).toBe(9000);
 });
 
 it('finds a moment of one recording, and nothing for a deleted one', () => {

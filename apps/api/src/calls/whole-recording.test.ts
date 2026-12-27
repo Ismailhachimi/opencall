@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { breaksOf, layOut } from './whole-recording.js';
+import { breaksOf, layOut, musicIn } from './whole-recording.js';
 
 const start = Date.parse('2026-01-05T10:00:00Z');
 const at = (second: number) => new Date(start + second * 1000);
@@ -19,6 +19,24 @@ it('places the parts by the clock, with silence between them', () => {
       { startedAt: null, durationMs: 1000 },
     ]),
   ).toBeNull();
+});
+
+it('goes on until they hung up, when they were waiting', () => {
+  const parts = [{ startedAt: at(0), durationMs: 10_000 }];
+  expect(layOut(parts, at(25))).toEqual({ from: [0], gaps: [[10_000, 25_000]], durationMs: 25_000 });
+  expect(layOut(parts, at(10.4)), 'the recorder was only slow to stop').toMatchObject({ gaps: [] });
+});
+
+it('puts the music where nothing was recorded, from the place it had reached', () => {
+  const holds: [number, number][] = [
+    [9000, 15_000],
+    [40_000, 50_000],
+  ];
+  const gaps: [number, number][] = [
+    [10_000, 16_000],
+    [20_000, 22_000],
+  ];
+  expect(musicIn(gaps, holds)).toEqual([{ fromMs: 10_000, toMs: 15_000, skipMs: 1000 }]);
 });
 
 it('tells a hold from a pause, and how long the hold lasted', () => {

@@ -40,7 +40,7 @@ vi.mock('../common/sound.js', async (original) => ({
     { loud: 0, steps: [0] },
     { loud: 0, steps: [0] },
   ],
-  joinSounds: vi.fn(async (_: unknown, to: string) => writeFile(to, 'whole')),
+  joinSounds: vi.fn(async (_parts, _ms, _music, to: string) => writeFile(to, 'whole')),
 }));
 // Needs an empty database: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
 const url = process.env.TEST_DATABASE_URL;
@@ -299,6 +299,16 @@ describe.skipIf(!url)('calls, when something is lost', () => {
     expect(onDisk()).toBe(false);
   });
 
+  it('deletes a file that LiveKit closed after its call was erased, but not one that it only fails to name', async () => {
+    const call = await makeCall({ status: 'ended' });
+    const nameless = await recording(call, EGRESS_COMPLETE, { egressId: null });
+    expect(await makeRecorder().finish(nameless.info)).toBeNull();
+    expect(nameless.onDisk()).toBe(true);
+    await db.delete(recordings).where(eq(recordings.callId, call.id));
+    expect(await makeRecorder().finish(nameless.info)).toBeNull();
+    expect(nameless.onDisk()).toBe(false);
+  });
+
   it('asks LiveKit about the files whose end it never heard of', async () => {
     const ended = await makeCall({ status: 'ended', outcome: 'voicemail' });
     const message = await recording(ended, EGRESS_COMPLETE, { kind: 'voicemail', speechAt: ago(55) });
@@ -391,7 +401,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
   it('keeps nothing of a call refused while its parts were being joined', async () => {
     const { call, rows } = await inParts();
     let file = '';
-    vi.mocked(joinSounds).mockImplementationOnce(async (_, to) => {
+    vi.mocked(joinSounds).mockImplementationOnce(async (_parts, _ms, _music, to) => {
       file = to;
       await writeFile(to, 'whole');
       await engine.refuseRecording({ ...ctx, role: 'owner' } as Context, call.id);
@@ -399,6 +409,30 @@ describe.skipIf(!url)('calls, when something is lost', () => {
     await whole.join(call.id);
     expect(await rows()).toEqual([]);
     expect(existsSync(file)).toBe(false);
+  });
+
+  it('puts the music where they waited, down to the moment when they hung up', async () => {
+    const number = await db.query.numbers.findFirst();
+    const call = await makeCall({
+      ...{ status: 'in_progress', capture: 'recording', agentId: ctx.memberId, answeredAt: ago(60) },
+      ...{ onHold: true, onHoldSince: ago(20), onHoldCount: 1, numberId: number?.id ?? null },
+    });
+    const { workspaceId } = ctx;
+    await recording(call, null, { status: 'ready', separated: true, startedAt: ago(60), durationMs: 40_500 });
+    await db.insert(callEvents).values({ callId: call.id, type: 'hold', createdAt: ago(20) });
+    vi.mocked(joinSounds).mockClear();
+    await engine.participantLeft(call.room, call.remoteIdentity, true);
+    expect(await read(call.id)).toMatchObject({ workspaceId, leftOnHold: true });
+    const rows = () => db.select().from(recordings).where(eq(recordings.callId, call.id));
+    await vi.waitFor(async () => expect((await rows())[0]!.gaps).toHaveLength(1));
+    const [[from, to]] = (await rows())[0]!.gaps as [[number, number]];
+    expect([from, Math.round(to / 1000)]).toEqual([40_500, 60]);
+    const [, , music] = vi.mocked(joinSounds).mock.calls[0]!;
+    expect(music).toMatchObject([{ path: null, fromMs: 40_500, toMs: to }]);
+    expect(Math.round(music[0]!.skipMs / 100)).toBe(5);
+    // Nothing is left to add.
+    await whole.join(call.id);
+    expect(joinSounds).toHaveBeenCalledTimes(1);
   });
 
   it('counts the time on hold, a transfer included, until the end of the call', async () => {
@@ -420,7 +454,11 @@ describe.skipIf(!url)('calls, when something is lost', () => {
       .where(eq(calls.id, call.id));
     await engine.hangup(ctx, call.id);
     const over = await read(call.id);
-    expect(over).toMatchObject({ onHoldSince: null, onHoldCount: 2 });
+    expect(over, 'we hung up, not them').toMatchObject({
+      onHoldSince: null,
+      onHoldCount: 2,
+      leftOnHold: false,
+    });
     expect(Math.round(over.onHoldMs / 1000)).toBe(8);
   });
 

@@ -156,6 +156,7 @@ export class CallViews {
       onHoldSince: call.onHoldSince?.toISOString() ?? null,
       onHoldSec: Math.round(call.onHoldMs / 1000),
       onHoldCount: call.onHoldCount,
+      leftOnHold: call.leftOnHold,
       startedAt: call.startedAt.toISOString(),
       answeredAt: call.answeredAt?.toISOString() ?? null,
       endedAt: call.endedAt?.toISOString() ?? null,

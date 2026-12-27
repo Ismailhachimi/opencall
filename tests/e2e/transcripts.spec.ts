@@ -68,10 +68,11 @@ test('a conversation is written down, each voice on its side', async ({ world })
   expect(started + hold!.toMs, 'starts again after it').toBeGreaterThan(time('resume') - 100);
   expect(hold!.lengthMs).toBe(time('resume') - time('hold'));
   expect(call).toMatchObject({ onHoldCount: 1, onHoldSec: Math.round(hold!.lengthMs / 1000) });
-  for (const side of [left, right]) {
-    const kept = loudness(cut(side, hold!.fromMs / 1000 + 0.1, hold!.toMs / 1000 - 0.1));
-    expect(kept, 'nothing of the hold').toBeLessThan(0.001);
-  }
+  // What the customer heard is there, but not what anybody said.
+  const waiting = [hold!.fromMs / 1000 + 0.1, (time('resume') - started) / 1000 - 0.1] as const;
+  expect(loudness(cut(left, ...waiting)), 'nothing of the customer').toBeLessThan(0.001);
+  expect(loudness(cut(right, ...waiting)), 'the music').toBeGreaterThan(0.01);
+  expect(toneShare(cut(right, ...waiting), RATE, 1000), 'and not the agent').toBeLessThan(0.3);
   const again = hold!.toMs / 1000;
   expect(isCaller(cut(left, again + 1, again + 2.5))).toBe(true);
   expect(isAgent(cut(right, again + 1, again + 2.5))).toBe(true);

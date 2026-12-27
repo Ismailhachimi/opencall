@@ -187,6 +187,8 @@ export interface CallView {
   /** How long this person waited on hold in all, transfers included, and how many times. Part of `talkSec`. */
   onHoldSec: number;
   onHoldCount: number;
+  /** They hung up while they waited. */
+  leftOnHold: boolean;
   startedAt: string;
   answeredAt: string | null;
   endedAt: string | null;

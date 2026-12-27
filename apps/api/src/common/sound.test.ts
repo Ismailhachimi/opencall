@@ -31,7 +31,7 @@ describe.runIf(present)('sound', () => {
 
   it('makes one sound of several, each at its time', async () => {
     const parts = [0, 10_000].map((fromMs) => ({ path: at('call.mp3'), fromMs }));
-    await joinSounds(parts, at('whole.mp3'));
+    await joinSounds(parts, 18_000, [], at('whole.mp3'));
     const [left, right] = await listen(at('whole.mp3'));
     expect(Math.abs(left.steps.length - 72), '10 s, then 8').toBeLessThanOrEqual(1);
     expect(loudest(right.steps.slice(34, 55)), 'silence between them, and before the voice').toBeLessThan(
@@ -39,6 +39,22 @@ describe.runIf(present)('sound', () => {
     );
     expect(loudest(left.steps.slice(41, 55))).toBeGreaterThan(0.005);
     expect(loudest(right.steps.slice(58, 70))).toBeGreaterThan(0.3);
+  });
+  it('plays the music on our side, in a loop, and only while they wait', async () => {
+    const own = at('own.wav');
+    // One second: loud, then quiet.
+    ffmpeg('-f', 'lavfi', '-i', "sine=f=600:r=48000:d=1,volume=4:enable='lt(t,0.5)'", own);
+    const parts = [{ path: at('call.mp3'), fromMs: 0 }];
+    for (const path of [own, null]) {
+      await joinSounds(parts, 20_000, [{ path, fromMs: 10_000, toMs: 18_000, skipMs: 500 }], at('m.mp3'));
+      const [left, right] = await listen(at('m.mp3'));
+      expect(Math.abs(right.steps.length - 80), 'as long as asked').toBeLessThanOrEqual(1);
+      expect(loudest(left.steps.slice(34)), 'they do not play it').toBeLessThan(0.001);
+      expect(loudest(right.steps.slice(34, 39))).toBeLessThan(0.001);
+      expect(Math.min(...right.steps.slice(42, 71))).toBeGreaterThan(0.005);
+      expect(loudest(right.steps.slice(74))).toBeLessThan(0.001);
+      if (path) expect(right.steps[42]! / right.steps[40]!, 'begins half a second later').toBeGreaterThan(2);
+    }
   });
   it('measures both sides apart', async () => {
     const [left, right] = await listen(at('call.mp3'));

@@ -1,6 +1,6 @@
 import { type CallbacksView, type CallView, formatPhone, type KbSearchHit } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { dial, expect, ok, sql, test } from './helpers.js';
+import { channelsOf, dial, expect, loudness, ok, sql, test } from './helpers.js';
 
 /** Where the controls of the bar are. Names change with the state, places do not. */
 const places = (page: Page) =>
@@ -427,4 +427,45 @@ test('a call put on hold: one recording, and how long the hold lasted', async ({
   await expect(volume).toContainText(`Average time on hold${call.onHoldSec}\u00a0s`);
   await expect(volume).toContainText('in 1 conversation');
   await expect(page.getByRole('columnheader', { name: 'Of which on hold' })).toBeVisible();
+});
+
+test('a customer who hangs up on hold: the music is in the recording, and the report says so', async ({
+  world,
+}) => {
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  await world.say('notice', 'This call may be recorded.');
+  const page = await world.sit(world.owner);
+  await world.ring();
+  await page.getByTestId('incoming').getByRole('button', { name: 'Answer' }).click({ timeout: 40_000 });
+  await expect(page.getByTestId('call-status')).toHaveText('In conversation');
+  await page.waitForTimeout(3000);
+  await page.getByRole('button', { name: 'Hold' }).click();
+  await page.waitForTimeout(6000);
+  world.hangUpPhone();
+  const call = await world.lastCall((c) => !!c.recordings[0]?.breaks.length);
+  expect(call).toMatchObject({ leftOnHold: true, onHoldCount: 1 });
+  const [recording, ...others] = call.recordings;
+  expect(others).toEqual([]);
+  const [hold] = recording!.breaks;
+  expect(Math.abs(recording!.durationMs - hold!.toMs), 'down to the end').toBeLessThan(100);
+  expect(hold!.toMs - hold!.fromMs).toBeGreaterThan(4000);
+  const [them, us] = await channelsOf(world, call);
+  const waiting = (side: Float32Array) => loudness(side.slice(hold!.fromMs * 8 + 800, hold!.toMs * 8 - 4000));
+  expect(waiting(us), 'the music').toBeGreaterThan(0.01);
+  expect(waiting(them), 'not what they said').toBeLessThan(0.001);
+
+  await page.goto(`/calls/${call.id}`);
+  await expect(page.getByText(/then they hung up/).first()).toBeVisible();
+  // A click on the hold plays its music.
+  const box = (await page.getByTestId('break').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const at = async () => Number(await page.getByRole('slider').getAttribute('aria-valuenow'));
+  const middle = (hold!.fromMs + hold!.toMs) / 2000;
+  await page.waitForTimeout(1000);
+  expect(await at()).toBeLessThan(middle + 2);
+
+  await page.goto('/report');
+  await page.getByTestId('volume').getByRole('button', { name: '1 hung up' }).click();
+  await expect(page.getByRole('dialog', { name: 'Hung up while on hold' })).toContainText(/06|\+33 6/);
 });

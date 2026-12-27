@@ -42,10 +42,11 @@ export function PersonFacts({ call, children }: { call: CallDetailView; children
 }
 
 /** "on hold 5 s", "on hold 1 min 20 (2 times)". It is part of the length of the call. */
-export const onHold = ({ onHoldSec, onHoldCount }: CallDetailView, t: T) =>
+export const onHold = ({ onHoldSec, onHoldCount, leftOnHold }: CallDetailView, t: T) =>
   onHoldCount > 0 &&
   t(`on hold ${duration(onHoldSec)}`, `en attente ${duration(onHoldSec)}`) +
-    (onHoldCount > 1 ? t(` (${onHoldCount} times)`, ` (${onHoldCount} fois)`) : '');
+    (onHoldCount > 1 ? t(` (${onHoldCount} times)`, ` (${onHoldCount} fois)`) : '') +
+    (leftOnHold ? t(', then they hung up', ', puis a raccroché') : '');
 
 /** What happened, when, and between whom. */
 export function CallFacts({ call, children }: { call: CallDetailView; children?: React.ReactNode }) {

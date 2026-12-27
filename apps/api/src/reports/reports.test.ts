@@ -151,6 +151,7 @@ describe.skipIf(!url)('reports', () => {
     };
     await same(r.volume.received.value, { set: 'calls.received' });
     await same(r.volume.placed.value, { set: 'calls.placed' });
+    await same(r.volume.leftOnHold.value, { set: 'hold.left' });
     await same(r.lost.sameDay, { set: 'missed.same_day' });
     await same(r.lost.later, { set: 'missed.later' });
     await same(r.lost.tried, { set: 'missed.tried' });
@@ -251,6 +252,7 @@ describe.skipIf(!url)('reports', () => {
           missedReason:
             answered || outbound ? null : closed ? 'out_of_hours' : pick(['timeout', 'abandoned']),
           archivedAt: roll() < 0.2 ? startedAt : null,
+          leftOnHold: answered && startedAt.getTime() % 7 === 0,
         });
         // A colleague calls back within two days, now and then.
         const back = startedAt.getTime() + minutes(roll() * roll() * 2880);
@@ -403,7 +405,9 @@ describe.skipIf(!url)('reports', () => {
         talkAt('2026-12-15T10:30:00+01:00', person(2), malik, 20),
         // Called again the day after, and was answered, shortly.
         missedAt('2026-12-15T10:00:00+01:00', person(3)),
-        talkAt('2026-12-16T10:00:00+01:00', person(3), malik, 20, { direction: 'inbound' }),
+        talkAt('2026-12-16T10:00:00+01:00', person(3), malik, 20, {
+          ...{ direction: 'inbound', onHoldMs: 4000, onHoldCount: 1, leftOnHold: true },
+        }),
         // Hung up at once.
         missedAt('2026-12-15T10:00:00+01:00', person(4), {
           missedReason: 'abandoned',
@@ -415,7 +419,7 @@ describe.skipIf(!url)('reports', () => {
         { remote: person(5), startedAt: now, status: 'in_progress', agentId: emma, answeredAt: now },
         // Two stories in one week: only the last one counts.
         missedAt('2026-12-14T10:00:00+01:00', person(6)),
-        talkAt('2026-12-14T11:00:00+01:00', person(6), malik),
+        talkAt('2026-12-14T11:00:00+01:00', person(6), malik, 120, { onHoldMs: 31_400, onHoldCount: 2 }),
         missedAt('2026-12-16T10:00:00+01:00', person(6)),
         // The story began the week before.
         missedAt('2026-12-11T10:00:00+01:00', person(7)),
@@ -450,8 +454,9 @@ describe.skipIf(!url)('reports', () => {
       expect(volume).toMatchObject({
         received: { value: 20, previous: 0 },
         placed: { value: 5, previous: 0 },
-        onHoldSec: { value: null, previous: null },
-        onHold: { value: 0, previous: 0 },
+        onHoldSec: { value: 31, previous: null },
+        onHold: { value: 1, previous: 0 },
+        leftOnHold: { value: 1, previous: 0 },
       });
       expect((await everyFigureOpensItsList(o.ctx, {}, now)).seen['missed.untried']).toBe(2);
       expect((await weekly.report(other.ctx, {}, now)).lost.people.value).toBe(0);

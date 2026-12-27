@@ -1,5 +1,6 @@
 'use client';
 import type { WeeklyReport } from '@opencall/contracts';
+import type { ReactNode } from 'react';
 import { duration } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import type { Opening } from './address';
@@ -7,9 +8,9 @@ import type { Opening } from './address';
 /** What anybody asks first, on one line. A count opens its calls; an average is not a list. */
 export function Volume({ data, open }: { data: WeeklyReport; open: (opening: Opening) => void }) {
   const t = useT();
-  const { received, placed, waitSec, talkSec, onHoldSec, onHold } = data.volume;
+  const { received, placed, waitSec, talkSec, onHoldSec, onHold, leftOnHold } = data.volume;
   const length = (seconds: number | null) => (seconds === null ? '–' : duration(seconds));
-  const figures: { label: string; now: string; before: string; set?: Opening['set']; note?: string }[] = [
+  const figures: { label: string; now: string; before: string; set?: Opening['set']; note?: ReactNode }[] = [
     {
       label: t('Calls received', 'Appels reçus'),
       now: String(received.value),
@@ -37,12 +38,28 @@ export function Volume({ data, open }: { data: WeeklyReport; open: (opening: Ope
       now: length(onHoldSec.value),
       before: length(onHoldSec.previous),
       note:
-        onHold.value > 0
-          ? t(
-              `in ${onHold.value} ${onHold.value > 1 ? 'conversations' : 'conversation'}`,
-              `dans ${onHold.value} ${onHold.value > 1 ? 'conversations' : 'conversation'}`,
-            )
-          : undefined,
+        onHold.value + leftOnHold.value > 0 ? (
+          <>
+            {onHold.value > 0 &&
+              t(
+                `in ${onHold.value} ${onHold.value > 1 ? 'conversations' : 'conversation'}`,
+                `dans ${onHold.value} ${onHold.value > 1 ? 'conversations' : 'conversation'}`,
+              )}
+            {onHold.value > 0 && leftOnHold.value > 0 && ', '}
+            {leftOnHold.value > 0 && (
+              <button
+                type="button"
+                onClick={() => open({ set: 'hold.left' })}
+                className="link max-lg:min-h-11 print:min-h-0"
+              >
+                {t(
+                  `${leftOnHold.value} hung up`,
+                  `${leftOnHold.value} ${leftOnHold.value > 1 ? 'ont' : 'a'} raccroché`,
+                )}
+              </button>
+            )}
+          </>
+        ) : undefined,
     },
   ];
   return (
