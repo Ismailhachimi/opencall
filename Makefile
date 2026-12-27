@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help demo demo-remove dokploy env up dev down logs ps check e2e e2e-up e2e-down screenshots
+.PHONY: help demo demo-remove dokploy env up dev down logs ps check e2e e2e-slow e2e-up e2e-down screenshots
 help:      ## Show this list
 	@grep -E '^[a-z0-9-]+:.*##' Makefile | sed -E 's/^([a-z0-9-]+):.*## /\1\t/' | expand -t 14
 env:       ## Create .env with random secrets
@@ -29,6 +29,9 @@ e2e-up:    ## Start the isolated test stack
 	$(E2E) up -d --build --wait
 e2e: e2e-up ## Real calls through the carrier simulator
 	pnpm e2e
+e2e-slow: e2e-up ## Same, with services as slow as on GitHub. Before every push
+	for c in api:0.6 web:0.6 egress:0.8 livekit:0.5 postgres:0.4 sip:0.4 media:0.4; do docker update --cpus $${c#*:} opencall-e2e-$${c%%:*}-1 >/dev/null || exit 1; done
+	CI=1 pnpm e2e
 screenshots: export DEMO_PASSWORD = pictures-only
 screenshots: e2e-up ## Take the pictures of the docs again
 	$(E2E) exec -T -e DEMO_PASSWORD api node dist/demo/demo.js
