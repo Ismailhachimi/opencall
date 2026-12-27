@@ -1,11 +1,35 @@
-# OpenCall
+<p align="center">
+  <img src="docs/images/logo.svg" width="128" alt="OpenCall logo: two people on one line">
+</p>
 
-[![CI](https://github.com/Ismailhachimi/opencall/actions/workflows/ci.yml/badge.svg)](https://github.com/Ismailhachimi/opencall/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-14130f)](LICENSE)
+<h1 align="center">OpenCall</h1>
 
-**The open source business phone system.** Your team answers and makes calls in the browser, on shared numbers, on your own server. You plug in Twilio or any SIP trunk and pay the carrier directly.
+<p align="center">
+  <b>The open source business phone system.</b><br>
+  Your team answers and makes calls in the browser, on shared numbers, on your own server.<br>
+  Plug in Twilio or any SIP trunk, and pay the carrier directly.
+</p>
 
-![A known customer calls: the bar says who, and why they called last time](docs/images/ringing.webp)
+<p align="center">
+  <a href="https://github.com/Ismailhachimi/opencall/actions/workflows/ci.yml"><img src="https://github.com/Ismailhachimi/opencall/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Ismailhachimi/opencall/releases/latest"><img src="https://img.shields.io/github/v/release/Ismailhachimi/opencall?label=version&color=ffd500" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Docker-self--hosted-0b8293" alt="Self-hosted with Docker">
+  <img src="https://img.shields.io/badge/languages-English%20%C2%B7%20Fran%C3%A7ais-141a18" alt="In English and French">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0b7440" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="#try-it-in-five-minutes">Try it</a> ·
+  <a href="#what-you-get">What you get</a> ·
+  <a href="#put-it-online">Put it online</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/features/README.md">Compared with Aircall</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/ringing.webp" alt="A known customer calls: the bar says who, and why they called last time">
+</p>
 
 > [!IMPORTANT]
 > **Early version.** Everything below works and is tested with real SIP calls against a simulated phone network. It has not carried a call on the public phone network yet. [What is checked, and what is not](docs/progress/STATUS.md).
