@@ -366,6 +366,11 @@ export const calls = pgTable(
     agentId: memberRef(),
     assigneeId: memberRef(),
     onHold: boolean().notNull().default(false),
+    /** Since when the person waits. Null: they do not. */
+    onHoldSince: at(),
+    /** Holds that are over, transfers included: how long this person waited in all, and how many times. */
+    onHoldMs: integer().notNull().default(0),
+    onHoldCount: integer().notNull().default(0),
     /** Went out through the server's own carrier account: counts in the monthly allowance. */
     managed: boolean().notNull().default(false),
     /** Version of the media script in force. Events carrying another version are stale. */
@@ -451,10 +456,13 @@ export const recordings = pgTable(
     id: id(),
     callId: callRef(),
     kind: text().$type<'call' | 'voicemail'>().notNull(),
-    status: text().$type<'recording' | 'ready' | 'failed'>().notNull().default('recording'),
+    /** `joined`: its sound is in the whole recording of the call, and its own file is about to be deleted. */
+    status: text().$type<'recording' | 'ready' | 'failed' | 'joined'>().notNull().default('recording'),
     egressId: text().unique(),
     file: text().notNull(),
     durationMs: integer().notNull().default(0),
+    /** Moments when the recorder was stopped, from and to, in the time of the file. They are silent. */
+    gaps: jsonb().$type<[number, number][]>().notNull().default([]),
     /** Voicemail only: when the beep ended. What comes before is cut out. */
     speechAt: at(),
     /** When the first sample of the file was recorded: places the events of the call on the recording. */

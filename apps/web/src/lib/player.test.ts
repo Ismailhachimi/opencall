@@ -64,6 +64,7 @@ const timeline: Timeline = {
   alone: false,
   peaks: null,
   quiet: [[4000, 8000]],
+  breaks: [{ why: 'hold', fromMs: 11_000, toMs: 14_000, lengthMs: 2500 }],
 };
 const player = () => new Player(timeline, (id) => `/sound/${id}`);
 
@@ -81,8 +82,10 @@ it('goes from one recording to the next, then stops', () => {
   FakeAudio.last.reach(9.9);
   FakeAudio.last.onended?.();
   expect(FakeAudio.last).toMatchObject({ src: '/sound/b', currentTime: 0 });
-  FakeAudio.last.reach(3);
-  expect(p.get()).toMatchObject({ at: 13_000, playing: true });
+  FakeAudio.last.reach(0.5);
+  expect(p.get()).toMatchObject({ at: 10_500, playing: true });
+  FakeAudio.last.reach(1.1);
+  expect(p.get(), 'nobody listens to a hold').toMatchObject({ at: 14_000, playing: true });
   FakeAudio.last.onended?.();
   expect(p.get()).toMatchObject({ at: 15_000, playing: false });
   p.play();

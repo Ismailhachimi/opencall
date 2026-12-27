@@ -50,11 +50,14 @@ const ROLES = [
 type Row<T extends PgTable> = T['$inferInsert'];
 let seed = 20_261;
 /** Mulberry32: small, and the same everywhere. */
-function roll(): number {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+function mix(n: number): number {
+  let t = Math.imul(n ^ (n >>> 15), 1 | n);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+}
+function roll(): number {
+  seed = (seed + 0x6d2b79f5) | 0;
+  return mix(seed);
 }
 const below = (n: number) => Math.floor(roll() * n);
 const between = (a: number, b: number) => a + roll() * (b - a);
@@ -371,6 +374,20 @@ async function fill(db: Db) {
       return { voice, startMs, endMs, text, words };
     });
   };
+  /** Everything from this sentence on is said later. Returns the time in between. */
+  const putOnHold = (segments: TranscriptSegment[], index: number, share: number): [number, number] => {
+    const from = segments[index - 1]!.endMs + 200;
+    const wait = Math.round((12 + share * 83) * SECOND);
+    for (const s of segments.slice(index)) {
+      s.startMs += wait;
+      s.endMs += wait;
+      for (const word of s.words!) {
+        word[0] += wait;
+        word[1] += wait;
+      }
+    }
+    return [from, from + wait];
+  };
   /** Loudness, four times a second. */
   const draw = (segments: TranscriptSegment[], durationMs: number): [number[], number[]] => {
     const side = (voice: Voice) => {
@@ -389,6 +406,7 @@ async function fill(db: Db) {
     startMs: number,
     durationMs: number,
     segments: TranscriptSegment[],
+    gaps: [number, number][] = [],
   ) => {
     const id = idAt(startMs + 1);
     rows.recordings.push({
@@ -401,6 +419,7 @@ async function fill(db: Db) {
       startedAt: at(startMs),
       separated: kind === 'call',
       peaks: draw(segments, durationMs),
+      gaps,
       sizeBytes: durationMs,
       createdAt: at(startMs),
     });
@@ -480,6 +499,12 @@ async function fill(db: Db) {
       );
     });
     const segments = speak(said);
+    // Now and then, the customer waits while somebody looks for an answer. Drawn apart: the rest of the call stays.
+    const wait = mix(startMs | 0) / 0.18;
+    const hold =
+      !brief && wait < 1
+        ? putOnHold(segments, places[breaks[Math.floor(wait * breaks.length)]!]!, mix(~startMs))
+        : null;
     const talkMs = brief ? Math.round(between(8, 50) * SECOND) : segments.at(-1)!.endMs + 900;
     const waitMs = Math.round(between(4, 22) * SECOND);
     const answeredAt = at(startMs + waitMs);
@@ -496,9 +521,15 @@ async function fill(db: Db) {
       answeredAt,
       capture: recorded ? 'recording' : 'none',
       noticeAt: recorded ? answeredAt : null,
+      ...(hold && { onHoldCount: 1, onHoldMs: hold[1] - hold[0] }),
     });
     if (!call) return null;
     const { id } = call;
+    if (hold && age < KEEP_SOUND)
+      for (const [i, type] of ['hold', 'resume'].entries()) {
+        const ms = answeredAt.getTime() + hold[i]!;
+        rows.events.push({ id: idAt(ms), callId: id, type, actorId: agent.id, createdAt: at(ms) });
+      }
     if (handedOver !== agent)
       rows.transfers.push({
         callId: id,
@@ -522,7 +553,7 @@ async function fill(db: Db) {
 
     const recordingId =
       age < KEEP_SOUND
-        ? sound(id, 'call', answeredAt.getTime(), talkMs, segments)
+        ? sound(id, 'call', answeredAt.getTime(), talkMs, segments, hold ? [hold] : [])
         : idAt(answeredAt.getTime());
     const proof = (line: number): Evidence => {
       const s = segments[places[line]!]!;

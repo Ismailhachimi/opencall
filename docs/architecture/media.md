@@ -29,7 +29,10 @@ LiveKit Egress joins the room and writes an MP3 on the shared volume. With S3, t
 | Voicemail, and conversations before separate sides | everything              | the same      |
 
 - The rules (`apps/api/src/calls/recorder.ts`) follow kinds of participants, not people: after a transfer, the second agent is on the right too.
-- Nothing is recorded on hold, nor while two agents talk before a transfer: the file ends, and another one starts afterwards. A pause does the same, so a call can have several recordings. When and whether: [privacy.md](privacy.md).
+- Nothing is recorded on hold, nor while two agents talk before a transfer: the file ends, and another one starts afterwards. A pause does the same. When and whether: [privacy.md](privacy.md).
+- **One call, one recording.** When the call is over, `whole-recording.ts` makes one file of these parts, with silence as long as each interruption (`recordings.gaps`). A time in the file is then a time of the call. The page draws the interruptions in grey and the player jumps over them. If joining fails, the parts stay and play one after the other. When the API starts, it joins what was left, calls of earlier versions included, except those already transcribed or kept for a dispute.
+- Why not mute the recorder instead: with egress 1.16, a track that comes back stays silent until the end of the file. Why not record the hold and erase it: a card number would lie on the disk until the end of the call.
+- `calls.on_hold_ms` and `on_hold_count` say how long the person waited on hold, transfers included, recorded or not. The call, the report, the CSV file and the webhooks give them.
 - Recording starts 0.7 to 0.9 seconds after the answer, a resume or the end of a hold. The very first word may be missing. `started_at` places the events of the call on the file.
 - A file is finished when LiveKit says so (`egress_ended`). It repeats this while we have not answered after 10 seconds, so `finish` works once per file. It gives up after about 15 seconds if the API is down, so `finishLost` asks about the files we never heard of again. What LiveKit has forgotten is marked failed.
 - If the answer to an order to record is lost, the name of the file tells which recorder it is. Pausing and refusing look for it too.

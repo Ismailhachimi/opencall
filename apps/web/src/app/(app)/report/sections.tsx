@@ -763,6 +763,12 @@ export function People({ data, open, cut }: Props & { cut: boolean }) {
               figure: true,
               cell: (p) => p && (p.talkSec ? duration(p.talkSec) : 0),
             },
+            {
+              key: 'held',
+              label: t('Of which on hold', 'Dont en attente'),
+              figure: true,
+              cell: (p) => p && (p.onHoldSec ? duration(p.onHoldSec) : 0),
+            },
             { key: 'now', ...count('Conversations', 'conversations', (p) => p.conversations) },
             {
               key: 'usual',

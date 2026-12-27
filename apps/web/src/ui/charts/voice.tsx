@@ -1,6 +1,7 @@
 'use client';
+import type { RecordingBreak } from '@opencall/contracts';
 import { type KeyboardEvent, type PointerEvent, useMemo } from 'react';
-import { clock } from '@/lib/format';
+import { clock, duration } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useWidth } from './frame';
 import { heights, PITCH, speech, tracePath } from './trace';
@@ -31,6 +32,7 @@ export function Voice({
   chapters = [],
   markers = [],
   onMarker,
+  cuts = [],
   breaks = [],
   alone = false,
   height = 96,
@@ -46,7 +48,9 @@ export function Voice({
   markers?: Marker[];
   onMarker?: (id: string) => void;
   /** Where one recording ends and the next one begins. */
-  breaks?: number[];
+  cuts?: number[];
+  /** Holds and pauses. */
+  breaks?: RecordingBreak[];
   /** Only the customer speaks, as in a voicemail. */
   alone?: boolean;
   height?: number;
@@ -114,7 +118,17 @@ export function Voice({
             <path key={c.atMs} d={`M${Math.round(x(c.atMs)) + 0.5} 0V${full}`} className="stroke-rule" />
           ))}
           <path d={`M0 ${middle}H${width}`} className="stroke-field" />
-          {breaks.map((ms) => (
+          {breaks.map((b) => (
+            <rect
+              key={b.fromMs}
+              x={x(b.fromMs)}
+              y={head}
+              width={Math.max(2, x(b.toMs) - x(b.fromMs))}
+              height={height}
+              className="fill-well"
+            />
+          ))}
+          {cuts.map((ms) => (
             <path key={ms} d={`M${x(ms)} ${head}V${full}`} strokeDasharray="3 3" className="stroke-soft" />
           ))}
           {paths && 'them' in paths && (
@@ -164,6 +178,24 @@ export function Voice({
             >
               {c.title}
             </button>
+          );
+        })}
+      {width > 0 &&
+        breaks.map((b) => {
+          const room = x(b.toMs) - x(b.fromMs);
+          const length = duration(b.lengthMs / 1000);
+          const name = b.why === 'hold' ? t('On hold', 'En attente') : t('Paused', 'En pause');
+          return (
+            <span
+              key={b.fromMs}
+              data-testid="break"
+              title={`${name}, ${length}`}
+              className="num pointer-events-none absolute grid content-center justify-items-center overflow-hidden whitespace-nowrap text-xs leading-4 text-soft"
+              style={{ left: x(b.fromMs), width: room, top: head, height }}
+            >
+              <span className={room < 64 ? 'sr-only' : undefined}>{name}</span>
+              <span className={room < 32 ? 'sr-only' : undefined}>{length}</span>
+            </span>
           );
         })}
       {width > 0 &&

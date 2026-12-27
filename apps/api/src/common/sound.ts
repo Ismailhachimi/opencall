@@ -104,3 +104,24 @@ export async function silenceMoments(from: string, to: string, moments: Moment[]
   const output = ['-af', silence(moments).join(','), '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', to];
   await run('ffmpeg', ['-y', '-v', 'error', '-i', from, ...output], { timeout: 600_000 });
 }
+
+/**
+ * Makes one MP3 of several, each at its own time. What lies between them is silence: a time in the file is a time of
+ * the call. `fromMs` counts from the beginning of the first one.
+ */
+export async function joinSounds(parts: { path: string; fromMs: number }[], to: string): Promise<void> {
+  const inputs = parts.flatMap(({ path }) => ['-i', path]);
+  const chains = parts.map(({ fromMs }, i) => {
+    const next = parts[i + 1];
+    const seconds = next && ((next.fromMs - fromMs) / 1000).toFixed(3);
+    // Exactly as long as the time until the next one, whatever the length that the file claims.
+    const fit = next ? `,apad=whole_dur=${seconds},atrim=end=${seconds}` : '';
+    return `[${i}:a:0]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo${fit}[p${i}]`;
+  });
+  const names = parts.map((_, i) => `[p${i}]`).join('');
+  const graph = [...chains, `${names}concat=n=${parts.length}:v=0:a=1[whole]`].join(';');
+  const output = ['-map', '[whole]', '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', to];
+  await run('ffmpeg', ['-y', '-v', 'error', ...inputs, '-filter_complex', graph, ...output], {
+    timeout: 600_000,
+  });
+}

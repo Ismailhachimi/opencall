@@ -40,6 +40,8 @@ function report({
       placed: { value: 0, previous: 0 },
       waitSec: { value: null, previous: null },
       talkSec: { value: null, previous: null },
+      onHoldSec: { value: null, previous: null },
+      onHold: { value: 0, previous: 0 },
     },
     lost: {
       ...l,

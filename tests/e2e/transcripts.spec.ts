@@ -47,19 +47,16 @@ test('a conversation is written down, each voice on its side', async ({ world })
   const hungUpAt = Date.now();
   world.hangUpPhone();
 
-  // The hold ended a file, and going on started another.
-  const call = await world.lastCall(
-    (c) => c.recordings.length === 2 && c.recordings.every((r) => r.status === 'ready'),
-  );
-  const [recording, second] = call.recordings;
-  expect(recording).toMatchObject({ kind: 'call', separated: true });
-  expect(second).toMatchObject({ kind: 'call', separated: true });
+  // One recording, with the hold at its place.
+  const call = await world.lastCall((c) => c.recordings.length === 1 && c.recordings[0]!.status === 'ready');
+  const [recording] = call.recordings;
+  expect(recording).toMatchObject({ kind: 'call', separated: true, breaks: [{ why: 'hold' }] });
+  const [hold] = recording!.breaks;
   const about = (id: string) =>
     sql(`select extract(epoch from started_at) * 1000, size_bytes from recordings where id = '${id}'`)
       .split('|')
       .map(Number) as [number, number];
   const [started, size] = about(recording!.id);
-  const [startedAgain] = about(second!.id);
   expect(size).toBeGreaterThan(100_000);
   const time = (type: string) => Date.parse(call.events.find((e) => e.type === type)!.createdAt);
 
@@ -67,13 +64,19 @@ test('a conversation is written down, each voice on its side', async ({ world })
   const [left, right] = await channelsOf(world, call);
   expect(isCaller(cut(left, 1, 8)), 'the caller is on the left').toBe(true);
   expect(isAgent(cut(right, 1, 8)), 'the agent is on the right').toBe(true);
-  expect(started + recording!.durationMs, 'ends with the hold').toBeLessThan(time('hold') + 1200);
-  expect(startedAgain, 'starts again after it').toBeGreaterThan(time('resume') - 100);
-  const [leftAgain, rightAgain] = await channelsOf(world, call, 1);
-  expect(isCaller(cut(leftAgain, 1, 2.5))).toBe(true);
-  expect(isAgent(cut(rightAgain, 1, 2.5))).toBe(true);
-  const lastSound = leftAgain.findLastIndex((v) => Math.abs(v) > 0.01) / RATE;
-  expect(lastSound).toBeGreaterThan((hungUpAt - startedAgain) / 1000 - 0.5);
+  expect(started + hold!.fromMs, 'stops with the hold').toBeLessThan(time('hold') + 1200);
+  expect(started + hold!.toMs, 'starts again after it').toBeGreaterThan(time('resume') - 100);
+  expect(hold!.lengthMs).toBe(time('resume') - time('hold'));
+  expect(call).toMatchObject({ onHoldCount: 1, onHoldSec: Math.round(hold!.lengthMs / 1000) });
+  for (const side of [left, right]) {
+    const kept = loudness(cut(side, hold!.fromMs / 1000 + 0.1, hold!.toMs / 1000 - 0.1));
+    expect(kept, 'nothing of the hold').toBeLessThan(0.001);
+  }
+  const again = hold!.toMs / 1000;
+  expect(isCaller(cut(left, again + 1, again + 2.5))).toBe(true);
+  expect(isAgent(cut(right, again + 1, again + 2.5))).toBe(true);
+  const lastSound = left.findLastIndex((v) => Math.abs(v) > 0.01) / RATE;
+  expect(lastSound).toBeGreaterThan((hungUpAt - started) / 1000 - 0.5);
   const [them, us] = recording!.peaks!;
   expect(them.length).toBe(us.length);
   expect(Math.abs(them.length / 4 - recording!.durationMs / 1000)).toBeLessThan(1);
@@ -82,8 +85,7 @@ test('a conversation is written down, each voice on its side', async ({ world })
 
   // The words.
   const written = await transcriptsOf(world, call.id);
-  expect(written.map((t) => t.recordingId)).toEqual([recording!.id, second!.id]);
-  expect(written.map((t) => t.status)).toEqual(['done', 'done']);
+  expect(written).toMatchObject([{ recordingId: recording!.id, status: 'done' }]);
   const [transcript] = written;
   expect(transcript).toMatchObject({ reason: null, language: 'fr' });
   const said = (voice: string) =>
@@ -153,29 +155,31 @@ test('after a transfer, the second agent is recorded on the right', async ({ wor
   await wait(6000);
   await bobPage.getByRole('button', { name: 'Hang up' }).click();
 
-  // One file for each of them: nobody was there in between.
-  const call = await world.lastCall(
-    (c) => c.recordings.length === 2 && c.recordings.every((r) => r.status === 'ready'),
-  );
-  const starts = sql(
-    `select extract(epoch from started_at) * 1000 from recordings where call_id = '${call.id}' order by id`,
-  )
-    .split('\n')
-    .map(Number);
+  // Both in one recording: nobody was there in between, and the customer waited.
+  const call = await world.lastCall((c) => c.recordings.length === 1 && c.recordings[0]!.status === 'ready');
+  const [recording] = call.recordings;
+  const [hold] = recording!.breaks;
+  const start = Date.parse(recording!.startedAt!);
   const time = (type: string) => Date.parse(call.events.find((e) => e.type === type)!.createdAt);
-  expect(starts[0]! + call.recordings[0]!.durationMs).toBeLessThan(time('transfer.started') + 1200);
-  expect(starts[1]!).toBeGreaterThan(time('transferred') - 100);
-  const [left, right] = await channelsOf(world, call, 1);
+  expect(start + hold!.fromMs).toBeLessThan(time('transfer.started') + 1200);
+  expect(start + hold!.toMs).toBeGreaterThan(time('transferred') - 100);
+  const waited = Math.round((time('transferred') - time('transfer.started')) / 1000);
+  expect(call).toMatchObject({ onHoldSec: waited, onHoldCount: 1 });
+  const [left, right] = (await channelsOf(world, call)).map((side) =>
+    side.slice(Math.round((hold!.toMs / 1000) * RATE)),
+  ) as [Float32Array, Float32Array];
   expect(isAgent(cut(right, 2, 5)), 'the second agent is on the right').toBe(true);
   expect(isCaller(cut(left, 2, 5))).toBe(true);
   expect(toneShare(left, RATE, 1000)).toBeLessThan(0.05);
 
   const written = await transcriptsOf(world, call.id);
-  expect(written).toHaveLength(2);
-  expect(written[1]!.segments.some((s) => s.voice === 'us')).toBe(true);
+  expect(written).toHaveLength(1);
+  // The speech service of the tests writes by half seconds.
+  const after = hold!.toMs - 500;
+  expect(written[0]!.segments.some((s) => s.voice === 'us' && s.startMs > after)).toBe(true);
   // They would be the ones of two people.
   expect(sql(`select count(*) from call_metrics where call_id = '${call.id}'`)).toBe('0');
-  expect((await ok(bob.api.get(`/api/calls/${call.id}/transcripts`))).length).toBe(2);
+  expect((await ok(bob.api.get(`/api/calls/${call.id}/transcripts`))).length).toBe(1);
 });
 
 test('a voicemail is written down for the whole team, down to its last word', async ({ world }) => {

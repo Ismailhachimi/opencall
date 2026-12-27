@@ -86,6 +86,23 @@ export class Storage {
     }
   }
 
+  /** Makes a new file of several others, wherever they are kept. It takes its name once it is complete. */
+  async combine(files: string[], to: string, make: (from: string[], to: string) => Promise<unknown>) {
+    const path = this.path(to);
+    const out = await this.temporary(to);
+    await mkdir(dirname(path), { recursive: true });
+    const read = async (left: string[], paths: string[]): Promise<unknown> =>
+      left.length
+        ? this.withLocal(left[0]!, (local) => read(left.slice(1), [...paths, local]))
+        : make(paths, out);
+    try {
+      await read(files, []);
+      renameSync(out, path);
+    } finally {
+      await rm(out, { force: true });
+    }
+  }
+
   /** A free name of the same kind, on the same disk so that it can be renamed. Cleared when the API starts. */
   private async temporary(file: string): Promise<string> {
     await mkdir(this.path(TEMPORARY), { recursive: true, mode: 0o700 });

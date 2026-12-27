@@ -184,13 +184,20 @@ test('pausing leaves no trace of what is said, and a hold pauses by itself', asy
   expect(await capture()).toBe('paused');
   await wait(1000);
   await hangUp(world, id);
-  const call = await world.lastCall((c) => c.recordings.length > 0 && settled(c));
-  expect(call.recordings.map((r) => r.status)).toEqual(['ready', 'ready', 'ready']);
+  const call = await world.lastCall((c) => c.recordings.length === 1 && settled(c));
+  // One recording of the whole call, silent during the pause and the hold.
+  expect(call.recordings).toMatchObject([{ status: 'ready', breaks: [{ why: 'pause' }, { why: 'hold' }] }]);
+  const [{ durationMs, breaks }] = call.recordings as [(typeof call.recordings)[0]];
+  const edges = [0, ...breaks.flatMap((b) => [b.fromMs, b.toMs]), durationMs];
   // The recorder needs up to two seconds to start on a busy machine, and one to stop.
   for (const [i, talked] of [3000, 3000, 5000].entries()) {
-    expect(call.recordings[i]!.durationMs).toBeGreaterThan(talked - 2500);
-    expect(call.recordings[i]!.durationMs).toBeLessThan(talked + 1200);
+    const length = edges[2 * i + 1]! - edges[2 * i]!;
+    expect(length).toBeGreaterThan(talked - 2500);
+    expect(length).toBeLessThan(talked + 1200);
   }
+  expect(call.onHoldCount, 'the second one was short').toBe(2);
+  expect(call.onHoldSec).toBeGreaterThanOrEqual(3);
+  await expect.poll(() => files(id).length, { message: 'the parts are gone' }).toBe(1);
 
   // Paused before the recorder had begun: nothing was recorded, and nothing failed.
   const quick = await world.call();
@@ -235,31 +242,31 @@ test('both voices, on both sides of a pause, then a refusal after the end', asyn
   await world.recorder(id, 'resume');
   await wait(5000);
   await page.getByRole('button', { name: 'Hang up' }).click();
-  const call = await world.lastCall((c) => c.recordings.length === 2 && settled(c));
+  const call = await world.lastCall((c) => c.recordings.length === 1 && settled(c));
   expect(call.events.map((e) => e.type)).toEqual(
     expect.arrayContaining(['notice', 'answered', 'recording.paused', 'recording.resumed']),
   );
-  expect(call.recordings).toMatchObject([
-    { status: 'ready', separated: true },
-    { status: 'ready', separated: true },
-  ]);
-  for (const n of [0, 1]) {
-    const [left, right] = (await channelsOf(world, call, n)).map((side) => side.slice(8000, 3 * 8000));
+  expect(call.recordings).toMatchObject([{ status: 'ready', separated: true, breaks: [{ why: 'pause' }] }]);
+  const [pause] = call.recordings[0]!.breaks;
+  const sides = await channelsOf(world, call);
+  for (const fromMs of [0, pause!.toMs]) {
+    const from = Math.round(fromMs * 8) + 8000;
+    const [left, right] = sides.map((side) => side.slice(from, from + 2 * 8000));
     expect(toneShare(left!, 8000, 440), 'the person on the phone, on the left').toBeGreaterThan(0.9);
     expect(toneShare(right!, 8000, 1000), 'our side, on the right').toBeGreaterThan(0.8);
-    expect(call.recordings[n]!.durationMs).toBeLessThan([6000, 5000][n]! + 1200);
+  }
+  for (const side of sides) {
+    const during = side.slice(pause!.fromMs * 8 + 800, pause!.toMs * 8 - 800);
+    expect(loudness(during), 'nothing of the pause').toBeLessThan(0.001);
   }
   const written = await transcriptsOf(world, id);
-  expect(written.map((t) => [t.status, t.segments.length > 0])).toEqual([
-    ['done', true],
-    ['done', true],
-  ]);
+  expect(written.map((t) => [t.status, t.segments.length > 0])).toEqual([['done', true]]);
   await expect.poll(() => sql(`select count(*) from call_metrics where call_id = '${id}'`)).toBe('1');
 
   const kept = files(id);
   await world.recorder(id, 'refuse');
   expect(files(id)).toEqual(['']);
-  expect(kept.map(inStorage)).toEqual([false, false]);
+  expect(kept.map(inStorage)).toEqual([false]);
   expect(await ok(world.owner.api.get(`/api/calls/${id}/transcripts`))).toEqual([]);
   expect(sql(`select count(*) from call_metrics where call_id = '${id}'`)).toBe('0');
 });

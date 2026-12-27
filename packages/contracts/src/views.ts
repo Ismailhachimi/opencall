@@ -182,6 +182,11 @@ export interface CallView {
   agent: PersonRef | null;
   assignee: PersonRef | null;
   onHold: boolean;
+  /** When the present hold began. */
+  onHoldSince: string | null;
+  /** How long this person waited on hold in all, transfers included, and how many times. Part of `talkSec`. */
+  onHoldSec: number;
+  onHoldCount: number;
   startedAt: string;
   answeredAt: string | null;
   endedAt: string | null;
@@ -205,13 +210,22 @@ export interface CallView {
   tags: TagView[];
   noteCount: number;
 }
+/** A moment of a recording when nothing was kept: `hold`, or `pause` when somebody paused it. The file is silent. */
+export interface RecordingBreak {
+  why: 'hold' | 'pause';
+  fromMs: number;
+  toMs: number;
+  /** How long the hold or the pause lasted. The recorder needs a little more time to start again. */
+  lengthMs: number;
+}
 export interface RecordingView {
   id: string;
   kind: 'call' | 'voicemail';
   status: 'recording' | 'ready' | 'failed';
   durationMs: number;
-  /** When its first sound was recorded. Places it on the clock of the call, which may have several of them. */
+  /** When its first sound was recorded. Places it on the clock of the call. */
   startedAt: string | null;
+  breaks: RecordingBreak[];
   /** The two voices are on separate channels: 1 is the person on the phone, 2 is our side. */
   separated: boolean;
   /** Loudness, 0 to 100, four values a second: [them, us]. */

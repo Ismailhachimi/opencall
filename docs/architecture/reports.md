@@ -25,6 +25,7 @@ When a row is a person, the call in the list is the one to open: the first unans
 - **Missed**: nobody answered, message or not. A caller who hangs up in under 5 seconds is not counted. A caller who talked with the [assistant](assistant.md) is missed too: nobody spoke with them yet. `missed.requests` counts those whose request it wrote down.
 - **Received**: answered or missed, open or closed. So a wrong number is not in it either.
 - **Average wait, average conversation**: over the calls answered, and over the conversations. An average opens no list.
+- **Average time on hold**: over the conversations that had a hold, with their number. Waiting during a transfer counts, a talk between two colleagues included. The time comes from `calls.on_hold_ms`, which the engine adds up by the clock of the database.
 - **Never reached**: called that week, without a conversation. The page gives the minimum length, because it is a setting.
 - **Missed while open**: the engine writes why a call was missed when it happens (`missed_reason`). Changing the opening hours does not change the past.
 - **Story**: from the first unanswered call of a person until somebody speaks with them, all their calls are one story. They called again and were answered, or we had a conversation with them. We look 30 days back. A person counts once a week, with their last story.
@@ -36,7 +37,7 @@ When a row is a person, the call in the list is the one to open: the first unans
 Code: `apps/web/src/app/(app)/report`. It draws what `GET /api/reports/weekly` gives and counts nothing itself, except the busiest two hours of the grid (`peak.ts`).
 
 - The one or two sentences at the top come from fixed templates (`answer.ts`), never from a model. `answer.test.ts` holds one case for each kind of week, in both languages. No percentage is written under 20 calls.
-- Under the answer, four figures against the week before: received, placed, wait, length of a conversation.
+- Under the answer, five figures against the week before: received, placed, wait, length of a conversation, time on hold.
 - A bar of people we called opens all of them, and each row says who was never reached.
 - `Call` beside a missed person dials at once, from the number they had called.
 - The table of people has a last row for the people to call back that nobody took. Its links open the page of calls on one person: `/inbox?who=<memberId>`, or `who=none`.

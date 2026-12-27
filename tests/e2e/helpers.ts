@@ -37,7 +37,8 @@ export class World {
   private readonly borrowed: string[] = [];
   owner!: Person;
   /** Different for each test: it names the carrier's recordings. */
-  caller = `+336${String(randomInt(1e8)).padStart(8, '0')}`;
+  /** Never ends with 00 to 09: to the simulator, some of these are busy, never answer or do not exist. */
+  caller = `+336${String(randomInt(1e6)).padStart(6, '0')}${10 + randomInt(90)}`;
 
   constructor(private readonly browser: Browser) {}
 

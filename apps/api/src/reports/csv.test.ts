@@ -13,7 +13,8 @@ const call = {
   agent: { id: '1', name: 'Emma' },
   waitSec: 30,
   voicemailSec: 0,
-  talkSec: 0,
+  talkSec: 90,
+  onHoldSec: 20,
   tags: [{ name: 'Devis' }, { name: 'Urgent' }],
   why: 'words from a model',
 } as unknown as CallView;
@@ -30,7 +31,7 @@ it('leaves the rest alone', () => {
 });
 it('writes one line per call, in the time zone of the organization', () => {
   expect(line(call, 'Europe/Paris', 'fr', true)).toBe(
-    `2026-12-15;10:05:00;Reçu;Manqué;Attente trop longue;0033 6 39 98 12 34;"'=HYPERLINK(""http://x"")";"Dupont; ""Fils""";Accueil;30;0;Devis, Urgent;Emma\r\n`,
+    `2026-12-15;10:05:00;Reçu;Manqué;Attente trop longue;0033 6 39 98 12 34;"'=HYPERLINK(""http://x"")";"Dupont; ""Fils""";Accueil;30;90;20;Devis, Urgent;Emma\r\n`,
   );
 });
 it('leaves the names of the staff out of what a model found', () => {

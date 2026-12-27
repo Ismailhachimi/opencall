@@ -110,6 +110,10 @@ export interface WeeklyReport {
     waitSec: Average;
     /** Seconds of an average conversation. */
     talkSec: Average;
+    /** Seconds on hold, on average, in the conversations that had some. Null: nobody was put on hold. */
+    onHoldSec: Average;
+    /** How many conversations that is. */
+    onHold: Count;
   };
   lost: {
     people: Count;
@@ -170,6 +174,7 @@ export interface WeeklyReport {
    * Alphabetical. Counts only: nothing here comes from a model. `usual` is the middle of their four weeks before, up
    * to the same moment. Null: new here. `owed` counts the people of the list "To call back" they took.
    * `received` are the calls they answered. `talkSec` is the time on the phone, short calls included.
+   * A call handed over counts for both, its hold too.
    */
   people: {
     id: string;
@@ -177,6 +182,8 @@ export interface WeeklyReport {
     received: number;
     placed: number;
     talkSec: number;
+    /** Part of `talkSec` when the customer was on hold. */
+    onHoldSec: number;
     conversations: number;
     usual: number | null;
     owed: number;

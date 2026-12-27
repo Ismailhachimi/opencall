@@ -27,7 +27,7 @@ import {
   toE164,
 } from '@opencall/contracts';
 import { type Db, schema, type Tx } from '@opencall/db';
-import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { Assistant } from '../assistant/assistant.js';
 import type { Context } from '../auth/context.js';
 import { CONFIG, type Config } from '../common/config.js';
@@ -511,7 +511,10 @@ export class CallEngine implements OnApplicationBootstrap {
     await this.dismissAssistant(tx, call, fx);
     fx.run(() => this.syncRecorder(call.id));
     const missedReason = call.missedReason ?? reason;
-    await tx.update(calls).set({ missedReason, agentId: null, onHold: false }).where(eq(calls.id, call.id));
+    await tx
+      .update(calls)
+      .set({ missedReason, agentId: null, onHold: false, ...HOLD_ENDS })
+      .where(eq(calls.id, call.id));
     Object.assign(call, { missedReason, agentId: null, onHold: false });
     const files: Partial<Record<PromptKind, string>> = number ? await this.promptFiles(tx, number.id) : {};
     const closed = reason === 'out_of_hours' ? files.closed : undefined;
@@ -620,7 +623,10 @@ export class CallEngine implements OnApplicationBootstrap {
         onHold: false,
         queueDeadline: null,
       };
-      await tx.update(calls).set(next).where(eq(calls.id, callId));
+      await tx
+        .update(calls)
+        .set({ ...next, ...HOLD_ENDS })
+        .where(eq(calls.id, callId));
       Object.assign(call, next);
       await this.event(tx, call, first ? 'answered' : 'transferred', ctx.memberId);
       fx.run(() => this.media.stop(call.room));
@@ -769,7 +775,12 @@ export class CallEngine implements OnApplicationBootstrap {
   }
 
   private async setHold(tx: Tx, call: Call, onHold: boolean, fx: Effects) {
-    await tx.update(calls).set({ onHold }).where(eq(calls.id, call.id));
+    // A transfer of somebody who already waits changes nothing: it is one and the same wait.
+    const clock = onHold ? (call.onHold ? {} : HOLD_BEGINS) : HOLD_ENDS;
+    await tx
+      .update(calls)
+      .set({ onHold, ...clock })
+      .where(eq(calls.id, call.id));
     call.onHold = onHold;
     fx.tell(call.agentId);
     const music = call.numberId ? (await this.promptFiles(tx, call.numberId)).hold : undefined;
@@ -861,7 +872,7 @@ export class CallEngine implements OnApplicationBootstrap {
     });
   }
 
-  /** The time of the pause is not in any file: this one ends, and going on starts another. */
+  /** What is said during a pause is never written: this file ends, and going on starts another. See `WholeRecording`. */
   async pauseRecording(ctx: Context, callId: string, paused: boolean) {
     await this.changeRecording(callId, async (tx, call) => {
       this.myCall(ctx, call);
@@ -1323,7 +1334,10 @@ export class CallEngine implements OnApplicationBootstrap {
       fx.tell(transfer.fromId, transfer.toId);
     }
     if (call.agentId) await this.conversationOver(tx, call, call.agentId, fx);
-    await tx.update(calls).set(next).where(eq(calls.id, call.id));
+    await tx
+      .update(calls)
+      .set({ ...next, ...HOLD_ENDS })
+      .where(eq(calls.id, call.id));
     await this.event(tx, call, 'ended', null, { outcome });
     fx.tell(call.agentId);
     fx.someoneIsFree = true;
@@ -1332,6 +1346,14 @@ export class CallEngine implements OnApplicationBootstrap {
     // Closing the room hangs up the phone and ends the recording.
     fx.run(() => this.livekit.rooms.deleteRoom(call.room).catch(() => undefined));
     fx.run(async () => this.webhooks.emit('call.ended', call.id));
+    // Not waited for: a long call takes a few seconds, and the browsers must know at once that it is over.
+    if (recorded)
+      fx.run(async () => {
+        void this.recorder
+          .complete(call.id)
+          .then(() => this.realtime.changed(call.workspaceId, 'calls'))
+          .catch((e) => this.log.error(`Recording of call ${call.id}: ${e}`));
+      });
   }
 
   private async leftMessage(tx: Tx, call: Call, now: Date): Promise<boolean> {
@@ -1431,6 +1453,13 @@ export class CallEngine implements OnApplicationBootstrap {
 }
 
 /** The caller said something: the conversation is worth a voicemail. */
+/** By the clock of the database, like the events of the call: both tell the same times. */
+const HOLD_BEGINS = { onHoldSince: sql`now()`, onHoldCount: sql`${calls.onHoldCount} + 1` };
+const HOLD_ENDS = {
+  onHoldSince: null,
+  onHoldMs: sql`${calls.onHoldMs} + coalesce(round(extract(epoch from now() - ${calls.onHoldSince}) * 1000), 0)::int`,
+};
+
 const asked = (request?: Request) =>
   !!request && (!!request.note || request.lines.some((l) => l.who === 'caller'));
 

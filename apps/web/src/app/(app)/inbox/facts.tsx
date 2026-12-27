@@ -10,7 +10,7 @@ import {
   phoneName,
   phonePlace,
 } from '@/lib/format';
-import { useLanguage, useT } from '@/lib/i18n';
+import { type T, useLanguage, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { contactAt } from '../contacts/data';
 
@@ -41,6 +41,12 @@ export function PersonFacts({ call, children }: { call: CallDetailView; children
   );
 }
 
+/** "on hold 5 s", "on hold 1 min 20 (2 times)". It is part of the length of the call. */
+export const onHold = ({ onHoldSec, onHoldCount }: CallDetailView, t: T) =>
+  onHoldCount > 0 &&
+  t(`on hold ${duration(onHoldSec)}`, `en attente ${duration(onHoldSec)}`) +
+    (onHoldCount > 1 ? t(` (${onHoldCount} times)`, ` (${onHoldCount} fois)`) : '');
+
 /** What happened, when, and between whom. */
 export function CallFacts({ call, children }: { call: CallDetailView; children?: React.ReactNode }) {
   const t = useT();
@@ -70,6 +76,7 @@ export function CallFacts({ call, children }: { call: CallDetailView; children?:
                 t(`waited ${duration(call.waitSec)}`, `a attendu ${duration(call.waitSec)}`),
           call.voicemailSec > 0 &&
             t(`message of ${duration(call.voicemailSec)}`, `message de ${duration(call.voicemailSec)}`),
+          onHold(call, t),
         )}
       </p>
       <p className="text-soft">

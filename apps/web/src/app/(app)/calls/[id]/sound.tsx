@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useMemo } from 'react';
 import { clock } from '@/lib/format';
 import { localeOf, useLanguage, useT } from '@/lib/i18n';
 import { type Player, RATES, useSound } from '@/lib/player';
-import { breaks, placeOf } from '@/lib/timeline';
+import { cutsOf, placeOf } from '@/lib/timeline';
 import { usePhone } from '@/phone/store';
 import { type Marker, Voice } from '@/ui/charts';
 import { Choice, IconButton } from '@/ui/kit';
@@ -27,7 +27,7 @@ export function Sound({ markers }: { markers: Marker[] }) {
       }),
     [all, timeline],
   );
-  const cuts = useMemo(() => breaks(timeline).map((b) => b.atMs), [timeline]);
+  const cuts = useMemo(() => cutsOf(timeline).map((b) => b.atMs), [timeline]);
   // A call that begins must not be covered by an old one.
   const busy = usePhone((s) => !!s.live.current);
   useEffect(() => {
@@ -47,7 +47,8 @@ export function Sound({ markers }: { markers: Marker[] }) {
           chapters={chapters}
           markers={markers}
           onMarker={(id) => open(markers.find((m) => m.id === id)!.atMs)}
-          breaks={cuts}
+          cuts={cuts}
+          breaks={timeline.breaks}
         />
         <p className="mt-1 text-sm text-soft">
           {!timeline.peaks
@@ -62,7 +63,12 @@ export function Sound({ markers }: { markers: Marker[] }) {
                 : t(
                     'The voices are not separated: nothing says who speaks. Bare line: silence.',
                     'Les voix ne sont pas séparées : rien n’indique qui parle. Ligne nue : silence.',
-                  )}
+                  )}{' '}
+          {timeline.breaks.length > 0 &&
+            t(
+              'Grey: nothing was kept, the player jumps over it.',
+              'En gris : rien n’a été gardé, la lecture passe à la suite.',
+            )}
         </p>
       </div>
       <Controls />

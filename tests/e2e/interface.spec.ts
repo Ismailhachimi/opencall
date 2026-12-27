@@ -1,6 +1,6 @@
 import { type CallbacksView, type CallView, formatPhone, type KbSearchHit } from '@opencall/contracts';
 import type { Page } from '@playwright/test';
-import { dial, expect, ok, test } from './helpers.js';
+import { dial, expect, ok, sql, test } from './helpers.js';
 
 /** Where the controls of the bar are. Names change with the state, places do not. */
 const places = (page: Page) =>
@@ -388,4 +388,43 @@ test('recording from the bar: told, paused, resumed, then refused', async ({ wor
   await expect.poll(capture).toBe('refused');
   await page.getByRole('button', { name: 'Hang up' }).click();
   expect((await world.lastCall()).recordings).toEqual([]);
+});
+
+test('a call put on hold: one recording, and how long the hold lasted', async ({ world }) => {
+  await world.addNumber({ recordMode: 'all', recordReason: 'Test' });
+  // From two seconds, a call is a conversation: the report counts it.
+  sql(
+    `update workspaces set conversation_sec = 2 where id = (select workspace_id from numbers where id = '${world.number.id}')`,
+  );
+  const page = await world.sit(world.owner);
+  await dial(page, world.caller);
+  await page.getByRole('button', { name: 'Told, record' }).click();
+  await page.waitForTimeout(3000);
+  await page.getByRole('button', { name: 'Hold' }).click();
+  await expect(page.getByTestId('hold-time')).toContainText(/On hold for 0:0[2-9]/);
+  await page.waitForTimeout(2000);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.waitForTimeout(3000);
+  await page.getByRole('button', { name: 'Hang up' }).click();
+  const call = await world.lastCall((c) => c.recordings.length === 1 && c.recordings[0]!.status === 'ready');
+  expect(call.onHoldSec).toBeGreaterThanOrEqual(4);
+
+  await page.goto(`/inbox?call=${call.id}`);
+  await expect(page.getByText(`on hold ${call.onHoldSec}\u00a0s`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true }), 'one recording').toHaveCount(1);
+  await page.goto(`/calls/${call.id}`);
+  await expect(page.getByTestId('break')).toHaveText(/On hold/);
+  // Played, the hold goes by at once.
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const [hold] = call.recordings[0]!.breaks;
+  const at = async () => Number(await page.getByRole('slider').getAttribute('aria-valuenow'));
+  const from = Date.now();
+  await expect.poll(at, { timeout: 15_000 }).toBeGreaterThanOrEqual(Math.floor(hold!.toMs / 1000));
+  expect(Date.now() - from, 'without waiting for it').toBeLessThan(hold!.toMs - 1500);
+
+  await page.goto('/report');
+  const volume = page.getByTestId('volume');
+  await expect(volume).toContainText(`Average time on hold${call.onHoldSec}\u00a0s`);
+  await expect(volume).toContainText('in 1 conversation');
+  await expect(page.getByRole('columnheader', { name: 'Of which on hold' })).toBeVisible();
 });

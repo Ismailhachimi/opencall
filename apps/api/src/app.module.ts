@@ -35,6 +35,7 @@ import { RecordingMover } from './calls/recording-mover.js';
 import { RoomCalls } from './calls/room-calls.js';
 import { Timers } from './calls/timers.js';
 import { CallViews } from './calls/views.js';
+import { WholeRecording } from './calls/whole-recording.js';
 import { CONFIG } from './common/config.js';
 import { DB, InfraModule } from './common/infra.module.js';
 import { Mailer } from './common/mailer.js';
@@ -193,6 +194,7 @@ class Housekeeping implements OnApplicationBootstrap, OnApplicationShutdown {
     Timers,
     Media,
     Recorder,
+    WholeRecording,
     RecordingMover,
     RoomCalls,
     WebhookDispatcher,

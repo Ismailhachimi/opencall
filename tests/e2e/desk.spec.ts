@@ -144,8 +144,8 @@ test('during a call the voice of the customer is drawn, and no recording pushes 
   expect(await top()).toBe(at);
   await expect(sheet(page).getByText('Recording')).toHaveCount(0);
   await page.getByRole('button', { name: 'Hang up' }).click();
-  await expect(sheet(page).getByRole('heading', { name: 'Recording, part 1' })).toBeVisible();
-  await expect(sheet(page).getByRole('heading', { name: 'Recording, part 2' })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Play', exact: true })).toHaveCount(1);
+  await expect(sheet(page).getByRole('heading', { name: 'Recording', exact: true })).toBeVisible();
 });
 
 test('Enter never picks somebody who does not match', async ({ world }) => {

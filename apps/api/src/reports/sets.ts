@@ -131,7 +131,7 @@ export const holders = (s: Scope, { from, upTo }: Period) => sql`
 
 const oneByCall = (s: Scope, { from, upTo }: Period) => sql`
   select c.id, c.started_at, c.answered_at, c.ended_at, c.direction, c.outcome, c.missed_reason, ${missed} as missed, ${talked(s)} as talked,
-    ${callable} as callable
+    c.on_hold_ms, ${callable} as callable
   from calls c
   where ${ended(s)} and c.started_at >= ${from} and c.started_at < ${upTo} and ${inScope(s)}`;
 

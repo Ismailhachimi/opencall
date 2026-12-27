@@ -12,6 +12,7 @@ import type { Assistant } from '../assistant/assistant.js';
 import type { Context } from '../auth/context.js';
 import type { Config } from '../common/config.js';
 import { INBOUND_PREFIX, type LiveKit } from '../common/livekit.js';
+import { joinSounds } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
 import type { Pipeline } from '../conversation/pipeline.js';
 import type { WebhookDispatcher } from '../integrations/webhook-dispatcher.js';
@@ -30,7 +31,17 @@ import type { Media } from './media.js';
 import { Recorder } from './recorder.js';
 import type { Timers } from './timers.js';
 import { CallViews } from './views.js';
+import { WholeRecording } from './whole-recording.js';
 
+// Its own tests are in sound.test.ts, where ffmpeg is.
+vi.mock('../common/sound.js', async (original) => ({
+  ...(await original<typeof import('../common/sound.js')>()),
+  listen: async () => [
+    { loud: 0, steps: [0] },
+    { loud: 0, steps: [0] },
+  ],
+  joinSounds: vi.fn(async (_: unknown, to: string) => writeFile(to, 'whole')),
+}));
 // Needs an empty database: TEST_DATABASE_URL=postgres://... pnpm --filter @opencall/api test
 const url = process.env.TEST_DATABASE_URL;
 const { calls, callEvents, callRings, recordings } = schema;
@@ -56,6 +67,7 @@ describe.skipIf(!url)('calls, when something is lost', () => {
   let storage: Storage;
   let engine: CallEngine;
   let makeRecorder: () => Recorder;
+  let whole: WholeRecording;
 
   /** What LiveKit knows. */
   let egresses: EgressInfo[] = [];
@@ -141,7 +153,8 @@ describe.skipIf(!url)('calls, when something is lost', () => {
     } as unknown as LiveKit;
     const eraser = new Eraser(db, storage);
     const pipeline = { add: async () => {} } as unknown as Pipeline;
-    makeRecorder = () => new Recorder(db, livekit, storage, pipeline, eraser);
+    whole = new WholeRecording(db, storage, eraser);
+    makeRecorder = () => new Recorder(db, livekit, storage, pipeline, eraser, whole);
     const presence = { online: async () => new Set() } as unknown as Presence;
     const rules = new PhoneRules(db, config);
     engine = new CallEngine(
@@ -314,6 +327,101 @@ describe.skipIf(!url)('calls, when something is lost', () => {
     expect(rows.map((r) => r.status).sort()).toEqual(['ready', 'recording']);
     await engine.finishLostRecordings();
     expect(startEgress).toHaveBeenCalledTimes(1);
+  });
+
+  // ---------------------------------------------------------------- One call, one recording
+
+  /** Two parts of a call: 30 seconds, 10 seconds of hold, then 20 seconds. */
+  async function inParts(values: Partial<typeof calls.$inferInsert> = {}) {
+    const call = await makeCall({ status: 'ended', capture: 'recording', endedAt: ago(0), ...values });
+    const ready = { status: 'ready' as const, separated: true };
+    const parts = [
+      await recording(call, null, { ...ready, startedAt: ago(60), durationMs: 30_000 }),
+      await recording(call, null, { ...ready, startedAt: ago(20), durationMs: 20_000 }),
+    ];
+    const rows = () => db.select().from(recordings).where(eq(recordings.callId, call.id));
+    for (const { id } of await rows()) {
+      const { workspaceId } = ctx;
+      await db.insert(schema.transcripts).values({ recordingId: id, callId: call.id, workspaceId });
+    }
+    return { call, parts, rows };
+  }
+
+  it('makes one recording of a call that was on hold', async () => {
+    const { call, parts, rows } = await inParts();
+    await whole.join(call.id);
+    const [one, ...others] = await rows();
+    expect(others).toEqual([]);
+    expect(one).toMatchObject({ status: 'ready', separated: true, sizeBytes: 5 });
+    expect(Math.abs(one!.durationMs - 60_000)).toBeLessThan(50);
+    const [[from, to]] = one!.gaps as [[number, number]];
+    expect([from, Math.round(to / 100)]).toEqual([30_000, 400]);
+    expect(existsSync(join(dir, one!.file))).toBe(true);
+    expect(parts.map((p) => p.onDisk())).toEqual([false, false]);
+    const words = await db.select().from(schema.transcripts).where(eq(schema.transcripts.callId, call.id));
+    expect(words).toMatchObject([{ recordingId: one!.id, status: 'pending' }]);
+  });
+
+  it('makes it one too when the call ends while its recording is paused', async () => {
+    const { call, rows } = await inParts({
+      ...{ status: 'in_progress', capture: 'paused', endedAt: null },
+      ...{ agentId: ctx.memberId, answeredAt: ago(60) },
+    });
+    await whole.join(call.id);
+    expect(await rows(), 'not before the end').toHaveLength(2);
+    await engine.hangup(ctx, call.id);
+    await vi.waitFor(async () => expect(await rows()).toMatchObject([{ status: 'ready', sizeBytes: 5 }]));
+  });
+
+  it('leaves the parts alone when they are quoted, kept for a dispute, or cannot be joined', async () => {
+    const quoted = await inParts();
+    const { transcripts } = schema;
+    await db.update(transcripts).set({ status: 'done' }).where(eq(transcripts.callId, quoted.call.id));
+    const kept = await inParts({ holdUntil: ago(-3600), holdReason: 'Claim' });
+    const broken = await inParts();
+    for (const { call } of [quoted, kept]) await whole.join(call.id);
+    vi.mocked(joinSounds).mockRejectedValueOnce(new Error('no ffmpeg'));
+    await whole.join(broken.call.id);
+    for (const { parts, rows } of [quoted, kept, broken]) {
+      expect((await rows()).map((r) => r.status)).toEqual(['ready', 'ready']);
+      expect(parts.map((p) => p.onDisk())).toEqual([true, true]);
+    }
+  });
+
+  it('keeps nothing of a call refused while its parts were being joined', async () => {
+    const { call, rows } = await inParts();
+    let file = '';
+    vi.mocked(joinSounds).mockImplementationOnce(async (_, to) => {
+      file = to;
+      await writeFile(to, 'whole');
+      await engine.refuseRecording({ ...ctx, role: 'owner' } as Context, call.id);
+    });
+    await whole.join(call.id);
+    expect(await rows()).toEqual([]);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('counts the time on hold, a transfer included, until the end of the call', async () => {
+    const call = await talking();
+    await engine.hold(ctx, call.id, true);
+    expect(await read(call.id)).toMatchObject({ onHold: true, onHoldCount: 1, onHoldMs: 0 });
+    await db
+      .update(calls)
+      .set({ onHoldSince: ago(5) })
+      .where(eq(calls.id, call.id));
+    await engine.hold(ctx, call.id, false);
+    const after = await read(call.id);
+    expect(after.onHoldSince).toBeNull();
+    expect(Math.round(after.onHoldMs / 1000)).toBe(5);
+    await engine.hold(ctx, call.id, true);
+    await db
+      .update(calls)
+      .set({ onHoldSince: ago(3) })
+      .where(eq(calls.id, call.id));
+    await engine.hangup(ctx, call.id);
+    const over = await read(call.id);
+    expect(over).toMatchObject({ onHoldSince: null, onHoldCount: 2 });
+    expect(Math.round(over.onHoldMs / 1000)).toBe(8);
   });
 
   // ---------------------------------------------------------------- A recorder we do not know

@@ -109,18 +109,23 @@ export class Weekly {
 
   /** What anybody asks first: how many calls, how long people wait, how long we talk. */
   private async volume(scope: Scope, week: Week, before: Week): Promise<WeeklyReport['volume']> {
+    const held = sql`${SETS.conversations.where(scope, {})} and x.on_hold_ms > 0`;
     const measure = async (period: Week) => {
       const [row] = await this.rows<{
         received: number;
         placed: number;
         waitSec: number | null;
         talkSec: number | null;
+        onHoldSec: number | null;
+        onHold: number;
       }>(sql`
         select ${size('calls.received', scope)} as received, ${size('calls.placed', scope)} as placed,
           round(avg(extract(epoch from x.answered_at - x.started_at))
             filter (where ${SETS['open.answered'].where(scope, {})}))::int as "waitSec",
           round(avg(extract(epoch from x.ended_at - x.answered_at))
-            filter (where ${SETS.conversations.where(scope, {})}))::int as "talkSec"
+            filter (where ${SETS.conversations.where(scope, {})}))::int as "talkSec",
+          round(avg(x.on_hold_ms) filter (where ${held}) / 1000)::int as "onHoldSec",
+          (count(*) filter (where ${held}))::int as "onHold"
         from ${source('calls', scope, period)}`);
       return row!;
     };
@@ -131,6 +136,8 @@ export class Weekly {
       placed: both('placed'),
       waitSec: both('waitSec'),
       talkSec: both('talkSec'),
+      onHoldSec: both('onHoldSec'),
+      onHold: both('onHold'),
     };
   }
 
@@ -311,9 +318,10 @@ export class Weekly {
         .where(and(eq(members.workspaceId, workspaceId), teamId ? inArray(members.id, team) : undefined)),
       toCallBack,
       // The same sets as the lists: a call handed over counts for both.
-      this.rows<{ id: string; received: number; placed: number; talkSec: number }>(sql`
+      this.rows<{ id: string; received: number; placed: number; talkSec: number; onHoldSec: number }>(sql`
         select h.member_id as id, ${size('open.answered', scope)} as received, ${size('calls.placed', scope)} as placed,
-          coalesce(round(sum(extract(epoch from x.ended_at - x.answered_at))), 0)::int as "talkSec"
+          coalesce(round(sum(extract(epoch from x.ended_at - x.answered_at))), 0)::int as "talkSec",
+          coalesce(round(sum(x.on_hold_ms) / 1000.0), 0)::int as "onHoldSec"
         from ${source('calls', scope, weeks[0]!)} join (${holders(scope, weeks[0]!)}) h on h.id = x.id
         group by 1`),
       ...weeks.slice(0, 5).map((w) =>
@@ -335,6 +343,7 @@ export class Weekly {
             received: volume?.received ?? 0,
             placed: volume?.placed ?? 0,
             talkSec: volume?.talkSec ?? 0,
+            onHoldSec: volume?.onHoldSec ?? 0,
             conversations: count(0, id),
             usual: median(past.map((k) => count(k, id))),
             owed: waiting.filter((p) => p.assignee?.id === id).length,

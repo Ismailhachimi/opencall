@@ -1,7 +1,13 @@
-import type { Evidence, RecordingView, TranscriptSegment, TranscriptView } from '@opencall/contracts';
+import type {
+  Evidence,
+  RecordingBreak,
+  RecordingView,
+  TranscriptSegment,
+  TranscriptView,
+} from '@opencall/contracts';
 import { silences, speech } from '../ui/charts/trace';
 
-/** One recording, placed after the others. A call has several when recording was paused. */
+/** One recording, placed after the others. There are several only when they could not be joined. */
 export interface Part {
   id: string;
   kind: RecordingView['kind'];
@@ -20,6 +26,8 @@ export interface Timeline {
   peaks: [number[], number[]] | null;
   /** Long moments without any voice. */
   quiet: [number, number][];
+  /** Holds and pauses: nothing was kept, and the player jumps over them. */
+  breaks: RecordingBreak[];
 }
 const STEP_MS = 250;
 /** Shorter silences belong to the conversation. */
@@ -42,6 +50,10 @@ export function toTimeline(recordings: RecordingView[], answeredAt: string | nul
     separated: ready.length > 0 && ready.every((r) => r.separated),
     alone: ready.length > 0 && ready.every((r) => r.kind === 'voicemail'),
     peaks,
+    breaks: ready.flatMap((r, i) => {
+      const from = parts[i]!.fromMs;
+      return r.breaks.map((b) => ({ ...b, fromMs: from + b.fromMs, toMs: from + b.toMs }));
+    }),
     quiet: peaks
       ? silences(speech(peaks), QUIET_MS / STEP_MS).map(([a, b]) => [
           a * STEP_MS,
@@ -62,6 +74,10 @@ function join(ready: RecordingView[], parts: Part[], durationMs: number): Timeli
   }
   return sides;
 }
+
+/** Where to go on when nothing was kept at this place. */
+export const afterBreak = (breaks: RecordingBreak[], ms: number): number | null =>
+  breaks.find((b) => ms >= b.fromMs && ms < b.toMs)?.toMs ?? null;
 
 /** Position on the page of a moment of one recording. Null: it was deleted. */
 export function placeOf({ parts }: Timeline, moment: Pick<Evidence, 'recordingId' | 'atMs'>): number | null {
@@ -85,7 +101,7 @@ export function fromCallTime({ parts, durationMs }: Timeline, callMs: number): n
   return part ? part.fromMs + Math.max(0, callMs - part.callMs) : durationMs;
 }
 /** Between two recordings, how long nothing was kept. */
-export const breaks = ({ parts }: Timeline) =>
+export const cutsOf = ({ parts }: Timeline) =>
   parts.slice(1).map((part, i) => {
     const before = parts[i]!;
     return { atMs: part.fromMs, lengthMs: Math.max(0, part.callMs - before.callMs - before.durationMs) };

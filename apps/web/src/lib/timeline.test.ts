@@ -1,7 +1,8 @@
 import type { RecordingView, TranscriptView } from '@opencall/contracts';
 import { expect, it } from 'vitest';
 import {
-  breaks,
+  afterBreak,
+  cutsOf,
   fromCallTime,
   partAt,
   piecesOf,
@@ -20,6 +21,7 @@ const recording = (id: string, startedAt: string, durationMs: number, loud: numb
   status: 'ready',
   durationMs,
   startedAt,
+  breaks: [],
   separated: true,
   peaks: [loud, loud.map(() => 0)],
   expiresAt: null,
@@ -41,8 +43,21 @@ it('puts the recordings of a call one after the other', () => {
   ]);
   expect(paused.durationMs).toBe(4100);
   expect(paused.peaks![0]).toHaveLength(16);
-  expect(breaks(paused)).toEqual([{ atMs: 2000, lengthMs: 7000 }]);
+  expect(cutsOf(paused)).toEqual([{ atMs: 2000, lengthMs: 7000 }]);
   expect([0, 1999, 2000, 4100].map((ms) => partAt(paused, ms))).toEqual([0, 0, 1, 1]);
+});
+
+it('places a hold, and where the sound comes back', () => {
+  const hold = { why: 'hold' as const, fromMs: 500, toMs: 1500, lengthMs: 900 };
+  const { breaks } = toTimeline(
+    [
+      recording('a', '2026-01-05T10:00:01.000Z', 2000, []),
+      { ...recording('b', '2026-01-05T10:00:10.000Z', 2100, []), breaks: [hold] },
+    ],
+    answeredAt,
+  );
+  expect(breaks).toEqual([{ ...hold, fromMs: 2500, toMs: 3500 }]);
+  expect([2499, 2500, 3499, 3500].map((ms) => afterBreak(breaks, ms))).toEqual([null, 3500, 3500, null]);
 });
 
 it('finds a moment of one recording, and nothing for a deleted one', () => {

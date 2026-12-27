@@ -1,5 +1,5 @@
 'use client';
-import type { TranscriptView, Voice } from '@opencall/contracts';
+import type { RecordingBreak, TranscriptView, Voice } from '@opencall/contracts';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   type KeyboardEvent,
@@ -19,7 +19,7 @@ import { type T, useT } from '@/lib/i18n';
 import { useDesk } from '@/lib/media';
 import { useSound } from '@/lib/player';
 import { useCan } from '@/lib/queries';
-import { breaks, partAt, piecesOf, type Sentence, searchIn, sentenceAt } from '@/lib/timeline';
+import { cutsOf, partAt, piecesOf, type Sentence, searchIn, sentenceAt } from '@/lib/timeline';
 import type { Marker } from '@/ui/charts';
 import { Button, Failure, IconButton, SearchField, Skeleton } from '@/ui/kit';
 import { ColumnTitle } from './column-title';
@@ -113,7 +113,7 @@ function Words({ markers, above }: { markers: Marker[]; above: ReactNode }) {
     }
     return byRow;
   }, [markers, sentences]);
-  const cuts = useMemo(() => new Map(breaks(timeline).map((b, i) => [i + 1, b.lengthMs])), [timeline]);
+  const cuts = useMemo(() => new Map(cutsOf(timeline).map((b, i) => [i + 1, b.lengthMs])), [timeline]);
   const names = useNames();
   const play = useCallback((s: Sentence) => open(s.startMs), [open]);
 
@@ -182,12 +182,21 @@ function Words({ markers, above }: { markers: Marker[]; above: ReactNode }) {
           const before = sentences[i - 1];
           const part = partAt(timeline, s.startMs);
           const again = !!before && partAt(timeline, before.startMs) !== part;
+          const stops = timeline.breaks.filter(
+            (b) => b.fromMs <= s.startMs && b.fromMs > (before?.startMs ?? -1),
+          );
           return (
             <Row
               key={s.index}
               sentence={s}
-              pause={again ? pauseText(cuts.get(part) ?? 0, t) : null}
-              name={again || before?.voice !== s.voice ? names[s.voice] : null}
+              pause={
+                stops.length
+                  ? stops.map((b) => breakText(b, t)).join(', ')
+                  : again
+                    ? pauseText(cuts.get(part) ?? 0, t)
+                    : null
+              }
+              name={again || stops.length || before?.voice !== s.voice ? names[s.voice] : null}
               current={i === current}
               reachable={i === tabStop}
               marker={numbers.get(i)}
@@ -208,6 +217,10 @@ function Words({ markers, above }: { markers: Marker[]; above: ReactNode }) {
     </div>
   );
 }
+const breakText = ({ why, lengthMs }: RecordingBreak, t: T) =>
+  why === 'hold'
+    ? t(`On hold for ${duration(lengthMs / 1000)}`, `En attente pendant ${duration(lengthMs / 1000)}`)
+    : pauseText(lengthMs, t);
 const pauseText = (ms: number, t: T) =>
   ms < 1000
     ? t('Recording stopped, then started again', 'Enregistrement arrêté, puis repris')

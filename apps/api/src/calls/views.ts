@@ -7,6 +7,7 @@ import {
   type LiveState,
   type PersonRef,
   type ReasonKind,
+  type RecordingView,
   type RequestView,
   type ReviewView,
   type Role,
@@ -19,6 +20,7 @@ import { expiresAt } from '../privacy/expiry.js';
 import { PhoneRules } from '../privacy/rules.js';
 import { PrivacySettings } from '../privacy/settings.js';
 import { captureNow } from './capture.js';
+import { breaksOf } from './whole-recording.js';
 
 const {
   calls,
@@ -151,6 +153,9 @@ export class CallViews {
       agent: ref(r.agent),
       assignee: ref(r.assignee),
       onHold: call.onHold,
+      onHoldSince: call.onHoldSince?.toISOString() ?? null,
+      onHoldSec: Math.round(call.onHoldMs / 1000),
+      onHoldCount: call.onHoldCount,
       startedAt: call.startedAt.toISOString(),
       answeredAt: call.answeredAt?.toISOString() ?? null,
       endedAt: call.endedAt?.toISOString() ?? null,
@@ -288,13 +293,17 @@ export class CallViews {
       ...call,
       recordings: recordingRows
         // Refused a second ago: the file is being closed, then deleted.
-        .filter((r) => r.kind === 'voicemail' || call.capture !== 'refused')
+        .filter((r) => r.status !== 'joined' && (r.kind === 'voicemail' || call.capture !== 'refused'))
         .map((r) => ({
           id: r.id,
           kind: r.kind,
-          status: r.status,
+          status: r.status as RecordingView['status'],
           durationMs: r.durationMs,
           startedAt: r.startedAt?.toISOString() ?? null,
+          breaks: breaksOf(
+            r,
+            eventRows.map((e) => e.event),
+          ),
           separated: r.separated,
           peaks: r.peaks,
           expiresAt: expiresAt(r, kept!, days).toISOString(),

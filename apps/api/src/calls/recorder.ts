@@ -21,6 +21,7 @@ import { listen, toPeaks } from '../common/sound.js';
 import { Storage } from '../common/storage.js';
 import { Pipeline } from '../conversation/pipeline.js';
 import { Eraser } from '../privacy/eraser.js';
+import { WholeRecording } from './whole-recording.js';
 
 const { calls, recordings, transcripts } = schema;
 type Recording = typeof recordings.$inferSelect;
@@ -51,6 +52,7 @@ export class Recorder {
     private readonly storage: Storage,
     private readonly pipeline: Pipeline,
     private readonly eraser: Eraser,
+    private readonly whole: WholeRecording,
   ) {}
 
   async start(call: { id: string; workspaceId: string; room: string }, kind: 'call' | 'voicemail') {
@@ -110,7 +112,10 @@ export class Recorder {
     return (await this.open(call)).length > 0;
   }
 
-  /** Ends the current file of the conversation. The recorder cannot pause: going on means calling `start` again. */
+  /**
+   * Ends the current file of the conversation. The recorder cannot pause: going on means calling `start` again. Muting
+   * it does not work either: with egress 1.16, a track that comes back stays silent until the end of the file.
+   */
   async stop(call: { id: string; room: string }) {
     for (const { egressId } of await this.open(call)) {
       try {
@@ -296,8 +301,17 @@ export class Recorder {
       if (!other) await this.storage.remove(row.file);
       return null;
     }
-    await this.transcribe(row.callId);
+    await this.complete(row.callId);
     return { callId: row.callId, kind: row.kind, ready: status === 'ready' };
+  }
+
+  /**
+   * One file, then its words. Does nothing before the end of the call and of its last file, whichever comes last: a
+   * call may end while its recording is paused.
+   */
+  async complete(callId: string) {
+    await this.whole.join(callId);
+    await this.transcribe(callId);
   }
 
   /** What is left to write down is saved together with the recording, so it cannot be forgotten. */
@@ -318,7 +332,7 @@ export class Recorder {
     });
   }
 
-  /** Every part of the call: the ones made before a pause were waiting for the last one. */
+  /** The whole call, or its parts when they could not be joined: they were waiting for the last one. */
   private async transcribe(callId: string) {
     const waiting = await this.db
       .select({ id: transcripts.recordingId })

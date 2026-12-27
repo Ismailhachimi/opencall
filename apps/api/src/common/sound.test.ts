@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cutPieces, listen, silenceMoments, toPeaks } from './sound.js';
+import { cutPieces, joinSounds, listen, silenceMoments, toPeaks } from './sound.js';
 
 const folder = mkdtempSync(join(tmpdir(), 'opencall-sound-'));
 const at = (name: string) => join(folder, name);
@@ -29,6 +29,17 @@ describe.runIf(present)('sound', () => {
   afterAll(() => rmSync(folder, { recursive: true }));
   const loudest = (steps: number[]) => Math.max(...steps);
 
+  it('makes one sound of several, each at its time', async () => {
+    const parts = [0, 10_000].map((fromMs) => ({ path: at('call.mp3'), fromMs }));
+    await joinSounds(parts, at('whole.mp3'));
+    const [left, right] = await listen(at('whole.mp3'));
+    expect(Math.abs(left.steps.length - 72), '10 s, then 8').toBeLessThanOrEqual(1);
+    expect(loudest(right.steps.slice(34, 55)), 'silence between them, and before the voice').toBeLessThan(
+      0.001,
+    );
+    expect(loudest(left.steps.slice(41, 55))).toBeGreaterThan(0.005);
+    expect(loudest(right.steps.slice(58, 70))).toBeGreaterThan(0.3);
+  });
   it('measures both sides apart', async () => {
     const [left, right] = await listen(at('call.mp3'));
     expect(left.loud).toBeCloseTo(0.01, 2);

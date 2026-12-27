@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { partAt, type Timeline } from './timeline';
+import { afterBreak, partAt, type Timeline } from './timeline';
 
 export const RATES = [1, 1.25, 1.5, 2] as const;
 export type Rate = (typeof RATES)[number];
@@ -153,6 +153,8 @@ export class Player {
     const part = timeline.parts[this.part];
     if (!audio || !part || !state.playing || audio.seeking || audio.ended || !audio.readyState) return;
     const at = part.fromMs + Math.min(part.durationMs, audio.currentTime * 1000);
+    const after = afterBreak(timeline.breaks, at);
+    if (after !== null) return this.play(after);
     if (state.skip) {
       const quiet = timeline.quiet.find(([from, to]) => at >= from + 300 && at < to - 500);
       // A breath is left before the next word.

@@ -450,6 +450,8 @@ describe.skipIf(!url)('reports', () => {
       expect(volume).toMatchObject({
         received: { value: 20, previous: 0 },
         placed: { value: 5, previous: 0 },
+        onHoldSec: { value: null, previous: null },
+        onHold: { value: 0, previous: 0 },
       });
       expect((await everyFigureOpensItsList(o.ctx, {}, now)).seen['missed.untried']).toBe(2);
       expect((await weekly.report(other.ctx, {}, now)).lost.people.value).toBe(0);

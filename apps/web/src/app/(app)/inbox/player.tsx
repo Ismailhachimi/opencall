@@ -5,25 +5,46 @@ import { type ReactNode, useRef, useState } from 'react';
 import { useTranscripts } from '@/lib/conversation';
 import { clock } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useNow } from '@/lib/now';
+import { afterBreak } from '@/lib/timeline';
 import { Voice } from '@/ui/charts';
 import { SectionTitle } from '@/ui/kit';
 
-/** Each hold and each transfer starts another recording: they are the parts of one conversation. */
+const JOIN_MS = 30_000;
+
+/** One conversation, one recording. In parts only if they could not be joined when the call ended. */
 export function Players({ call }: { call: CallDetailView }) {
   const t = useT();
-  const shown = call.recordings.filter((r) => r.status !== 'failed');
-  const parts = shown.filter((r) => r.kind === 'call');
+  const all = call.recordings.filter((r) => r.status !== 'failed');
+  const parts = all.filter((r) => r.kind === 'call');
+  // Nothing to hear before the end of the call. Then its parts become one, in a few seconds.
+  const joining =
+    parts.length > 0 &&
+    (!call.endedAt || (parts.length > 1 && Date.now() - Date.parse(call.endedAt) < JOIN_MS));
+  // Looks again until then, in case nothing else happens.
+  useNow(joining && !!call.endedAt);
+  const shown = joining ? all.filter((r) => r.kind === 'voicemail') : all;
   const title = (r: RecordingView) =>
     r.kind === 'voicemail'
       ? t('Voicemail', 'Message vocal')
       : parts.length > 1
         ? t(`Recording, part ${parts.indexOf(r) + 1}`, `Enregistrement, partie ${parts.indexOf(r) + 1}`)
         : t('Recording', 'Enregistrement');
-  return shown.map((r) => (
-    <Player key={r.id} call={call} recording={r} title={title(r)}>
-      {r.kind === 'voicemail' && <Message call={call} recordingId={r.id} />}
-    </Player>
-  ));
+  return (
+    <>
+      {joining && call.endedAt && (
+        <section className="mt-6">
+          <SectionTitle level="h3">{t('Recording', 'Enregistrement')}</SectionTitle>
+          <p className="mt-2 text-soft">{t('Being prepared…', 'En préparation…')}</p>
+        </section>
+      )}
+      {shown.map((r) => (
+        <Player key={r.id} call={call} recording={r} title={title(r)}>
+          {r.kind === 'voicemail' && <Message call={call} recordingId={r.id} />}
+        </Player>
+      ))}
+    </>
+  );
 }
 
 /** Read faster than it is heard. */
@@ -89,7 +110,12 @@ function Player({
             src={src}
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
-            onTimeUpdate={(e) => setAt(e.currentTarget.currentTime * 1000)}
+            onTimeUpdate={(e) => {
+              const ms = e.currentTarget.currentTime * 1000;
+              const after = e.currentTarget.paused ? null : afterBreak(recording.breaks, ms);
+              if (after === null) setAt(ms);
+              else seek(after);
+            }}
           />
           <button
             type="button"
@@ -104,6 +130,7 @@ function Player({
               peaks={recording.peaks}
               separated={recording.separated}
               durationMs={recording.durationMs}
+              breaks={recording.breaks}
               positionMs={at}
               onSeek={seek}
               height={44}

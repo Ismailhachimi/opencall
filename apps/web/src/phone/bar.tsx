@@ -444,12 +444,25 @@ function Middle() {
   }
   if (mode === 'held') {
     return (
-      <Two under={t('On hold', 'En attente')}>
+      <Two under={<HoldTime call={current!} />}>
         {t('They hear music, and not you.', 'La personne entend une musique, pas vous.')}
       </Two>
     );
   }
   return here ? <Trace /> : null;
+}
+
+/** How long they have been waiting this time. The other clock is the one of the whole call. */
+function HoldTime({ call }: { call: NonNullable<ReturnType<typeof useCallState>['current']> }) {
+  const t = useT();
+  const now = useNow();
+  const time = call.onHoldSince && clock(secondsSince(call.onHoldSince, now));
+  return (
+    <span data-testid="hold-time">
+      {t('On hold', 'En attente')}
+      {time && t(` for ${time}`, ` depuis ${time}`)}
+    </span>
+  );
 }
 
 const Two = ({ under, children }: { under: ReactNode; children: ReactNode }) => (

@@ -91,9 +91,9 @@ test('the media worker crashes: the music comes back', async ({ world }) => {
     return loudness(last) > 0.004 && toneShare(last, 8000, 1000) < 0.2;
   };
   await expect.poll(music).toBe(true);
-  docker('restart', '-t', '0', 'opencall-e2e-media-1');
-  await wait(2000);
-  expect(music(), 'silence while it is down').toBe(false);
+  docker('stop', '-t', '0', 'opencall-e2e-media-1');
+  await expect.poll(music, { message: 'silence while it is down' }).toBe(false);
+  docker('start', 'opencall-e2e-media-1');
   await expect.poll(music, { timeout: 30_000 }).toBe(true);
 });
 
