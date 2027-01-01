@@ -13,7 +13,7 @@
   "dependencies": {
     "@livekit/rtc-node": "1.2.4",
     "@opencall/contracts": "workspace:*",
-    "bullmq": "6.9.2",
+    "bullmq": "6.9.4",
     "ioredis": "6.2.0",
     "livekit-server-sdk": "2.21.0"
   },
