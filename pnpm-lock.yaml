@@ -203,8 +203,8 @@ importers:
         specifier: 5.3.2
         version: 5.3.2
       '@fontsource/b612':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@opencall/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -830,8 +830,8 @@ packages:
   '@fontsource-variable/source-sans-3@5.3.2':
     resolution: {integrity: sha512-G1t3yt64PlbNXspYNxXe3chh/cv6K1gTOmV36MCaDkmfTyNOaUB7Aqhs/ceUlOxIDvn1rOpwV2eViE/ke+F+Gw==}
 
-  '@fontsource/b612@5.3.1':
-    resolution: {integrity: sha512-Vq7gDC4OlNDArQNBNa/6Uy57ft6eOVfUwTnzDGt4n2pbYQ5zV/LrQNG62C21SFGk/CaILbsTpUBg0J3eyKo7Mg==}
+  '@fontsource/b612@6.0.0':
+    resolution: {integrity: sha512-5MpkBeiPvAoOPDEYiV8AeP++tzeDTpI5w6qJCjQln9OxB43GnrOh3BnhtM6pI2Z0Xv3p01+qlM4tmNHeSCzi/Q==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3539,7 +3539,7 @@ snapshots:
 
   '@fontsource-variable/source-sans-3@5.3.2': {}
 
-  '@fontsource/b612@5.3.1': {}
+  '@fontsource/b612@6.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true
