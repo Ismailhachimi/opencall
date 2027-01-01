@@ -1,5 +1,5 @@
 # Reads typed greetings aloud, on this machine. Piper (GPL-3.0) runs as its own HTTP service.
-FROM python:3.13-slim
+FROM python:3.15-slim
 RUN pip install --no-cache-dir "piper-tts[http]==1.3.0"
 WORKDIR /voices
 # French: siwis (CC-BY 4.0). English: ljspeech (public domain).
